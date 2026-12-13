@@ -134,7 +134,7 @@ func TestGoldenGeneratedProjectsCompileTestAndLint(t *testing.T) {
 			runCmd(t, target, "go", "test", "-race", "./...")
 
 			if lintErr == nil {
-				runCmd(t, target, "golangci-lint", "run", "./...")
+				runCmd(t, target, "golangci-lint", "run", "--allow-parallel-runners", "./...")
 			}
 		})
 	}
@@ -173,7 +173,7 @@ func TestGoldenImportBoundaries(t *testing.T) {
 		}
 	}
 	runCmd(t, dir, "go", "build", "./...")
-	cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--max-same-issues=0", "./...")
+	cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--allow-parallel-runners", "--max-same-issues=0", "./...")
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err == nil {
