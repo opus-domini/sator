@@ -1,15 +1,70 @@
-# Sator
+# Repository Guidelines: sator
 
-Sator is a standalone Go CLI. It generates projects once. The project team owns every generated file.
+`sator` is a Go CLI that generates opinionated Go projects and standalone TypeScript services once. The team owns every generated application file. Faber manages the shared engineering workflow in every generated project.
 
-- Keep code, documentation and CLI output in English. Respect the target languages for generated files.
-- Keep command parsing in `internal/cli`, pure configuration in `internal/spec`, rendering in `internal/templates` and confined writes in `internal/scaffold` and `internal/safefs`.
-- Use `make ci-fast` for local checks and `make ci-full` before release. Exercise both real starters and prove their native checks reject broken inputs.
-- Faber is an optional executable invoked only with `--with-faber`. Keep its managed files out of every starter.
-- Keep local artifacts in `.work/tmp/`. Never publish or commit without explicit authorization.
+## Language & Conventions
 
-## Working on Sator
+- **Code, comments, CLI, Makefile, commits:** `en`
+- **Living documentation (`docs/`):** `en`
+- **Specifications & plans (`specs/`):** `en`
+- **Generated application files (`internal/templates/assets/`):** keep code, CLI copy, Makefile targets and commits in English; localize generated `docs/` and `AGENTS.md` according to the selected `--docs-lang` / `--specs-lang` (`pt-BR` and `pt` supported).
+- **Canonical Faber skills (`.agents/skills/`):** single-source English instructions; keep Faber-managed files outside `internal/templates/assets/`.
 
-- This checkout uses the canonical `.agents/skills/faber-*` and the language settings in `.faber.json`. Keep those files outside `internal/templates/assets/`. Use `faber check` for the development workflow and `faber docs check` for portal navigation.
-- Preview generation with `bin/sator new orders --api --storage --dry-run --json`. Test changes to generated code in a fresh application. Keep Go, embedded web and standalone TypeScript checks independent of Faber.
-- Run `make docs-check` and preview `make docs-serve` for changes to guides. Run `make test-install release-check` for changes to distribution. See `CONTRIBUTING.md` for the full check matrix.
+## Architecture & Enforced Boundaries
+
+Six `depguard` rules in `.golangci.yml` enforce the package boundaries below on every `make lint` (`cmd-layer`, `core-no-cli`, `templates-isolation`, `spec-is-leaf`, `safefs-is-leaf`, `pkg-no-internal`). Any new cross-package dependency requires an explicit update to `.golangci.yml`.
+
+- `cmd/sator/`: minimal entrypoint; delegates directly to `internal/cli.Execute(ctx)`. Never imports `internal/spec`, `internal/safefs`, `internal/templates`, `internal/scaffold` or `cobra`.
+- `pkg/sator/`: public contract (version, commit, `ErrUsage`). **Never imports `internal/`.**
+- `internal/safefs/`: confined file I/O using `os.OpenRoot`, ancestor/leaf symlink rejection and atomic temp-file rename. **Stdlib leaf package.**
+- `internal/spec/`: pure domain config, defaults, naming/module/Go-version/storage/BCP-47 validation. **Leaf package** (never imports `cli`, `safefs`, `templates`, `scaffold` or `cobra`).
+- `internal/templates/`: embedded Go and TypeScript starter templates (`[[ ]]` delimiters, `missingkey=error`, `go/format.Source`, 64-combo AST-vs-Mermaid verification). Never imports `cli`, `scaffold` or `cobra`.
+- `internal/scaffold/`: target readiness, cross-stack `--force` refusal, confined writes, optional `git init` and Faber compatibility probe / `faber init` handoff. Never imports `cli` or `cobra`.
+- `internal/cli/`: Cobra command tree, persistent `--json`, TTY wizard on stderr, human/JSON formatting and exit codes (`0`, `1`, `64`).
+- `internal/contract/`: repository-wide Docsify `docs/_sidebar.md` integrity (`TestDocsSidebar`) and link/anchor/test-citation/claims-table verification (`TestDocsReferences`).
+
+## Primary Commands (Single Interface)
+
+Always use `Makefile` targets so local checks match CI identically:
+
+- `make docs-serve`: serve Docsify documentation locally on loopback (`127.0.0.1:3000`) `[blocking]`.
+- `make build`: build the binary into `bin/sator`.
+- `make test`: run Go tests with `-race -shuffle=on`.
+- `make test-short`: run fast Go tests (`-short -race -shuffle=on`).
+- `make test-coverage`: run tests with the minimum coverage gate (`COVERAGE_MIN=75`, profile at `.work/tmp/coverage.out`).
+- `make coverage-html`: generate HTML coverage report at `.work/tmp/coverage.html`.
+- `make fuzz`: run all native Go `Fuzz*` targets (`FUZZ_TIME=15s` per target).
+- `make fix`: run `fmt` (`golangci-lint fmt`) and `tidy`.
+- `make lint`: run `golangci-lint run` (including `depguard` boundaries).
+- `make docs-check`: run `TestDocsSidebar`, `TestDocsReferences` and `TestDocumentedWorkflow` via `scripts/go-test-nonempty.sh`.
+- `make self-check`: verify this checkout with `faber check` and `faber docs check`.
+- `make test-install`: test source/release installer modes, completions and tampered checksum rejection in a temp dir.
+- `make test-generated`: exercise freshly generated Go, embedded web and standalone TypeScript starters (including `env -i` isolation, `faber adr check 0001` and negative controls).
+- `make example` / `make test-example`: build or mutation-test the `examples/flag-service/` (Go) and `examples/pulse-service/` (TypeScript) lessons.
+- `make ci-fast`: fast Pull Request gate (`tidy-check`, `fmt-check`, `vet`, `lint`, `test-coverage`, `docs-check`, `build`, `self-check`).
+- `make ci-full`: mainline gate (`ci-fast`, `test-install`, `test-generated`, `test-example`, `vuln`).
+- `make release-check` / `make release-snapshot`: validate `.goreleaser.yaml` or build unsigned local archives/SBOMs in `dist/`.
+- `make clean`: remove `bin/`, `dist/`, `.work/tmp/` and stray root test/coverage files (preserving `.work/refs/` and `.work/notes/`).
+
+## Starter & Faber Contract
+
+- Every real `sator new` checks the installed Faber CLI (schema `>= 3`) before writing and runs `faber init` in the target with the selected languages. `--dry-run` soft-probes Faber without failing and reports `faber_ready` / `faber_hint`.
+- Keep Faber-managed files out of `internal/templates/assets/`. Keep generated Go, embedded web and standalone TypeScript builds and checks independent of both Sator and Faber.
+- Preview changes with `make build && ./bin/sator new orders --api --storage --dry-run --json`, and verify template edits in a fresh generated application.
+
+## SDLC Workflow & Proportionality
+
+Canonical skills live in `.agents/skills/` (`faber-specify`, `faber-research`, `faber-plan`, `faber-implement`, `faber-review`, `faber-docs`, optional `faber-preview` and `faber-challenge`):
+
+- **Fast track** (small localized bugfix or copy tweak): branch -> implementation + `make ci-fast` -> PR.
+- **Standard track** (feature, CLI flag or starter behavior change): `faber-specify` -> *(human gate)* -> `faber-plan` -> *(human gate)* -> `faber-implement` -> `faber-review` -> `faber-docs` -> PR.
+- **Architectural track** (new stack, cross-cutting boundary or hard-to-reverse contract): standard track with Full Format `spec.md` plus an ADR under `docs/internals/adr/`.
+
+## Non-Negotiable Quality, Zone, and Evidence Rules
+
+- **A checkbox is evidence, never intent:** mark `[x]` only after verification ran after the latest edit.
+- **Anti-Test-Theater and non-empty filters:** write tests that prove invariants, contracts, negative cases, mutations and `Fuzz*` targets. Run focused Go tests via `scripts/go-test-nonempty.sh <TestName> -count=1 -run '^<TestName>$' <package>`.
+- **Unified local workspace (`.work/`):** `.work/` is gitignored. Write disposable outputs (logs, coverage, generated sandboxes, previews) under `.work/tmp/`, never at the repository root. Keep external references in `.work/refs/` and human-only scratch notes in `.work/notes/`.
+- **Strict separation of historical records and living docs:** `specs/` holds point-in-time Markdown/Mermaid records only (no binaries or HTML); `docs/` holds current user and architecture documentation (durable images under `docs/assets/<topic>/`). Code and `docs/` never depend on `specs/`.
+- **External `git worktree` only:** place worktrees as siblings outside the repo at `../.worktrees/<repo>/<slug>`, never inside the checkout.
+- **Safe Git hygiene:** use a dedicated branch and Conventional Commits; never run `commit`, `push`, `tag`, `reset --hard`, `checkout --` or `amend` without explicit authorization.

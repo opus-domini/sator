@@ -1,19 +1,20 @@
-- Getting started
-  - [Sator](/)
-  - [Installation](/getting-started/installation.md)
-  - [Go service](/getting-started/quickstart.md)
-  - [TypeScript service](/getting-started/typescript.md)
-- Application engineering
-  - [Choose a stack](/application/stacks.md)
-  - [Go capabilities](/application/scaffolding.md)
-  - [Architecture](/application/architecture.md)
-  - [Evolution](/application/evolution.md)
-  - [Infrastructure](/application/infrastructure.md)
+- Get started
+  - [What Sator does](/)
+  - [Why Sator?](/getting-started/why.md)
+  - [Compare approaches](/getting-started/comparison.md)
+  - [Install Sator](/getting-started/installation.md)
+  - [Your first project](/getting-started/quickstart.md)
+- Stacks
+  - [Go scaffolds and options](/stacks/go.md)
+  - [Go architecture](/stacks/go-architecture.md)
+  - [Go recipes](/stacks/go-recipes.md)
+  - [TypeScript service (preview)](/stacks/typescript.md)
 - Guides
-  - [Build a feature](/guides/first-feature.md)
-  - [Prove a check works](/guides/verification.md)
-- Reference
-  - [CLI and automation](/reference/cli.md)
-- Internals
-  - [Architecture decisions](/internals/adr/) <!-- adr -->
-  - [Releasing Sator](/internals/releasing.md)
+  - [Build your first feature](/guides/first-feature.md)
+  - [Prove your checks fail](/guides/verification.md)
+  - [Day-2 ownership and Faber](/guides/day-two.md)
+- Reference & Inside Sator
+  - [CLI and JSON reference](/reference/cli.md)
+  - [How Sator works](/internals/architecture.md)
+  - [Releasing and verification](/internals/releasing.md)
+  - [Decisions (ADRs)](/internals/adr/) <!-- adr -->

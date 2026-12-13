@@ -27,23 +27,23 @@ func TestDocsSidebarEdgeCases(t *testing.T) {
 		}
 	})
 
-	t.Run("two-level /engineering/decisions/ index with relative links and inline code in link text", func(t *testing.T) {
+	t.Run("two-level /internals/adr/ index with relative links and inline code in link text", func(t *testing.T) {
 		root := writeDocsFixture(t, map[string]string{
 			"README.md":                 "# Home\n",
-			"_sidebar.md":               "- [Home](/)\n- [Architecture](/internals/architecture.md)\n- [Decisions (ADRs)](/engineering/decisions/) <!-- adr -->\n",
+			"_sidebar.md":               "- [Home](/)\n- [Architecture](/internals/architecture.md)\n- [Decisions (ADRs)](/internals/adr/) <!-- adr -->\n",
 			"internals/architecture.md": "# Architecture\n",
-			"engineering/decisions/README.md": strings.Join([]string{
+			"internals/adr/README.md": strings.Join([]string{
 				"# ADRs",
 				"",
 				"| ID | Decision | Status | Date | Relationships |",
 				"|---|---|---|---|---|",
-				"| 0001 | [Golden Path](0001-golden.md) | Accepted | 2026-12-06 | Foundation |",
-				"| 0002 | [Project metadata (`project.json`)](0002-manifest.md#section) | Accepted | 2026-12-06 | Extends [0001](/engineering/decisions/0001-golden.md); see [Architecture](../../internals/architecture.md) |",
+				"| 0001 | [Starter ownership](0001-starter-ownership.md) | Accepted | 2026-12-13 | Foundation |",
+				"| 0002 | [Confined writes (`os.Root`)](0002-confined-writes.md#section) | Accepted | 2026-12-13 | Extends [0001](/internals/adr/0001-starter-ownership.md); see [Architecture](../architecture.md) |",
 				"",
 				"External reference: [Go](https://go.dev), [Contact](mailto:dev@example.com), [Top](#adrs)",
 			}, "\n"),
-			"engineering/decisions/0001-golden.md":   "# ADR 0001\n",
-			"engineering/decisions/0002-manifest.md": "# ADR 0002\n",
+			"internals/adr/0001-starter-ownership.md": "# ADR 0001\n",
+			"internals/adr/0002-confined-writes.md":   "# ADR 0002\n",
 		})
 
 		errs, err := validateDocsSidebar(root)
@@ -57,27 +57,27 @@ func TestDocsSidebarEdgeCases(t *testing.T) {
 
 	t.Run("orphaned ADR fails with actionable message", func(t *testing.T) {
 		root := writeDocsFixture(t, map[string]string{
-			"README.md":                            "# Home\n",
-			"_sidebar.md":                          "- [Home](/)\n- [Decisions (ADRs)](/engineering/decisions/) <!-- adr -->\n",
-			"engineering/decisions/README.md":      "| 0001 | [Init](0001-init.md) | Accepted | 2026-12-06 | - |\n",
-			"engineering/decisions/0001-init.md":   "# ADR 0001\n",
-			"engineering/decisions/0002-orphan.md": "# ADR 0002\n",
+			"README.md":                    "# Home\n",
+			"_sidebar.md":                  "- [Home](/)\n- [Decisions (ADRs)](/internals/adr/) <!-- adr -->\n",
+			"internals/adr/README.md":      "| 0001 | [Init](0001-init.md) | Accepted | 2026-12-13 | - |\n",
+			"internals/adr/0001-init.md":   "# ADR 0001\n",
+			"internals/adr/0002-orphan.md": "# ADR 0002\n",
 		})
 
 		errs, err := validateDocsSidebar(root)
 		if err != nil {
 			t.Fatalf("unexpected fatal error: %v", err)
 		}
-		assertContainsError(t, errs, "engineering/decisions/0002-orphan.md")
+		assertContainsError(t, errs, "internals/adr/0002-orphan.md")
 		assertContainsError(t, errs, "not linked in docs/_sidebar.md or its directory index")
 	})
 
-	t.Run("broken link in engineering/decisions/README.md fails", func(t *testing.T) {
+	t.Run("broken link in internals/adr/README.md fails", func(t *testing.T) {
 		root := writeDocsFixture(t, map[string]string{
-			"README.md":                          "# Home\n",
-			"_sidebar.md":                        "- [Home](/)\n- [Decisions (ADRs)](/engineering/decisions/) <!-- adr -->\n",
-			"engineering/decisions/README.md":    "| 0001 | [Init](0001-init.md) | Accepted | 2026-12-06 | See [0002](0002-missing.md) |\n",
-			"engineering/decisions/0001-init.md": "# ADR 0001\n",
+			"README.md":                  "# Home\n",
+			"_sidebar.md":                "- [Home](/)\n- [Decisions (ADRs)](/internals/adr/) <!-- adr -->\n",
+			"internals/adr/README.md":    "| 0001 | [Init](0001-init.md) | Accepted | 2026-12-13 | See [0002](0002-missing.md) |\n",
+			"internals/adr/0001-init.md": "# ADR 0001\n",
 		})
 
 		errs, err := validateDocsSidebar(root)
@@ -91,23 +91,23 @@ func TestDocsSidebarEdgeCases(t *testing.T) {
 	t.Run("fenced code blocks and inline code spans are ignored", func(t *testing.T) {
 		root := writeDocsFixture(t, map[string]string{
 			"README.md":   "# Home\n",
-			"_sidebar.md": "- [Home](/)\n- [Decisions (ADRs)](/engineering/decisions/) <!-- adr -->\n",
-			"engineering/decisions/README.md": strings.Join([]string{
+			"_sidebar.md": "- [Home](/)\n- [Decisions (ADRs)](/internals/adr/) <!-- adr -->\n",
+			"internals/adr/README.md": strings.Join([]string{
 				"# ADRs",
 				"",
-				"| 0001 | [Init](0001-init.md) | Accepted | 2026-12-06 | - |",
+				"| 0001 | [Init](0001-init.md) | Accepted | 2026-12-13 | - |",
 				"",
 				"Inline code example: `[Fake Inline](9999-inline.md)` and ``[Double Inline](9998-double.md)``.",
 				"",
 				"```markdown",
-				"| 9999 | [Fake Fenced](9999-fenced.md) | Proposed | 2026-12-06 | - |",
+				"| 9999 | [Fake Fenced](9999-fenced.md) | Proposed | 2026-12-13 | - |",
 				"```",
 				"",
 				"~~~~markdown",
 				"[Fake Tilde](9997-tilde.md)",
 				"~~~~",
 			}, "\n"),
-			"engineering/decisions/0001-init.md": "# ADR 0001\n",
+			"internals/adr/0001-init.md": "# ADR 0001\n",
 		})
 
 		errs, err := validateDocsSidebar(root)
@@ -122,15 +122,15 @@ func TestDocsSidebarEdgeCases(t *testing.T) {
 	t.Run("image links are ignored", func(t *testing.T) {
 		root := writeDocsFixture(t, map[string]string{
 			"README.md":   "# Home\n",
-			"_sidebar.md": "- [Home](/)\n- [Decisions (ADRs)](/engineering/decisions/) <!-- adr -->\n",
-			"engineering/decisions/README.md": strings.Join([]string{
+			"_sidebar.md": "- [Home](/)\n- [Decisions (ADRs)](/internals/adr/) <!-- adr -->\n",
+			"internals/adr/README.md": strings.Join([]string{
 				"# ADRs",
 				"",
 				"![Architecture Diagram](../../assets/images/not-checked.png)",
 				"",
-				"| 0001 | [Init](0001-init.md) | Accepted | 2026-12-06 | - |",
+				"| 0001 | [Init](0001-init.md) | Accepted | 2026-12-13 | - |",
 			}, "\n"),
-			"engineering/decisions/0001-init.md": "# ADR 0001\n",
+			"internals/adr/0001-init.md": "# ADR 0001\n",
 		})
 
 		errs, err := validateDocsSidebar(root)
@@ -152,13 +152,13 @@ func TestDocsSidebarEdgeCases(t *testing.T) {
 		root := filepath.Join(parent, "docs")
 		writeDocsFixtureAt(t, root, map[string]string{
 			"README.md":   "# Home\n",
-			"_sidebar.md": "- [Home](/)\n- [Escape Sidebar](../secret.md)\n- [Decisions (ADRs)](/engineering/decisions/) <!-- adr -->\n",
-			"engineering/decisions/README.md": strings.Join([]string{
-				"| 0001 | [Init](0001-init.md) | Accepted | 2026-12-06 | - |",
+			"_sidebar.md": "- [Home](/)\n- [Escape Sidebar](../secret.md)\n- [Decisions (ADRs)](/internals/adr/) <!-- adr -->\n",
+			"internals/adr/README.md": strings.Join([]string{
+				"| 0001 | [Init](0001-init.md) | Accepted | 2026-12-13 | - |",
 				"[Escape Relative](../../../secret.md)",
 				"[Escape Root](/../secret.md)",
 			}, "\n"),
-			"engineering/decisions/0001-init.md": "# ADR 0001\n",
+			"internals/adr/0001-init.md": "# ADR 0001\n",
 		})
 
 		errs, err := validateDocsSidebar(root)
@@ -173,11 +173,11 @@ func TestDocsSidebarEdgeCases(t *testing.T) {
 	t.Run("dot-slash self-link expands trailing slash before clean", func(t *testing.T) {
 		root := writeDocsFixture(t, map[string]string{
 			"README.md":   "# Home\n",
-			"_sidebar.md": "- [Home](/)\n- [Decisions (ADRs)](/engineering/decisions/) <!-- adr -->\n",
-			"engineering/decisions/README.md": strings.Join([]string{
-				"| 0001 | [Init](0001-init.md) | Accepted | 2026-12-06 | [ADR Index](./) |",
+			"_sidebar.md": "- [Home](/)\n- [Decisions (ADRs)](/internals/adr/) <!-- adr -->\n",
+			"internals/adr/README.md": strings.Join([]string{
+				"| 0001 | [Init](0001-init.md) | Accepted | 2026-12-13 | [ADR Index](./) |",
 			}, "\n"),
-			"engineering/decisions/0001-init.md": "# ADR 0001\n",
+			"internals/adr/0001-init.md": "# ADR 0001\n",
 		})
 
 		errs, err := validateDocsSidebar(root)
@@ -185,18 +185,18 @@ func TestDocsSidebarEdgeCases(t *testing.T) {
 			t.Fatalf("unexpected fatal error: %v", err)
 		}
 		if len(errs) != 0 {
-			t.Fatalf("expected ./ self-link to resolve to engineering/decisions/README.md, got: %v", errs)
+			t.Fatalf("expected ./ self-link to resolve to internals/adr/README.md, got: %v", errs)
 		}
 	})
 
 	t.Run("directory index and root README cannot bypass sidebar for other directories", func(t *testing.T) {
 		root := writeDocsFixture(t, map[string]string{
-			"README.md":                          "# Home\n\n[Unlisted Guide](/guides/unlisted.md)\n",
-			"_sidebar.md":                        "- [Home](/)\n- [Decisions (ADRs)](/engineering/decisions/) <!-- adr -->\n",
-			"engineering/decisions/README.md":    "[ADR 0001](0001-init.md)\n[Cross Dir](../../guides/other.md)\n",
-			"engineering/decisions/0001-init.md": "# ADR 0001\n",
-			"guides/unlisted.md":                 "# Unlisted\n",
-			"guides/other.md":                    "# Other\n",
+			"README.md":                  "# Home\n\n[Unlisted Guide](/guides/unlisted.md)\n",
+			"_sidebar.md":                "- [Home](/)\n- [Decisions (ADRs)](/internals/adr/) <!-- adr -->\n",
+			"internals/adr/README.md":    "[ADR 0001](0001-init.md)\n[Cross Dir](../../guides/other.md)\n",
+			"internals/adr/0001-init.md": "# ADR 0001\n",
+			"guides/unlisted.md":         "# Unlisted\n",
+			"guides/other.md":            "# Other\n",
 		})
 
 		errs, err := validateDocsSidebar(root)

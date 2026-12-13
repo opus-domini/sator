@@ -1,87 +1,151 @@
-# Build your first feature in Go
+# Build your first feature
 
-A release manager needs the CLI and HTTP API to agree on whether checkout is enabled. Both must turn the flag off at exactly the deadline. A disabled flag is a valid result. An unknown key is a separate outcome.
-
-You will run the same application in two states. The [quickstart](../getting-started/quickstart.md) generates the service with health checks. The exercise below adds one business feature to a fresh copy. You can follow the source without installing Sator globally.
-
-## Get a working example
-
-From a clone of [Sator](https://github.com/opus-domini/sator) with the Go toolchain, Git, Make, Bash, a C compiler for race tests and golangci-lint installed, run the following command.
-
-```bash
-make example
-```
-
-This builds Sator, generates a fresh `flag-service` with `--cli --api --storage`, adds the example and runs the checks. The tests start a temporary server on a loopback port. Change into the directory printed on the final line. Each run gets a separate directory under `.work/tmp/`. Copy any work you want to keep elsewhere before running `make clean` in the Sator checkout.
-
-The checked-in [lesson source](https://github.com/opus-domini/sator/tree/main/examples/flag-service) contains only the feature and the assembly script. The `_app` prefix keeps these Go files out of Sator’s own module until they are copied into the generated module. The changes below happen only in that copy.
-
-## 1. Make the decision testable
-
-Read `Active` in `internal/flags/flags.go`. An enabled flag expires at noon. Which test catches an inclusive comparison?
+**A checkout flag expires at noon UTC. Is it still active at exactly 12:00:00?** The rule is strict: an enabled flag works only *before* its deadline.
 
 <figure class="time-ruler">
-  <figcaption><strong>TestExpiry</strong> · Enabled flag, noon UTC deadline</figcaption>
+  <figcaption><strong>Expiry boundary</strong> · Enabled flag, noon UTC deadline</figcaption>
   <dl>
     <div><dt>−1 ns</dt><dd><strong>ON</strong> Before</dd></div>
     <div><dt>12:00</dt><dd><strong>OFF</strong> At expiry</dd></div>
     <div><dt>+1 ns</dt><dd><strong>OFF</strong> After</dd></div>
   </dl>
-  <p><strong>Only the middle result changes</strong> if equality counts. The flag would still be on at noon.</p>
+  <p><strong>Only the middle result changes</strong> if equality counts. The flag would stay on at noon.</p>
 </figure>
 
-A disabled flag stays off. An enabled flag without an expiry stays on. Run the test in the disposable copy.
+Both exercises below run directly inside your own generated repository—no cloning Sator required. You write a transport-free decision, prove its deadline test fails when mutated, and lock its directory with a linter rule.
+
+## Go: add `internal/flags` in your service
+
+Start inside any generated Go project (such as `orders` from [Your first project](../getting-started/quickstart.md)).
+
+### 1. Write the domain rule
+
+Create `internal/flags/flags.go`. Accept the observation instant explicitly so tests control the clock without touching `time.Now`:
+
+```go
+package flags
+
+import "time"
+
+// Flag describes a feature flag with an optional UTC expiry.
+type Flag struct {
+	Key       string
+	Enabled   bool
+	ExpiresAt *time.Time
+}
+
+// Active reports whether the flag is enabled strictly before ExpiresAt.
+func (f Flag) Active(now time.Time) bool {
+	return f.Enabled && (f.ExpiresAt == nil || now.Before(*f.ExpiresAt))
+}
+```
+
+### 2. Test and mutate the boundary
+
+Create `internal/flags/flags_test.go`:
+
+```go
+package flags
+
+import (
+	"testing"
+	"time"
+)
+
+func TestExpiry(t *testing.T) {
+	noon := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		flag Flag
+		now  time.Time
+		want bool
+	}{
+		{"before deadline", Flag{Enabled: true, ExpiresAt: &noon}, noon.Add(-time.Nanosecond), true},
+		{"at deadline", Flag{Enabled: true, ExpiresAt: &noon}, noon, false},
+		{"after deadline", Flag{Enabled: true, ExpiresAt: &noon}, noon.Add(time.Nanosecond), false},
+		{"no expiry", Flag{Enabled: true}, noon, true},
+		{"disabled", Flag{Enabled: false}, noon, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.flag.Active(tc.now); got != tc.want {
+				t.Fatalf("Active() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+```
+
+Run the focused test through the non-empty wrapper:
 
 ```bash
 ./scripts/go-test-nonempty.sh TestExpiry -count=1 -run '^TestExpiry$' ./internal/flags
 ```
 
-In the disposable copy, change `now.Before(*f.ExpiresAt)` to `!now.After(*f.ExpiresAt)` and rerun the test. The case at equality should fail. Restore the strict expression and run it again. This exercise isolates a product decision from SQLite and both transports.
+Temporarily change `now.Before(*f.ExpiresAt)` to `!now.After(*f.ExpiresAt)` and re-run. Only the `at deadline` subtest should fail. Restore `now.Before(*f.ExpiresAt)` and confirm a pass.
 
-## 2. Follow the dependency
+### 3. Protect the package in `.golangci.yml`
 
-The caller in `internal/flags` declares a single `Find` operation. Open `internal/storage/sqlite/flags.go`. The adapter reads a nullable Unix timestamp in seconds, converts it to a Go time and maps a missing row to `flags.ErrNotFound`. The adapter implements `flags.Reader` without adding any methods to a health test double.
+Add the `flags-boundary` rule from [Go architecture](../stacks/go-architecture.md#protect-a-new-package) under `linters.settings.depguard.rules`, replacing `example.com/flag-service` with your module path from `go.mod`.
 
-In `internal/cli/cli.go`, find where the command is registered and where `serve` passes the store and clock to the HTTP route. Both edges call `flags.Evaluate`. The business package cannot import HTTP, Cobra or the adapter. The exercise uses the [actual rule from the architecture guide](../application/architecture.md#protect-a-new-package).
+Prove the boundary works: add `import "net/http"` and `var _ = http.MethodGet` inside `internal/flags/flags.go`, then run `make lint`. Expect `depguard` to fail naming `flags-boundary`. Remove the leak and run `make ci-fast`.
 
-## 3. Ask both clients
+### Full CLI + HTTP + SQLite reference example
 
-The tests already load SQLite fixtures. To try the compiled service interactively, install the SQLite command-line client and curl. In the fresh example directory, load the fixture **once** and start the server.
+Want to see the same rule wired end-to-end through a `flags.Reader` port, a SQLite adapter, a Cobra `flag` subcommand, and `/api/v1/flags/{key}`? Sator ships a complete executable example at [`examples/flag-service/`](https://github.com/opus-domini/sator/tree/main/examples/flag-service) (run `make example` in a Sator checkout to inspect it, or `make test-example` to verify all three mutation controls fail).
 
-```bash
-sqlite3 flag-service.db < internal/cli/testdata/flags.sql
-./bin/flag-service flag always --json
-./bin/flag-service serve --addr 127.0.0.1:9090
-```
-
-In a second terminal in the same directory, compare the results.
-
-```bash
-curl -fsS http://127.0.0.1:9090/api/v1/flags/always
-./bin/flag-service flag expired --json
-curl -fsS http://127.0.0.1:9090/api/v1/flags/expired
-curl -i http://127.0.0.1:9090/api/v1/flags/unknown
-./bin/flag-service flag unknown --json
-```
-
-| Key | CLI | HTTP |
+| Key | CLI (`flag <key> --json`) | HTTP (`GET /api/v1/flags/{key}`) |
 |---|---|---|
-| `always` | Exit 0, `active: true` | 200, same decision |
-| `expired` or `disabled` | Exit 0, `active: false` | 200, same decision |
-| `unknown` | Exit 1, `flag not found` | 404 |
-| Existing database without the table | Exit 1, `lookup failed` | 500 |
+| `always` | Exit 0, `active: true` | `200`, same decision |
+| `expired` or `disabled` | Exit 0, `active: false` | `200`, same decision |
+| `unknown` | Exit 1, `flag not found` | `404` |
+| Existing DB missing the table | Exit 1, `lookup failed` | `500` |
 
-Stop the server with Ctrl+C. The CLI and HTTP operations only read flags. Loading the fixture is a separate setup step.
+## TypeScript (preview): add `src/flags` in your service
 
-## 4. Check the whole change
+Start inside your generated TypeScript service (from [TypeScript service (preview)](../stacks/typescript.md)).
 
-```bash
-./scripts/go-test-nonempty.sh TestFlagDecisions -count=1 -run '^TestFlagDecisions$' ./internal/cli
-./scripts/go-test-nonempty.sh TestLookupFailure -count=1 -run '^TestLookupFailure$' ./internal/cli
-./scripts/go-test-nonempty.sh TestFlagService -count=1 -run '^TestFlagService$' ./internal/cli
-make ci-fast
+### 1. Write the rule
+
+Create `src/flags/active.ts`. Pass both timestamps in milliseconds so the function stays pure:
+
+```typescript
+export function active(enabled: boolean, now: number, expiresAt?: number): boolean {
+  return enabled && (expiresAt === undefined || now < expiresAt);
+}
 ```
 
-The integration tests supply the same instant to both entry points, use real SQLite rows and send HTTP requests through the handler. They verify the decision immediately before, at and after expiry, plus disabled, missing and failing lookups. The service test builds a binary in a temporary directory and exercises both commands against a seeded `flag-service.db` without passing `--db`. This catches a missing route registration or a change to one command’s default database.
+### 2. Test the exact deadline
 
-From the Sator checkout, `make test-example` repeats the build and tests. It then makes three deliberate mistakes in the disposable copy. An inclusive deadline must fail at equality, `Active` must fail where clients expect `active`, and an HTTP import in `flags` must fail the specific lint rule. The script removes the copy afterward. The CI lifecycle job runs this on PRs and main.
+Create `test/flags.test.ts`. The generated runner discovers new test files automatically:
+
+```typescript
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { active } from '../src/flags/active.ts';
+
+test('expiry excludes the deadline', () => {
+  const noon = Date.parse('2026-01-01T12:00:00Z');
+  assert.equal(active(true, noon - 1, noon), true);
+  assert.equal(active(true, noon, noon), false);
+  assert.equal(active(true, noon + 1, noon), false);
+  assert.equal(active(true, noon), true);
+  assert.equal(active(false, noon), false);
+});
+```
+
+Run `npm test -- 'expiry'`. Change `<` to `<=` and repeat—only the noon assertion should fail. Restore `<` and confirm a pass.
+
+### 3. Protect the directory in `.oxlintrc.json`
+
+Update the `files` array in the first override of `.oxlintrc.json` to cover your new domain:
+
+```json
+["src/health/**/*.ts", "src/flags/**/*.ts"]
+```
+
+Prove the rule catches leaks: temporarily add `import 'node:http';` at the top of `src/flags/active.ts` and run `make lint`. Expect `no-restricted-imports` at that file. Remove the import and run `make ci-full`.
+
+Want an automated reference copy? Sator also ships [`examples/pulse-service/`](https://github.com/opus-domini/sator/tree/main/examples/pulse-service), which verifies this expiry boundary and Oxlint domain rule alongside `examples/flag-service/` whenever you run `make test-example` in a Sator checkout.
+
+**Next:** [Prove your checks fail](verification.md) · [Go architecture](../stacks/go-architecture.md) · [TypeScript service (preview)](../stacks/typescript.md) · [Day-2 ownership and Faber](day-two.md)

@@ -1,17 +1,33 @@
 # Security policy
 
-## Report privately
+## Security model
 
-Use [GitHub private vulnerability reporting](https://github.com/opus-domini/sator/security/advisories/new). Keep exploit details, credentials and private repository data out of public issues and pull requests.
-
-Include the output of `sator version --json`, your OS and architecture, the affected starter or installer, reproduction steps using a disposable directory and the impact you observed. Redact secrets and private paths.
+- **Confined filesystem writes.** Sator writes every generated file through `internal/safefs` using `os.OpenRoot` anchored at the target directory. It walks ancestor directories with `Lstat` to reject symlinks, refuses to overwrite leaf symlinks or directories, creates `crypto/rand`-suffixed temporary files with `O_CREATE|O_EXCL`, applies explicit permissions and renames atomically. Generate under a trusted parent directory and avoid concurrent edits to the target tree.
+- **Target protection and partial-batch behavior.** Sator refuses a non-empty target directory unless `--force` is passed, and always refuses cross-stack `--force` overwrites (Go over `package.json`, TypeScript over `go.mod`). Review planned paths with `--dry-run --json` first. Individual files are published atomically, so an interrupted write or failed `faber init` can leave earlier files on disk; inspect the target directory before retrying.
+- **Execution and `PATH` trust.** Sator transmits no telemetry and never checks for updates over the network. On `--dry-run`, it probes `faber -C . version --json` read-only. On real generation, it runs `git init` (unless `--git-init=false`) and `faber init` from `PATH`. Always use a trusted `PATH` and review generated scripts and dependencies before building. When previewing docs locally with `make docs-serve` or `faber docs serve`, the server binds loopback only; browsers execute portal scripts and load pinned CDN assets.
+- **Releases.** The release workflow gates publication on mainline push CI for the exact merge commit, generates per-archive SPDX JSON SBOMs with `syft` and signs the SHA-256 checksums manifest with keyless Sigstore `cosign` via GitHub Actions OIDC. The installer verifies the archive SHA-256 digest against the release checksums; follow the [verification guide](docs/internals/releasing.md#verify-a-downloaded-release) to authenticate the Sigstore signature separately.
 
 ## Supported versions
 
-We address issues on `main` and ship fixes in a new release. Use the latest release. Teams own previously generated applications and need to apply relevant fixes to those repositories themselves.
+Security fixes land on `main` and ship in the next release. Because Sator generates applications once and hands them off ([ADR 0001](docs/internals/adr/0001-starter-ownership.md)), teams own previously generated repositories and apply relevant template security fixes themselves.
 
-## Scope and trust
+| Version | Supported |
+|---|---|
+| Latest release | Yes |
+| Earlier releases | No. Upgrade to the latest release. |
 
-- Generate into a new directory under a trusted parent. Review the files with `--dry-run --json`. Passing `--force` can replace files in an existing directory. Sator writes individual files atomically, so a failed run can still leave partial output.
-- Sator runs Git by default to initialize the project and runs the installed Faber CLI only with `--with-faber`. Use a trusted `PATH`. Review generated scripts and dependencies before building.
-- The installer checks the downloaded archive against the SHA-256 list from the same release. [Verify the signature](docs/getting-started/installation.md#verify-the-signature) to authenticate that list separately. Each archive has a matching SPDX software bill of materials.
+## Reporting a vulnerability
+
+Please **do not** report security vulnerabilities through public GitHub issues, pull requests or discussions.
+
+Report vulnerabilities privately using GitHub Security Advisories:
+
+- **Advisory form:** https://github.com/opus-domini/sator/security/advisories/new
+
+To help triage and fix the issue quickly, please include:
+
+1. The output of `sator version --json`, plus your operating system and architecture.
+2. Clear reproduction steps in a disposable directory or a minimal proof of concept (for example, a symlink traversal path in `safefs`, template injection/escaping flaw, installer verification bug or starter vulnerability). Redact secrets and private paths.
+3. Your assessment of potential impact and any suggested remediation.
+
+We will acknowledge your report, investigate and validate the impact, prepare a fix and coordinate disclosure through the GitHub Security Advisory once a patch is ready.

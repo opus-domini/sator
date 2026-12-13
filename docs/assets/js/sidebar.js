@@ -297,6 +297,9 @@
       window.requestAnimationFrame(() => {
         syncPage(vm);
         clearRootFallbackActive(vm);
+        // Keep the page and its section links visible on direct visits and search jumps.
+        const current = document.querySelector('.sidebar-nav a[aria-current="page"]');
+        current?.parentElement?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       });
       window.requestAnimationFrame(syncSubSidebarActive);
     });

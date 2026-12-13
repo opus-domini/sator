@@ -1,35 +1,73 @@
-# From an empty folder to a running service
+# One-shot scaffolds you can build, test and own
 
-Sator creates a working project with tests, dependency boundaries, CI and Markdown guides. You own the generated files and decide how the application evolves.
+Sator generates runnable Go projects and standalone TypeScript services with enforced import boundaries, non-empty test gates, and native CI, then hands every application file to your team. Every repository starts with [Faber](https://opus-domini.github.io/faber/) initialized for Day-2+ specs, plans, and reviews—while your build and tests remain independent of both CLIs.
 
-<nav class="learning-paths" aria-label="Choose a starter">
+<nav class="learning-paths" aria-label="Choose a starting point">
 
-- [**Go service** Start a CLI and an HTTP API with SQLite.](getting-started/quickstart.md)
-- [**TypeScript service** Run an HTTP service on Node.js.](getting-started/typescript.md)
-- [**Compare starters** See what each option generates.](application/stacks.md)
+- [**Evaluate it** See why Sator exists in the LLM era and how it compares to other tools.](getting-started/why.md)
+- [**Build in Go** Combine Cobra CLI, stdlib HTTP, SQL adapters, embedded React, or a daemon.](stacks/go.md)
+- [**Try TypeScript (preview)** Run a zero-dependency Node.js HTTP service with Oxlint boundaries.](stacks/typescript.md)
 
 </nav>
 
-## Where generation ends
+## Day 0 and Day 2 at a glance
 
 ```mermaid
+---
+config:
+  flowchart:
+    rankSpacing: 24
+---
 flowchart LR
-  accTitle: Independent starters and optional collaboration workflow
-  accDescr: Sator writes a project. Teams can run their native tests directly and optionally add the Faber workflow.
-  S["sator new"]:::start --> A["Your application<br/>Code · CI · Docs"]:::app
-  A --> T["Run native tests"]:::check
-  A -. Optional .-> F["faber init<br/>Engineering workflow"]:::start
-  classDef start fill:#123650,stroke:#58bff2,color:#f8fafc
-  classDef app fill:#302d60,stroke:#a6a1ff,color:#f8fafc
-  classDef check fill:#10433f,stroke:#3dd9ae,color:#f8fafc
+  accTitle: From one-shot scaffold to team-owned repository
+  accDescr: On Day 0, sator new generates application code, tests, linter rules, and CI, then runs faber init to install workflow skills and specs. On Day 2 and beyond, the team owns the application and builds with native tools independently, while Faber maintains the shared engineering workflow.
+
+  L1(["<b>1 · Day 0</b>"]):::data ~~~ S("<b>sator new</b><br/>Pick stack and flags"):::entry --> A("<b>Sator</b><br/>Code · Tests · Linters · CI"):::action --> F("<b>faber init</b><br/>Skills · specs/ · .faber.json"):::core
+  L2(["<b>2 · Day 2+</b>"]):::data ~~~ T("<b>Your team</b><br/>Owns every app file"):::entry --> N("<b>Native tools</b><br/>make ci-fast · no CLI lock-in"):::core
+  T --> W("<b>Faber</b><br/>spec · plan · review · update"):::action
+  classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc,stroke-width:1.5px
+  classDef action fill:#302d60,stroke:#a6a1ff,color:#f8fafc,stroke-width:1.5px
+  classDef core fill:#10433f,stroke:#3dd9ae,color:#f8fafc,stroke-width:1.5px
+  classDef data fill:#243448,stroke:#9baec7,color:#f8fafc,stroke-width:1.5px
 ```
 
-[Install Sator](getting-started/installation.md), then preview a project from your development directory.
+## What a generated service looks like
 
-```bash
-sator new orders --api --storage --dry-run --json
+Running `sator new orders --api --storage` produces a self-contained Go HTTP service backed by pure-Go SQLite:
+
+```text
+orders/
+├── cmd/orders/main.go                  # Wires store, clock, and graceful shutdown
+├── internal/health/{health,storage}.go # Domain status report and narrow Pinger interface
+├── internal/api/{server,dto}.go        # Stdlib net/http: /livez, /readyz, /api/v1/status
+├── internal/storage/sqlite/store.go    # Isolated SQLite adapter + live-DB test hook
+├── internal/contract/docs_test.go      # Catches broken sidebar links and orphan pages
+├── scripts/go-test-nonempty.sh         # Rejects zero-match or skipped test filters
+├── .golangci.yml                       # 23 linters + depguard boundary enforcement
+├── .github/workflows/ci.yml            # SHA-pinned GitHub Actions for PR and main gates
+├── docs/architecture/adr/              # Initial ADR matching faber adr check
+└── mise.toml, Makefile, AGENTS.md      # Pinned tools, ci-fast/ci-full, agent rules
 ```
 
-Remove `--dry-run` to write the project. Omit `--json` for a human-readable summary. Add `--with-faber` to [adopt the optional workflow](getting-started/installation.md#optional-workflow) after generation.
+The first feature sets the pattern for the rest of a repository. If a contributor or coding agent imports `net/http` inside `internal/health`, `make lint` fails immediately:
 
-[Explore application boundaries](application/architecture.md) · [Build and test a feature](guides/first-feature.md)
+```text
+$ make lint
+internal/health/leak.go:3:8: import 'net/http' is not allowed from list 'health-boundary': HTTP belongs in the transport package (depguard)
+import "net/http"
+       ^
+1 issues:
+* depguard: 1
+```
+
+## Who owns what?
+
+| Participant | Responsibility |
+|---|---|
+| **Sator** | [Generate the starter once](getting-started/quickstart.md) with working code, tests, import rules, CI, and documentation, then exit. |
+| **[Faber](https://opus-domini.github.io/faber/)** | [Manage the workflow harness](guides/day-two.md) (`.agents/skills/`, `specs/`, `.work/`, `.faber.json`) across sessions and updates. |
+| **Your team** | [Own every application file](guides/day-two.md)—edit code, swap adapters, add migrations, and build with native Go or Node.js tools alone. |
+
+Not sure whether a one-shot scaffold beats `go mod init`, Copier, or prompting an LLM directly? Read [Why Sator?](getting-started/why.md) and [Compare approaches](getting-started/comparison.md).
+
+[Install Sator](getting-started/installation.md) · [Your first project](getting-started/quickstart.md) · [How Sator works](internals/architecture.md) · [Decisions (ADRs)](internals/adr/)

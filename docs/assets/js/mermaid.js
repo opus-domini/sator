@@ -24,6 +24,8 @@
       look: 'classic',
       securityLevel: 'strict',
       suppressErrorRendering: true,
+      // Sequence diagrams size their text from this value, not from the theme's fontSize.
+      fontSize: 14,
       flowchart: {
         useMaxWidth: false,
         subGraphTitleMargin: {
@@ -42,9 +44,7 @@
         mirrorActors: false,
         actorMargin: 24,
         width: 76,
-        height: 42,
-        actorFontSize: 14,
-        messageFontSize: 14
+        height: 42
       },
       themeVariables: {
         darkMode: true,
@@ -71,9 +71,18 @@
         actorBkg: '#123650',
         actorBorder: '#51bded',
         actorTextColor: '#f8fafc',
-        actorLineColor: '#64748b',
+        actorLineColor: '#475569',
         signalColor: '#94a3b8',
-        signalTextColor: '#f8fafc'
+        signalTextColor: '#f8fafc',
+        noteBkgColor: '#243448',
+        noteTextColor: '#f8fafc',
+        noteBorderColor: '#9baec7',
+        labelBoxBkgColor: '#123650',
+        labelBoxBorderColor: '#64748b',
+        labelTextColor: '#f8fafc',
+        loopTextColor: '#cbd5e1',
+        activationBkgColor: '#302d60',
+        activationBorderColor: '#a6a1ff'
       }
     });
     return fontsReady.then(() => mermaid);
