@@ -11,7 +11,7 @@ This skill is **read-only** over product code. It does not modify source code, d
 
 ## Choose the smallest useful record
 
-Read project instructions, `.faber.json` and `specs/README.md`. Inspect callers, behavior, tests, constraints, documentation and the cost of a wrong decision.
+Read the project instructions and `specs/README.md`. Inspect callers, behavior, tests, constraints, documentation and the cost of a wrong decision.
 
 - A small local fix with clear acceptance can skip formal records.
 - A bounded feature can use `faber spec new <slug> --compact`. Omit `--compact` for complex standard work.
@@ -21,7 +21,7 @@ Use `faber spec list` for specifications or `faber status` to include research-o
 
 ## Make the behavior falsifiable
 
-Complete only the requested specification in the configured language. Keep generated markers, numbered headings and stable ID prefixes. Explain who needs the change, the present failure, goals, exclusions, functional requirements, invariants, risks and documentation impact. Ground claims in code. Include a counterexample that distinguishes correct behavior from a plausible bug.
+Complete only the requested specification, in the language its draft names in the header line. Keep generated markers, numbered headings and stable ID prefixes. Explain who needs the change, the present failure, goals, exclusions, functional requirements, invariants, risks and documentation impact. Ground claims in code. Include a counterexample that distinguishes correct behavior from a plausible bug.
 
 Write one top-level declaration per requirement or criterion. Express acceptance as Given/When/Then or a trigger and measurable outcome. Name the impact and suggested default of each unresolved question. Leave execution design for `faber-plan`.
 

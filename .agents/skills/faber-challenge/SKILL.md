@@ -9,11 +9,11 @@ Stress-test a high-stakes, hard-to-reverse technical decision **before** writing
 
 Use `faber-challenge` for decisions made before implementation; use `faber-review` to audit a diff after it.
 
-Before storing anything under `.work/`, confirm that Git ignores it, and stop if it does not. `.work/notes/` belongs to the person: never read it as input or write to it.
+Before the first write under `.work/`, run `faber check` and stop if `work-gitignored` fails. `.work/notes/` belongs to the person: never read it as input or write to it.
 
 ## What this skill may write
 
-This skill is **strictly read-only** over product code, tests, `specs/`, `docs/`, commits, and branches. Optional temporary scratch notes may live only under `.work/tmp/challenge/<slug>/` (gitignored and removed by workspace cleanup). Never create `debate.md` or any new kind of file inside `specs/`.
+This skill is **strictly read-only** over product code, tests, `specs/`, `docs/`, commits, and branches. Optional temporary scratch notes may live only under `.work/tmp/challenge/<slug>/` (removed by workspace cleanup). Never create `debate.md` or any new kind of file inside `specs/`.
 
 ## When a challenge pays off
 
@@ -27,8 +27,8 @@ A challenge costs time and attention. Run one only when the decision justifies i
 
 When invoking this skill:
 
-- read `AGENTS.md` and `.faber.json` when present, `specs/README.md`, and the target (`spec.md`, `research.md`, `plan.md`, an ADR draft, or a problem statement);
-- write the decision summary in the language configured in the project instructions or `.faber.json` (`project.specs_lang` for `specs/`, `project.docs_lang` for ADRs; default `en`);
+- read the project instructions and the target (`spec.md`, `research.md`, `plan.md`, an ADR draft, or a problem statement);
+- write the decision summary in the language of the record that receives it; for an ADR, use the Docs language that `faber check` prints;
 - use the most independent setup your agent runtime really supports (below), and never present role-play inside one shared context as independent agreement;
 - keep the process bounded: never an open-ended back-and-forth;
 - report remaining disagreement honestly when a trade-off needs a person to decide.
@@ -63,7 +63,7 @@ When only the current session is available:
 
 ## Write the decision summary
 
-Persist the outcome **only** by copying the block below into the place the record already has for it: `spec.md` sections 9 and 10, `research.md` sections 5 and 7, `plan.md` section 2, or the alternatives and consequences of an ADR. Use the project’s ADR catalog. In Docsify, follow the `<!-- adr -->` directory link in the sidebar. Never commit transcripts or `debate.md` to `specs/`.
+Persist the outcome **only** by copying the block below into the place the record already has for it: `spec.md` sections 9 and 10, `research.md` sections 5 and 7, `plan.md` section 2, or the alternatives and consequences of an ADR. For an ADR, use the project’s own catalog. On a Faber portal, `faber adr list` shows it. Never commit transcripts or `debate.md` to `specs/`.
 
 ```markdown
 ### Adversarial Consensus Summary

@@ -13,8 +13,8 @@ This skill edits **documentation only**; never modify product source code or bus
 
 When invoking this skill:
 
-- read the project instructions and `.faber.json` where present, the current navigation and ADR catalog, affected source code and relevant initiative records;
-- write in the language configured in the project instructions or `.faber.json` (`project.specs_lang` for `specs/`, `project.docs_lang` for `docs/`; default `en`);
+- read the project instructions, the current navigation and ADR catalog, affected source code and relevant initiative records;
+- write in the language of the page you edit; for a new page or decision, use the Docs language that `faber check` prints;
 - use the current implementation as the source of truth. Keep living documentation independent of initiative records;
 - follow the existing site structure, navigation and decision catalog. Apply the Docsify conventions below only when the project uses that portal;
 - synchronize navigation and decision links with the documentation you change;
@@ -28,7 +28,7 @@ For a Faber Docsify site, run `faber docs check` and use `faber docs serve` for 
 
 - **Text and Mermaid first:** prefer Mermaid diagrams for architecture, workflows, states, and sequences so PR diffs stay reviewable and Git history carries no binaries.
 - **Durable images only under `docs/assets/<topic>/`:** when a real screenshot or permanent visual asset is indispensable in living docs, store it under `docs/assets/<topic>/` with a descriptive `kebab-case` filename and optimized size, referenced via relative path.
-- **Never under `specs/` or from prototypes:** binary media and HTML previews (`.html`, `.htm`) are prohibited under `specs/` (blocked by `specs-no-binaries` in `faber check`). Disposable previews under `.work/tmp/previews/` are never promoted to `docs/`; durable visuals in `docs/assets/<topic>/` come only from the implemented system.
+- **Never from prototypes:** disposable previews under `.work/tmp/previews/` are never promoted to `docs/`; durable visuals in `docs/assets/<topic>/` come only from the implemented system.
 
 ## Mermaid on a Docsify portal
 
@@ -50,7 +50,7 @@ Reuse the colors the site already uses for the same meaning before adding new on
 
 For a lasting architectural decision, inspect `faber adr list` and read related decisions with `faber adr show <id>`. Use `faber adr new <slug> --title "<decision>"` with the project's marked Docsify catalog. Preview with `--dry-run`. If the site follows another convention, respect it and explain the difference.
 
-Complete the proposed decision in the documentation language. Include constraints, alternatives rejected on evidence, consequences and links to affected decisions. Use `faber adr check <id>` to check the four sections and catalog metadata. Change the document and catalog status together only after an explicit decision. Keep relative links and use `[ADR Index](./)` for the index. Check navigation with `faber docs check` and inspect the real rendered desktop page.
+Complete the proposed decision. Include constraints, alternatives rejected on evidence, consequences and links to affected decisions. Use `faber adr check <id>` to check the four sections and catalog metadata. Change the document and catalog status together only after an explicit decision. Keep relative links and use `[ADR Index](./)` for the index. Check navigation with `faber docs check` and inspect the real rendered desktop page.
 
 ## Validation
 
