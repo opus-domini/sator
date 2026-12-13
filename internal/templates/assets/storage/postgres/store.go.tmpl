@@ -1,0 +1,77 @@
+// Package postgres implements health.Pinger backed by github.com/jackc/pgx/v5/pgxpool.
+// By depguard rule, this is the only package allowed to import pgx/v5 or database/sql.
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"[[.Module]]/internal/health"
+)
+
+const defaultConnectTimeout = 5 * time.Second
+
+// Store wraps an isolated PostgreSQL connection pool.
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+var _ health.Pinger = (*Store)(nil)
+
+// ParseConfig validates dsn and returns a pgxpool.Config with production timeouts.
+func ParseConfig(dsn string) (*pgxpool.Config, error) {
+	trimmed := strings.TrimSpace(dsn)
+	if trimmed == "" {
+		return nil, fmt.Errorf("postgres dsn must not be empty")
+	}
+	cfg, err := pgxpool.ParseConfig(trimmed)
+	if err != nil {
+		return nil, fmt.Errorf("parse postgres dsn: %w", err)
+	}
+	if cfg.ConnConfig.ConnectTimeout == 0 {
+		cfg.ConnConfig.ConnectTimeout = defaultConnectTimeout
+	}
+	return cfg, nil
+}
+
+// Open initializes a PostgreSQL connection pool and verifies connectivity with Ping.
+func Open(ctx context.Context, dsn string) (*Store, error) {
+	cfg, err := ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("open postgres pool: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("ping postgres: %w", err)
+	}
+	return &Store{pool: pool}, nil
+}
+
+// Ping verifies database connectivity within the caller's context.
+func (s *Store) Ping(ctx context.Context) error {
+	if s == nil || s.pool == nil {
+		return errors.New("postgres store is closed")
+	}
+	if err := s.pool.Ping(ctx); err != nil {
+		return fmt.Errorf("postgres ping: %w", err)
+	}
+	return nil
+}
+
+// Close releases all pooled PostgreSQL connections.
+func (s *Store) Close() error {
+	if s == nil || s.pool == nil {
+		return nil
+	}
+	s.pool.Close()
+	return nil
+}

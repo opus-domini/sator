@@ -1,0 +1,10 @@
+[tools]
+go = "[[.GoVersion]]"
+[[- if .Web]]
+node = "[[.NodeVersion]]"
+npm = "[[.NPMVersion]]"
+[[- end]]
+
+# Keep in sync with Makefile defaults.
+golangci-lint = "[[.GolangCILintVersion]]"                          # GOLANGCI_LINT_VERSION
+"go:golang.org/x/vuln/cmd/govulncheck" = "[[.GovulncheckVersion]]" # GOVULNCHECK_VERSION

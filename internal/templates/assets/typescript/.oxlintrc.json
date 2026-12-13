@@ -1,0 +1,18 @@
+{
+  "categories": { "correctness": "error" },
+  "overrides": [
+    {
+      "files": ["src/health/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "patterns": [
+            {
+              "regex": "^[^.]|^[.][.]/|/[.][.]/",
+              "message": "Keep health independent. Pass data in from HTTP or infrastructure."
+            }
+          ]
+        }]
+      }
+    }
+  ]
+}

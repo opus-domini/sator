@@ -1,0 +1,31 @@
+// Package health reports operational status without knowing the transport or database driver.
+package health
+
+import "time"
+
+// Report represents the status of a running service.
+type Report struct {
+	Service   string    `json:"service"`
+	Status    string    `json:"status"`
+	Version   string    `json:"version"`
+	Timestamp time.Time `json:"timestamp"`
+[[- if .HasStorage]]
+	Storage string `json:"storage,omitempty"`
+[[- end]]
+}
+
+// Check builds a deterministic health status snapshot.
+func Check(service, version string, now time.Time) Report {
+	if service == "" {
+		service = "[[.Name]]"
+	}
+	if version == "" {
+		version = "dev"
+	}
+	return Report{
+		Service:   service,
+		Status:    "ok",
+		Version:   version,
+		Timestamp: now.UTC(),
+	}
+}

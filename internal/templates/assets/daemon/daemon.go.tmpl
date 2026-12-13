@@ -1,0 +1,89 @@
+// Package daemon coordinates the long-running lifecycle of [[.Name]].
+package daemon
+
+import (
+	"context"
+[[- if and .HasStorage (not .HasSQLite)]]
+	"os"
+[[- end]]
+[[- if or .HasHTTP .HasStorage]]
+
+[[- end]]
+[[- if .HasHTTP]]
+	"[[.Module]]/internal/api"
+[[- end]]
+[[- if .HasStorage]]
+	"[[.Module]]/internal/health"
+	"[[.Module]]/internal/storage/[[.StoragePackage]]"
+[[- end]]
+)
+
+// Config configures the daemon runtime.
+type Config struct {
+[[- if .HasHTTP]]
+	Addr string
+[[- end]]
+[[- if .HasStorage]]
+	DSN   string
+	Store health.Pinger
+[[- end]]
+}
+
+// DefaultConfig returns sensible local defaults for the daemon.
+func DefaultConfig() Config {
+	return Config{
+[[- if .HasHTTP]]
+		Addr: "127.0.0.1:8080",
+[[- end]]
+[[- if .HasSQLite]]
+		DSN: "[[.Name]].db",
+[[- else if .HasStorage]]
+		DSN: os.Getenv("[[.StorageDSNEnvVar]]"),
+[[- end]]
+	}
+}
+
+// Daemon owns runtime components and handles graceful shutdown.
+type Daemon struct {
+[[- if or .HasHTTP .HasStorage]]
+	cfg Config
+[[- end]]
+}
+
+// New constructs a Daemon with cfg.
+func New(cfg Config) *Daemon {
+[[- if or .HasHTTP .HasStorage]]
+	return &Daemon{cfg: cfg}
+[[- else]]
+	_ = cfg
+	return &Daemon{}
+[[- end]]
+}
+
+// Run starts the daemon and blocks until ctx is canceled or a fatal error occurs.
+func (d *Daemon) Run(ctx context.Context) error {
+[[- if .HasStorage]]
+	store := d.cfg.Store
+	if store == nil {
+		opened, err := [[.StoragePackage]].Open(ctx, d.cfg.DSN)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = opened.Close() }()
+[[- if .HasHTTP]]
+		store = opened
+[[- end]]
+	}
+[[- end]]
+[[- if .HasHTTP]]
+[[- if .HasStorage]]
+	srv := api.NewServer(d.cfg.Addr, store)
+[[- else]]
+	srv := api.NewServer(d.cfg.Addr)
+[[- end]]
+	return srv.Run(ctx)
+[[- else]]
+	<-ctx.Done()
+	return nil
+[[- end]]
+}

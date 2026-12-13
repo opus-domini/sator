@@ -1,0 +1,63 @@
+package mariadb_test
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"[[.Module]]/internal/storage/mariadb"
+)
+
+func TestParseConfig(t *testing.T) {
+	cfg, err := mariadb.ParseConfig("user:pass@tcp(127.0.0.1:3306)/[[.Name]]")
+	if err != nil {
+		t.Fatalf("ParseConfig(valid): %v", err)
+	}
+	if !cfg.ParseTime {
+		t.Fatal("expected ParseTime=true by default")
+	}
+	if cfg.Timeout != 5*time.Second {
+		t.Fatalf("Timeout = %v, want 5s", cfg.Timeout)
+	}
+
+	if _, err := mariadb.ParseConfig(""); err == nil {
+		t.Fatal("expected error for empty dsn")
+	}
+	if _, err := mariadb.ParseConfig("invalid-dsn-without-slash"); err == nil {
+		t.Fatal("expected error for malformed dsn")
+	}
+}
+
+func TestOpenValidationAndNilSafety(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := mariadb.Open(ctx, ""); err == nil {
+		t.Fatal("expected error for empty dsn")
+	}
+	if _, err := mariadb.Open(ctx, "user:pass@tcp(127.0.0.1:1)/[[.Name]]"); err == nil {
+		t.Fatal("expected error when opening with canceled context")
+	}
+
+	var zero mariadb.Store
+	if err := zero.Ping(context.Background()); err == nil {
+		t.Fatal("expected Ping on closed store to fail")
+	}
+	if err := zero.Close(); err != nil {
+		t.Fatalf("Close on zero store returned error: %v", err)
+	}
+
+	if dsn := os.Getenv("[[.EnvPrefix]]_TEST_MARIADB_DSN"); dsn != "" {
+		liveCtx, liveCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer liveCancel()
+		store, err := mariadb.Open(liveCtx, dsn)
+		if err != nil {
+			t.Fatalf("Open(live): %v", err)
+		}
+		defer store.Close()
+		if err := store.Ping(liveCtx); err != nil {
+			t.Fatalf("Ping(live): %v", err)
+		}
+	}
+}

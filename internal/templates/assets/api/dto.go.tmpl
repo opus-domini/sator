@@ -1,0 +1,27 @@
+// Package api exposes the HTTP transport layer and explicit response DTOs.
+package api
+
+import "[[.Module]]/internal/health"
+
+// HealthResponse is the diagnostic JSON returned by GET /api/v1/status.
+type HealthResponse struct {
+	Service   string `json:"service"`
+	Status    string `json:"status"`
+	Version   string `json:"version"`
+	Timestamp string `json:"timestamp"`
+[[- if .HasStorage]]
+	Storage   string `json:"storage"`
+[[- end]]
+}
+
+func toHealthResponse(h health.Report) HealthResponse {
+	return HealthResponse{
+		Service:   h.Service,
+		Status:    h.Status,
+		Version:   h.Version,
+		Timestamp: h.Timestamp.Format("2006-01-02T15:04:05Z07:00"),
+[[- if .HasStorage]]
+		Storage:   h.Storage,
+[[- end]]
+	}
+}

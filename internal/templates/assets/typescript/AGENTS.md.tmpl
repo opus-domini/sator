@@ -1,0 +1,19 @@
+# Repository guidelines for [[.Name]]
+
+This is a standalone TypeScript HTTP service. Use Node.js [[.NodeVersion]], npm and Make.
+Code, comments and commits use `en`. Write living `docs/` in `[[.DocsLang]]` and any specifications in `[[.SpecsLang]]`.
+
+## Boundaries
+
+- `src/main.ts` wires dependencies and owns process lifecycle.
+- `src/http/` maps requests to domain decisions. Test HTTP behavior over loopback.
+- `src/health/` takes explicit inputs. Oxlint rejects imports from outside this domain. Name new folders after business concepts and extend the rule for each independent domain.
+- Keep hosting configuration with the deployment team. The service must start locally without provider credentials.
+
+## Evidence
+
+Run `npm ci` on a fresh checkout. Run `make ci-fast` for type checks, lint, tests, navigation and compilation. Run `make ci-full` to exercise the compiled process. For a focused test use `npm test -- 'status uses'` and require a matching pass. Add a failing example before changing a rule.
+
+Keep build outputs in `.work/tmp/` and record architectural decisions in `docs/architecture/adr/`.
+
+A checked box means verification ran after the last edit. Treat permission to commit, publish or deploy as separate from permission to implement.

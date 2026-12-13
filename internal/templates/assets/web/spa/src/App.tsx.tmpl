@@ -1,0 +1,27 @@
+import { useEffect, useState } from "react";
+
+interface HealthPayload {
+  service: string;
+  status: string;
+  version: string;
+  timestamp: string;
+}
+
+export function App() {
+  const [health, setHealth] = useState<HealthPayload | null>(null);
+
+  useEffect(() => {
+    fetch("/api/v1/status")
+      .then((res) => (res.ok ? (res.json() as Promise<HealthPayload>) : null))
+      .then((data) => setHealth(data))
+      .catch(() => setHealth(null));
+  }, []);
+
+  return (
+    <main style={{ fontFamily: "system-ui, sans-serif", padding: "2rem" }}>
+      <h1>[[.Title]]</h1>
+      <p>{[[jsonQuote .Description]]}</p>
+      <p>Status: {health ? `${health.status} (${health.version})` : "loading..."}</p>
+    </main>
+  );
+}

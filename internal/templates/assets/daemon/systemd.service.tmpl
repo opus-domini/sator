@@ -1,0 +1,12 @@
+[Unit]
+Description=[[ .Title ]] daemon
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/[[.Name]][[- if .CLI]] daemon[[- end]]
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

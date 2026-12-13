@@ -1,0 +1,242 @@
+// Package cli builds the Cobra command tree and maps errors to stable exit codes.
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+[[- if .HasHTTP]]
+	"[[.Module]]/internal/api"
+[[- end]]
+[[- if .Daemon]]
+	"[[.Module]]/internal/daemon"
+[[- end]]
+[[- if and .HasHTTP .HasStorage]]
+	"[[.Module]]/internal/storage/[[.StoragePackage]]"
+[[- end]]
+	buildinfo "[[.Module]]/pkg/[[.PackageName]]"
+)
+
+const (
+	exitOK             = 0
+	exitGeneric        = 1
+	exitUsage          = 64
+	errCodeUsage       = "usage_error"
+	errCodeOperational = "operational_error"
+)
+
+const (
+	groupSetup      = "setup"
+[[- if .HasHTTP]]
+	groupCore       = "core"
+[[- end]]
+[[- if .Daemon]]
+	groupService    = "service"
+[[- end]]
+	groupAdditional = "additional"
+)
+
+type cliErrorDetail struct {
+	Code     string `json:"code"`
+	Message  string `json:"message"`
+	ExitCode int    `json:"exit_code"`
+}
+
+type cliErrorEnvelope struct {
+	OK    bool           `json:"ok"`
+	Error cliErrorDetail `json:"error"`
+}
+
+// ExitCode maps an error to its stable process exit code.
+func ExitCode(err error) int {
+	switch {
+	case err == nil:
+		return exitOK
+	case errors.Is(err, buildinfo.ErrUsage):
+		return exitUsage
+	case strings.Contains(err.Error(), "unknown command"):
+		return exitUsage
+	default:
+		return exitGeneric
+	}
+}
+
+// Execute runs the root command against the standard process streams.
+func Execute(ctx context.Context) int {
+	return execute(ctx, os.Stdout, os.Stderr, os.Args[1:])
+}
+
+func execute(ctx context.Context, stdout, stderr io.Writer, args []string) int {
+	root := newRoot()
+	root.SetOut(stdout)
+	root.SetErr(stderr)
+	root.SetArgs(args)
+	if err := root.ExecuteContext(ctx); err != nil {
+		code := ExitCode(err)
+		if wantsJSON(args) {
+			errCode := errCodeOperational
+			if code == exitUsage {
+				errCode = errCodeUsage
+			}
+			_ = writeJSON(stdout, cliErrorEnvelope{
+				OK: false,
+				Error: cliErrorDetail{
+					Code:     errCode,
+					Message:  err.Error(),
+					ExitCode: code,
+				},
+			})
+		} else {
+			_, _ = fmt.Fprintf(stderr, "Error: %v\n", err)
+		}
+		return code
+	}
+	return exitOK
+}
+
+func wantsJSON(args []string) bool {
+	enabled := false
+	for _, arg := range args {
+		if arg == "--" {
+			break
+		}
+		switch arg {
+		case "--json", "--json=true":
+			enabled = true
+		case "--json=false":
+			enabled = false
+		}
+	}
+	return enabled
+}
+
+func writeJSON(w io.Writer, value any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(value)
+}
+
+func newRoot() *cobra.Command {
+	root := &cobra.Command{
+		Use:           "[[.Name]]",
+		Short:         [[goQuote .Description]],
+		Version:       versionText(),
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+	root.SetVersionTemplate("[[.Name]] version {{.Version}}\n")
+	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+		return fmt.Errorf("%w: invalid flag for %q: %w", buildinfo.ErrUsage, cmd.CommandPath(), err)
+	})
+
+	root.AddGroup(
+		&cobra.Group{ID: groupSetup, Title: "SETUP COMMANDS"},
+[[- if .HasHTTP]]
+		&cobra.Group{ID: groupCore, Title: "CORE COMMANDS"},
+[[- end]]
+[[- if .Daemon]]
+		&cobra.Group{ID: groupService, Title: "SERVICE COMMANDS"},
+[[- end]]
+		&cobra.Group{ID: groupAdditional, Title: "ADDITIONAL COMMANDS"},
+	)
+	root.SetHelpCommandGroupID(groupAdditional)
+	root.SetCompletionCommandGroupID(groupAdditional)
+	applyHelpStyle(root)
+
+	addGrouped(root, groupSetup, newDoctorCmd())
+[[- if .HasHTTP]]
+	addGrouped(root, groupCore, newServeCmd())
+[[- end]]
+[[- if .Daemon]]
+	addGrouped(root, groupService, newDaemonCmd())
+[[- end]]
+	addGrouped(root, groupAdditional, newVersionCmd(), newCompletionCmd())
+	return root
+}
+
+func addGrouped(root *cobra.Command, groupID string, cmds ...*cobra.Command) {
+	for _, cmd := range cmds {
+		cmd.GroupID = groupID
+		root.AddCommand(cmd)
+	}
+}
+
+func noArgs(cmd *cobra.Command, args []string) error {
+	if len(args) > 0 {
+		return fmt.Errorf("%w: %s accepts no positional arguments", buildinfo.ErrUsage, cmd.CommandPath())
+	}
+	return nil
+}
+
+func exactArgs(n int) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if len(args) != n {
+			return fmt.Errorf("%w: %s requires %d argument(s), got %d", buildinfo.ErrUsage, cmd.CommandPath(), n, len(args))
+		}
+		return nil
+	}
+}
+[[- if .HasHTTP]]
+
+func newServeCmd() *cobra.Command {
+	var addr string
+[[- if .HasStorage]]
+	var dsn string
+[[- end]]
+	cmd := &cobra.Command{
+		Use:   "serve",
+		Short: "Start the HTTP API server",
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+[[- if .HasStorage]]
+			store, err := [[.StoragePackage]].Open(cmd.Context(), dsn)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = store.Close() }()
+			srv := api.NewServer(addr, store)
+[[- else]]
+			srv := api.NewServer(addr)
+[[- end]]
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "listening on %s\n", addr)
+			return srv.Run(cmd.Context())
+		},
+	}
+	cmd.Flags().StringVar(&addr, "addr", "127.0.0.1:8080", "HTTP listen address")
+[[- if .HasSQLite]]
+	cmd.Flags().StringVar(&dsn, "[[.StorageDSNFlag]]", "[[.StorageDSNDefault]]", [[goQuote .StorageDSNHelp]])
+[[- else if .HasStorage]]
+	cmd.Flags().StringVar(&dsn, "[[.StorageDSNFlag]]", os.Getenv("[[.StorageDSNEnvVar]]"), [[goQuote .StorageDSNHelp]])
+[[- end]]
+	return cmd
+}
+[[- end]]
+[[- if .Daemon]]
+
+func newDaemonCmd() *cobra.Command {
+	cfg := daemon.DefaultConfig()
+	cmd := &cobra.Command{
+		Use:   "daemon",
+		Short: "Run the [[.Name]] daemon in the foreground",
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			d := daemon.New(cfg)
+			return d.Run(cmd.Context())
+		},
+	}
+[[- if .HasHTTP]]
+	cmd.Flags().StringVar(&cfg.Addr, "addr", cfg.Addr, "HTTP listen address")
+[[- end]]
+[[- if .HasStorage]]
+	cmd.Flags().StringVar(&cfg.DSN, "[[.StorageDSNFlag]]", cfg.DSN, [[goQuote .StorageDSNHelp]])
+[[- end]]
+	return cmd
+}
+[[- end]]

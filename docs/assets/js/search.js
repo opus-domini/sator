@@ -1,0 +1,679 @@
+/* Faber Docsify native search plugin v2 (two-level index discovery, bounded concurrency & ADR ranking) */
+(function () {
+  const MAX_RESULTS = 12;
+  const CONCURRENCY = 6;
+  const { fetchText, resolveSubtreeMarkdownFile, normalizeRoutePath } = window.faberDocs;
+  const OVERVIEW_LABEL = ((window.$docsify && window.$docsify.search) || {}).overview || 'Overview';
+
+  function escapeHTML(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function escapeRegExp(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function normalizeToken(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  // `code` holds text already protected as \u0000N\u0000 placeholders (fenced blocks).
+  function cleanInlineMarkdown(text, code = []) {
+    // Protect code spans first so `<placeholder>` and `snake_case` survive tag and emphasis stripping.
+    return String(text || '')
+      .replace(/`([^`]*)`/g, (_, c) => '\u0000' + (code.push(c) - 1) + '\u0000')
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/(\*\*|\*)(.*?)\1/g, '$2')
+      // As in CommonMark, an underscore inside a word (pull_request) is not emphasis.
+      .replace(/(^|\W)(__|_)(\S(?:.*?\S)?)\2(?!\w)/g, '$1$3')
+      .replace(/~~(.*?)~~/g, '$1')
+      .replace(/\u0000(\d+)\u0000/g, (_, i) => code[Number(i)])
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function cleanBodyMarkdown(raw) {
+    // Strip fenced mermaid blocks completely so diagram DSL never pollutes search snippets.
+    let text = String(raw || '').replace(/```[ \t]*mermaid[^\n]*\n[\s\S]*?```/gi, ' ');
+    // Drop the fence delimiters and keep the block's commands, flags and identifiers exactly as written.
+    const code = [];
+    text = text.replace(/```[^\n]*\n([\s\S]*?)```/g, (_, c) => ' \u0000' + (code.push(c) - 1) + '\u0000 ');
+    // Strip Markdown table divider lines.
+    text = text.replace(/^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/gm, ' ');
+    // Replace remaining table pipes and blockquote markers with spaces.
+    text = text.replace(/^\s*>+\s?/gm, ' ');
+    text = text.replace(/\|/g, ' ');
+    // Strip horizontal rules.
+    text = text.replace(/^\s*([-*_]){3,}\s*$/gm, ' ');
+    return cleanInlineMarkdown(text, code);
+  }
+
+  function stripCodeForLinkScan(markdown) {
+    const lines = String(markdown || '').split('\n');
+    const out = [];
+    let fenceMarker = '';
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
+      if (fenceMatch) {
+        const marker = fenceMatch[1][0];
+        if (!fenceMarker) {
+          fenceMarker = marker;
+          continue;
+        }
+        if (fenceMarker === marker) {
+          fenceMarker = '';
+          continue;
+        }
+      }
+      if (!fenceMarker) {
+        // Replace inline code spans with spaces to prevent fake links inside code.
+        out.push(line.replace(/`+[^`]*`+/g, ' '));
+      }
+    }
+    return out.join('\n');
+  }
+
+  function makeSlugger() {
+    if (window.Docsify && typeof window.Docsify.slugify === 'function') {
+      if (typeof window.Docsify.slugify.clear === 'function') {
+        window.Docsify.slugify.clear();
+      }
+      return (heading) => window.Docsify.slugify(heading);
+    }
+    const counts = Object.create(null);
+    return (heading) => {
+      let slug = cleanInlineMarkdown(heading)
+        .toLowerCase()
+        .replace(/[^a-z0-9\u00c0-\u024f\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '-');
+      if (/^\d/.test(slug)) slug = '_' + slug;
+      if (counts[slug]) {
+        counts[slug] += 1;
+        return slug + '-' + counts[slug];
+      }
+      counts[slug] = 1;
+      return slug;
+    };
+  }
+
+  function routeToFile(route) {
+    let clean = String(route || '/').split('#')[0].split('?')[0].trim();
+    if (!clean || clean === '/') return 'README.md';
+    clean = clean.replace(/^\/+/, '');
+    if (clean.endsWith('/')) return clean + 'README.md';
+    if (!clean.endsWith('.md')) return clean + '.md';
+    return clean;
+  }
+
+  function extractDirectoryChildPages(indexPage, markdown, seen) {
+    if (!indexPage || !indexPage.file || !indexPage.file.endsWith('/README.md')) {
+      return [];
+    }
+    const baseDir = indexPage.file.slice(0, -'/README.md'.length);
+    if (!baseDir) return [];
+
+    const stripped = stripCodeForLinkScan(markdown);
+    const re = /\[([^\]]+)\]\(([^)]+)\)/g;
+    const children = [];
+    let m;
+
+    while ((m = re.exec(stripped)) !== null) {
+      if (m.index > 0 && stripped[m.index - 1] === '!') continue;
+      const resolved = resolveSubtreeMarkdownFile(m[2], baseDir);
+      if (!resolved || resolved === indexPage.file || seen.has(resolved)) continue;
+      seen.add(resolved);
+      children.push({
+        file: resolved,
+        route: normalizeRoutePath(resolved),
+        label: '',
+        isAdr: indexPage.isAdr,
+        preferHeading: true
+      });
+    }
+    return children;
+  }
+
+  function sidebarPages() {
+    const pages = [];
+    const seen = new Set();
+    for (const link of document.querySelectorAll('.sidebar-nav a[href^="#/"]')) {
+      if (link.closest('.app-sub-sidebar')) continue;
+      const file = routeToFile(link.hash.slice(1));
+      if (seen.has(file)) continue;
+      seen.add(file);
+      pages.push({
+        file,
+        route: normalizeRoutePath(file),
+        label: (link.getAttribute('title') || link.textContent).trim(),
+        isAdr: link.hasAttribute('data-adr-index'),
+        preferHeading: false
+      });
+    }
+    if (!seen.has('README.md')) {
+      seen.add('README.md');
+      pages.unshift({ file: 'README.md', route: '/', label: OVERVIEW_LABEL, preferHeading: false });
+    }
+    return { pages, seen };
+  }
+
+  function detectInactiveAdrStatus(markdown) {
+    const lines = String(markdown || '').split('\n');
+    const limit = Math.min(lines.length, 30);
+    let inFence = false;
+
+    for (let i = 0; i < limit; i++) {
+      const line = lines[i];
+      if (/^\s*(?:```|~~~)/.test(line)) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence) continue;
+      const m = line.match(/^\s*[-*]?\s*(?:\*\*|__)?status(?:\*\*|__)?\s*:?\s*(?:\*\*|__)?\s*([^\n]+)/i);
+      if (!m) continue;
+      const norm = normalizeToken(cleanInlineMarkdown(m[1])).replace(/^[^a-z]+/, '');
+      if (/^(?:superseded|substituid)/.test(norm)) return 'superseded';
+      if (/^(?:deprecated|obsolet|depreciad)/.test(norm)) return 'deprecated';
+      if (/^(?:rejected|rejeitad)/.test(norm)) return 'rejected';
+      return '';
+    }
+    return '';
+  }
+
+  function indexMarkdownPage(page, markdown, maxDepth) {
+    const lines = String(markdown || '').split('\n');
+    const slugify = makeSlugger();
+    const entries = [];
+    const inactiveAdrStatus = page.isAdr ? detectInactiveAdrStatus(markdown) : '';
+
+    let pageTitle = !page.preferHeading && page.label ? page.label : '';
+    let currentTitle = pageTitle || OVERVIEW_LABEL;
+    let currentSlug = '';
+    let buf = [];
+    let inFence = false;
+
+    function flush() {
+      const body = cleanBodyMarkdown(buf.join('\n'));
+      if (body || currentSlug) {
+        const entry = {
+          page: pageTitle,
+          title: currentTitle,
+          route: page.route,
+          slug: currentSlug,
+          body
+        };
+        if (page.isAdr) entry.isAdr = true;
+        if (inactiveAdrStatus) {
+          entry.adrStatus = inactiveAdrStatus;
+        }
+        entries.push(entry);
+      }
+      buf = [];
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^\s*```/.test(line)) {
+        inFence = !inFence;
+        buf.push(line);
+        continue;
+      }
+      if (!inFence) {
+        const hm = line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
+        if (hm) {
+          const level = hm[1].length;
+          const rawHeading = hm[2];
+          const cleanHeading = cleanInlineMarkdown(rawHeading);
+          if (level <= maxDepth) {
+            flush();
+            if (level === 1 && (page.preferHeading || !pageTitle)) {
+              pageTitle = cleanHeading;
+              for (let j = 0; j < entries.length; j++) {
+                if (!entries[j].page) entries[j].page = pageTitle;
+              }
+            }
+            currentTitle = cleanHeading;
+            // Docsify slugifies the HTML-escaped heading text (`&` -> `amp`, `<pkg>` -> `ltpkggt`).
+            currentSlug = slugify(escapeHTML(cleanHeading));
+            continue;
+          }
+        }
+      }
+      buf.push(line);
+    }
+    flush();
+
+    if (!pageTitle) {
+      const fallback = page.label || page.route.split('/').filter(Boolean).pop() || OVERVIEW_LABEL;
+      for (let j = 0; j < entries.length; j++) {
+        if (!entries[j].page) entries[j].page = fallback;
+      }
+    }
+
+    // Docsify's slugify keeps a global duplicate counter that it clears only after its own
+    // compile; reset it so the next page render does not emit ids like `_2-decision-1`.
+    if (window.Docsify && window.Docsify.slugify && typeof window.Docsify.slugify.clear === 'function') {
+      window.Docsify.slugify.clear();
+    }
+    return entries;
+  }
+
+  function mapWithConcurrency(items, limit, worker) {
+    if (!items.length) return Promise.resolve([]);
+    const results = new Array(items.length);
+    let cursor = 0;
+
+    function next() {
+      if (cursor >= items.length) return Promise.resolve();
+      const idx = cursor++;
+      return Promise.resolve()
+        .then(() => worker(items[idx], idx))
+        .then((res) => {
+          results[idx] = res;
+          return next();
+        });
+    }
+
+    const count = Math.min(limit, items.length);
+    const runners = [];
+    for (let i = 0; i < count; i++) {
+      runners.push(next());
+    }
+    return Promise.all(runners).then(() => results);
+  }
+
+  function buildSnippet(body, terms) {
+    if (!body) return '';
+    const lower = body.toLowerCase();
+    let bestPos = -1;
+    for (let i = 0; i < terms.length; i++) {
+      const idx = lower.indexOf(terms[i]);
+      if (idx !== -1 && (bestPos === -1 || idx < bestPos)) {
+        bestPos = idx;
+      }
+    }
+    const radius = 64;
+    let start = bestPos > radius ? bestPos - radius : 0;
+    let end = Math.min(body.length, start + 150);
+    if (start > 0) {
+      const nextSpace = body.indexOf(' ', start);
+      if (nextSpace !== -1 && nextSpace < start + 20) start = nextSpace + 1;
+    }
+    if (end < body.length) {
+      const prevSpace = body.lastIndexOf(' ', end);
+      if (prevSpace > start + 60) end = prevSpace;
+    }
+    let slice = body.slice(start, end).trim();
+    if (start > 0) slice = '...' + slice;
+    if (end < body.length) slice = slice + '...';
+    return slice;
+  }
+
+  function highlightTerms(text, terms) {
+    const safe = escapeHTML(text);
+    if (!terms.length) return safe;
+    const sorted = [...terms].sort((a, b) => b.length - a.length);
+    const re = new RegExp('(' + sorted.map(escapeRegExp).join('|') + ')', 'gi');
+    return safe.replace(re, '<mark class="search-keyword">$1</mark>');
+  }
+
+  function searchEntries(entries, query) {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const terms = q.split(/\s+/).filter(Boolean);
+    if (!terms.length) return [];
+
+    const isAdrQuery = /\badr\b/i.test(q) || /\b\d{4}\b/.test(q);
+    const scored = [];
+
+    for (let i = 0; i < entries.length; i++) {
+      const item = entries[i];
+      const titleLow = item.title.toLowerCase();
+      const pageLow = item.page.toLowerCase();
+      const bodyLow = item.body.toLowerCase();
+      const combined = pageLow + ' ' + titleLow + ' ' + bodyLow;
+
+      let matchedAll = true;
+      for (let t = 0; t < terms.length; t++) {
+        if (!combined.includes(terms[t])) {
+          matchedAll = false;
+          break;
+        }
+      }
+      if (!matchedAll) continue;
+
+      let score = 0;
+      if (titleLow.includes(q)) score += 60;
+      if (pageLow.includes(q)) score += 30;
+      if (bodyLow.includes(q)) score += 16;
+      for (let t = 0; t < terms.length; t++) {
+        if (titleLow.includes(terms[t])) score += 22;
+        if (pageLow.includes(terms[t])) score += 10;
+        if (bodyLow.includes(terms[t])) score += 4;
+      }
+
+      if (!isAdrQuery) {
+        if (item.adrStatus) {
+          score *= 0.75;
+        } else if (!item.isAdr) {
+          score += 2;
+        }
+      }
+
+      scored.push({ item, score });
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, MAX_RESULTS).map((s) => ({
+      item: s.item,
+      terms
+    }));
+  }
+
+  function searchPlugin(hook) {
+    const cfg = (window.$docsify && window.$docsify.search) || {};
+    const maxDepth = typeof cfg.depth === 'number' ? cfg.depth : 3;
+    const placeholder = cfg.placeholder || 'Search documentation';
+    const noData = cfg.noData || 'No results found';
+    const indexingLabel = cfg.indexing || 'Indexing...';
+    const clearLabel = cfg.clear || 'Clear search';
+
+    let indexEntries = null;
+    let indexPromise = null;
+    let isFullIndex = false;
+    let selectedIdx = -1;
+    let currentLinks = [];
+    let inputEl = null;
+    let clearBtn = null;
+    let shortcutEl = null;
+    let panelEl = null;
+
+    // Built from the current pages on the first use in each page load, never stored: the sidebar's
+    // pages first, then the pages each directory index links to.
+    function loadIndex() {
+      if (indexPromise) return indexPromise;
+
+      const { pages, seen } = sidebarPages();
+      indexPromise = mapWithConcurrency(pages, CONCURRENCY, (page) =>
+        fetchText(page.file).then((md) => ({ page, md }))
+      )
+        .then((fetched) => {
+          const children = [];
+          indexEntries = [];
+          for (const { page, md } of fetched) {
+            indexEntries.push(...indexMarkdownPage(page, md, maxDepth));
+            if (page.file.endsWith('/README.md') && md) {
+              children.push(...extractDirectoryChildPages(page, md, seen));
+            }
+          }
+          return mapWithConcurrency(children, CONCURRENCY, (page) =>
+            fetchText(page.file).then((md) => indexMarkdownPage(page, md, maxDepth))
+          );
+        })
+        .then((nested) => {
+          indexEntries = indexEntries.concat(nested.flat());
+        })
+        .catch(() => {
+          indexEntries = indexEntries || [];
+        })
+        .then(() => {
+          isFullIndex = true;
+          return indexEntries;
+        });
+
+      return indexPromise;
+    }
+
+    function updateSelection(nextIdx) {
+      if (!currentLinks.length) {
+        selectedIdx = -1;
+        return;
+      }
+      const len = currentLinks.length;
+      selectedIdx = ((nextIdx % len) + len) % len;
+      currentLinks.forEach((card, idx) => {
+        const active = idx === selectedIdx;
+        card.classList.toggle('is-selected', active);
+        card.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (active) {
+          card.scrollIntoView({ block: 'nearest' });
+        }
+      });
+    }
+
+    function clearSearch(keepFocus) {
+      if (!inputEl) return;
+      inputEl.value = '';
+      clearBtn.classList.remove('show');
+      if (shortcutEl) shortcutEl.classList.remove('is-hidden');
+      panelEl.classList.remove('show');
+      panelEl.innerHTML = '';
+      currentLinks = [];
+      selectedIdx = -1;
+      if (keepFocus) inputEl.focus();
+    }
+
+    function navigateToResult(href) {
+      if (!href) return;
+      window.location.hash = href;
+      if (window.innerWidth <= 768 && document.body.classList.contains('close')) {
+        document.body.classList.remove('close');
+      }
+    }
+
+    function renderMatchList(entries, trimmed, stillIndexing) {
+      const matches = searchEntries(entries, trimmed);
+      if (!matches.length) {
+        if (stillIndexing) {
+          panelEl.innerHTML = '<p class="empty search-indexing">' + escapeHTML(indexingLabel) + '</p>';
+        } else {
+          panelEl.innerHTML = '<p class="empty">' + escapeHTML(noData) + '</p>';
+        }
+        panelEl.classList.add('show');
+        currentLinks = [];
+        selectedIdx = -1;
+        return;
+      }
+
+      const html = matches
+        .map(({ item, terms }) => {
+          const href =
+            '#' +
+            item.route +
+            (item.slug ? '?id=' + encodeURIComponent(item.slug) : '');
+          const snippet = buildSnippet(item.body, terms);
+          const showPageBadge = item.page && item.page.toLowerCase() !== item.title.toLowerCase();
+          return (
+            '<div class="matching-post" role="option" aria-selected="false">' +
+            '<a href="' +
+            escapeHTML(href) +
+            '">' +
+            (showPageBadge
+              ? '<span class="matching-post-page">' + highlightTerms(item.page, terms) + '</span>'
+              : '') +
+            '<h2>' +
+            highlightTerms(item.title, terms) +
+            '</h2>' +
+            (snippet ? '<p>' + highlightTerms(snippet, terms) + '</p>' : '') +
+            '</a>' +
+            '</div>'
+          );
+        })
+        .join('');
+
+      const footer = stillIndexing
+        ? '<p class="search-indexing">' + escapeHTML(indexingLabel) + '</p>'
+        : '';
+
+      panelEl.innerHTML = html + footer;
+      panelEl.classList.add('show');
+      currentLinks = Array.from(panelEl.querySelectorAll('.matching-post'));
+      selectedIdx = -1;
+    }
+
+    function renderResults(query) {
+      const trimmed = query.trim();
+      clearBtn.classList.toggle('show', trimmed.length > 0);
+      if (shortcutEl) shortcutEl.classList.toggle('is-hidden', trimmed.length > 0);
+
+      if (!trimmed) {
+        panelEl.classList.remove('show');
+        panelEl.innerHTML = '';
+        currentLinks = [];
+        selectedIdx = -1;
+        return;
+      }
+
+      if (isFullIndex && indexEntries) {
+        renderMatchList(indexEntries, trimmed, false);
+        return;
+      }
+
+      // Show partial results or subtle indexing notice; never flash false "No results found" while indexing.
+      if (indexEntries && indexEntries.length) {
+        renderMatchList(indexEntries, trimmed, true);
+      } else {
+        panelEl.innerHTML = '<p class="empty search-indexing">' + escapeHTML(indexingLabel) + '</p>';
+        panelEl.classList.add('show');
+        currentLinks = [];
+        selectedIdx = -1;
+      }
+
+      loadIndex().then((entries) => {
+        if (!inputEl || inputEl.value.trim() !== trimmed) return;
+        renderMatchList(entries, trimmed, false);
+      });
+    }
+
+    function mountSearch() {
+      const sidebar = document.querySelector('.sidebar');
+      if (!sidebar) return;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'search';
+
+      const inputWrap = document.createElement('div');
+      inputWrap.className = 'input-wrap';
+
+      inputEl = document.createElement('input');
+      inputEl.type = 'search';
+      inputEl.autocomplete = 'off';
+      inputEl.spellcheck = false;
+      inputEl.placeholder = placeholder;
+      inputEl.setAttribute('aria-label', placeholder);
+
+      const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+      shortcutEl = document.createElement('kbd');
+      shortcutEl.className = 'search-shortcut';
+      shortcutEl.setAttribute('aria-hidden', 'true');
+      shortcutEl.textContent = isMac ? '⌘K' : 'Ctrl K';
+
+      clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'clear-button';
+      clearBtn.setAttribute('aria-label', clearLabel);
+      clearBtn.innerHTML = '&times;';
+
+      panelEl = document.createElement('div');
+      panelEl.className = 'results-panel';
+      panelEl.setAttribute('role', 'listbox');
+
+      inputWrap.append(inputEl, shortcutEl, clearBtn);
+      wrap.append(inputWrap, panelEl);
+
+      const nav = sidebar.querySelector('.sidebar-nav');
+      if (nav) sidebar.insertBefore(wrap, nav);
+      else sidebar.appendChild(wrap);
+
+      let debounceTimer = null;
+      inputEl.addEventListener('input', () => {
+        if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+        debounceTimer = window.setTimeout(() => {
+          debounceTimer = null;
+          renderResults(inputEl.value);
+        }, 70);
+      });
+
+      inputEl.addEventListener('focus', () => {
+        loadIndex();
+      });
+
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          if (!currentLinks.length) return;
+          e.preventDefault();
+          updateSelection(selectedIdx + 1);
+        } else if (e.key === 'ArrowUp') {
+          if (!currentLinks.length) return;
+          e.preventDefault();
+          updateSelection(selectedIdx <= 0 ? currentLinks.length - 1 : selectedIdx - 1);
+        } else if (e.key === 'Enter') {
+          if (!currentLinks.length) return;
+          e.preventDefault();
+          const targetCard = currentLinks[selectedIdx >= 0 ? selectedIdx : 0];
+          const link = targetCard && targetCard.querySelector('a');
+          if (link) navigateToResult(link.getAttribute('href'));
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          if (inputEl.value) clearSearch(true);
+          else inputEl.blur();
+        }
+      });
+
+      clearBtn.addEventListener('click', () => clearSearch(true));
+
+      panelEl.addEventListener('click', (e) => {
+        const a = e.target && e.target.closest && e.target.closest('a');
+        if (!a) return;
+        if (window.innerWidth <= 768 && document.body.classList.contains('close')) {
+          document.body.classList.remove('close');
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        const isEditable =
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          (e.target && e.target.isContentEditable);
+
+        const isCmdK = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k';
+        const isSlash = !isEditable && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === '/';
+
+        if (!isCmdK && !isSlash) return;
+        e.preventDefault();
+
+        // Ensure sidebar is visible on desktop or mobile before focusing search.
+        if (window.innerWidth <= 768) {
+          if (!document.body.classList.contains('close')) {
+            document.body.classList.add('close');
+          }
+        } else if (document.body.classList.contains('close')) {
+          document.body.classList.remove('close');
+        }
+        inputEl.focus();
+        inputEl.select();
+        loadIndex();
+      });
+    }
+
+    // The rendered sidebar and its catalog marker are available after doneEach.
+    hook.ready(mountSearch);
+  }
+
+  window.$docsify = window.$docsify || {};
+  window.$docsify.plugins = (window.$docsify.plugins || []).concat(searchPlugin);
+})();

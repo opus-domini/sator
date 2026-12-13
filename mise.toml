@@ -1,0 +1,7 @@
+[tools]
+go = "1.27.5"
+node = "26.14.0" # TypeScript and embedded web verification in make test-generated
+
+# Keep in sync with the Makefile defaults.
+golangci-lint = "2.15.0"                          # GOLANGCI_LINT_VERSION
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0" # GOVULNCHECK_VERSION

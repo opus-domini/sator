@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sator | Runnable project starters</title>
+  <meta name="description" content="Create a Go project or a TypeScript service with its own tests, CI and documentation.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sator | Runnable project starters">
+  <meta property="og:description" content="Create a Go project or a TypeScript service with its own tests, CI and documentation.">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/svg+xml" href="assets/images/sator.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400..700&display=swap">
+  <link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body>
+  <button type="button" class="skip-content">Skip to content</button>
+  <noscript>
+    <p class="noscript-message">Enable JavaScript or <a href="https://github.com/opus-domini/sator/tree/main/docs">read the Markdown guides on GitHub</a>.</p>
+  </noscript>
+  <div id="app"></div>
+  <script>
+    window.$docsify = {
+      name: "Sator",
+      repo: "https://github.com/opus-domini/sator",
+      homepage: 'README.md',
+      loadSidebar: true,
+      alias: {
+        '/.*/_sidebar.md': '/_sidebar.md'
+      },
+      subMaxLevel: 2,
+      auto2top: true,
+      topMargin: 56,
+      relativePath: true,
+      requestHeaders: { 'Cache-Control': 'no-cache' },
+      search: {
+        namespace: 'sator',
+        paths: 'auto',
+        depth: 3,
+        placeholder: 'Search documentation',
+        noData: 'No results found',
+        indexing: 'Indexing...',
+        clear: 'Clear search',
+        overview: 'Overview'
+      },
+      copyCode: {
+        buttonText: 'Copy',
+        errorText: 'Error',
+        successText: 'Copied'
+      },
+      mermaidZoomI18n: {
+        zoomOut: 'Zoom out',
+        zoomIn: 'Zoom in',
+        resetZoom: 'Reset zoom',
+        expand: 'Open fullscreen zoom view',
+        close: 'Close',
+        image: 'Enlarged image',
+        hint: 'Scroll to zoom · Drag or arrow keys to pan · Double-click to toggle · Esc to close'
+      },
+      adrI18n: {
+        filterPlaceholder: 'Filter by ID or keyword...',
+        filterAriaLabel: 'Filter ADRs',
+        clearFilter: 'Clear filter',
+        allStatuses: 'All',
+        sortNewest: 'Newest first',
+        sortOldest: 'Oldest first',
+        sortToggleAriaLabel: 'Toggle chronological sort order',
+        countOf: '{shown} of {total}',
+        showingOf: 'Showing {shown} of {total} ADRs',
+        loadMore: 'Load {count} more',
+        showAll: 'Show all ({total})',
+        emptyFilter: 'No ADRs match the current filters.',
+        resetFilters: 'Reset filters',
+        breadcrumbRoot: 'Decisions (ADRs)',
+        positionOf: '{index} of {total}',
+        previousAdr: 'Previous ADR',
+        nextAdr: 'Next ADR',
+        allDecisions: 'All Decisions',
+        relatedLabel: 'Related',
+        statusLabel: 'Status',
+        dateLabel: 'Date',
+        sidebarCountAria: '{label} ({count})',
+        statusNames: {
+          accepted: 'Accepted',
+          proposed: 'Proposed',
+          superseded: 'Superseded',
+          deprecated: 'Deprecated',
+          rejected: 'Rejected'
+        }
+      }
+    };
+  </script>
+  <script src="assets/js/mermaid.js"></script>
+  <script src="assets/js/sidebar.js"></script>
+  <script src="assets/js/copy-code.js"></script>
+  <script src="assets/js/zoom-image.js"></script>
+  <script src="assets/js/search.js"></script>
+  <script src="assets/js/adr.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/docsify.min.js" integrity="sha384-KaHhgnx/OTLoJ4J33SSJsF4x1pk4I7q3s5ZOfIDHJYl6IG7Oyn2vNDsHiWJe46fD" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-diff.min.js" integrity="sha384-5MjMyjeLq48jKCQkz3wbIdVG8+jWbG3Dlh9oy9LkluQL7zDQghWEa+UYZiYi5qRJ" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-docker.min.js" integrity="sha384-44ggPevoK6FC5kDMdbbWoMCAFkSCwaRoXXtKMkslR2lf8Ra3OSzCRrFIyeK+TQBi" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-go.min.js" integrity="sha384-YxCco6ByOY5rJ3jD18514fa8w5so07zigIyV6tZa3CWSE5vYrbDSuFkZ5zOknnZ6" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-java.min.js" integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-json.min.js" integrity="sha384-RhrmFFMb0ZCHImjFMpR/UE3VEtIVTCtNrtKQqXCzqXZNJala02N3UbVhi+qzw3CY" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-makefile.min.js" integrity="sha384-eASXOET+0aBTbGDc8BYhw+bm6DpuR1iIQG5OgJbeQbvGTNzSQCK6lr38ZDKEz8cq" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-markdown.min.js" integrity="sha384-s888ApkYHxfPsp8n81g77Unl/0XYnYltLvWbwqKHcheRE8/dZPlT4IjW3mRGv/Hd" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js" integrity="sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-rust.min.js" integrity="sha384-JyDgFjMbyrE/TGiEUSXW3CLjQOySrsoiUNAlXTFdIsr/XUfaB7E+eYlR+tGQ9bCO" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-sql.min.js" integrity="sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-toml.min.js" integrity="sha384-Uh6n44GRSQeQSMIIfAjlbqojWR7F5KALTHNsspuLDrNCsXpDPRdZbJ5A42AP/cA4" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+module [[.Module]]
+
+go [[.GoVersion]]
+[[- if or .CLI .HasStorage]]
+
+require (
+[[- if .CLI]]
+	github.com/spf13/cobra [[.CobraVersion]]
+[[- end]]
+[[- if .HasStorage]]
+	[[.StorageDriverModule]] [[.StorageDriverVersion]]
+[[- end]]
+)
+[[- end]]

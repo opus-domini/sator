@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Run the same documented first build as a user, including the actual SPA.
+set -euo pipefail
+
+binary="$1"
+if [[ "$binary" != /* ]]; then
+	binary="$PWD/$binary"
+fi
+mkdir -p .work/tmp
+work="$(mktemp -d "$PWD/.work/tmp/generated.XXXXXXXX")"
+trap 'rm -rf "$work"' EXIT
+
+# Exercise the exact copyable lab, including a direct visit without its setup.
+awk '
+	/^## / { lab = ($0 == "## Break a link") }
+	lab && /^```bash$/ { block = 1; next }
+	block && /^```$/ { exit }
+	block { print }
+' docs/guides/verification.md > "$work/break-link.sh"
+test -s "$work/break-link.sh"
+cd "$work"
+
+check_project() {
+	local name="$1"
+	shift
+	"$binary" new "$name" --git-init=false "$@"
+	make -C "$name" tidy ci-fast
+}
+
+# A clean install, source tests and the compiled service work without Go or
+# cloud tooling. A Git root keeps the outer .work/ ignore rule out of Oxlint.
+"$binary" new pulse --stack typescript
+(
+	cd pulse
+	mkdir -p "$work/tools" "$work/home"
+	for tool in node npm git sh make; do
+		ln -s "$(command -v "$tool")" "$work/tools/$tool"
+	done
+	bare=(env -i HOME="$work/home" PATH="$work/tools" npm_config_cache="$(npm config get cache)")
+	"${bare[@]}" npm ci --no-audit --prefer-offline
+	"${bare[@]}" make ci-full
+
+	# Each negative control must fail for the intended reason.
+	expect_failure() {
+		local explanation="$1"
+		shift
+		if "$@" > "$work/rejection" 2>&1; then
+			printf 'Unexpected pass: %s\n' "$*" >&2
+			exit 1
+		fi
+		grep -F "$explanation" "$work/rejection" || { cat "$work/rejection" >&2; exit 1; }
+	}
+
+	npm test -- 'status uses'
+	expect_failure 'No passing tests matched' npm test -- 'absent case'
+	printf "import { test } from 'node:test';\ntest.skip('deliberately skipped', () => {});\n" > test/skip.test.ts
+	expect_failure 'No passing tests matched' npm test -- 'deliberately skipped'
+	rm test/skip.test.ts
+	printf "import { test } from 'node:test';\ntest('deliberate failure', () => { throw new Error('failure control'); });\n" > test/fail.test.ts
+	expect_failure 'failure control' npm test -- 'deliberate failure'
+	rm test/fail.test.ts
+	cp docs/_sidebar.md "$work/sidebar"
+	echo '- [Overview](/)' > docs/_sidebar.md
+	expect_failure 'No local sidebar links' make docs-check
+	cp "$work/sidebar" docs/_sidebar.md
+	echo '- [Missing](/missing-page.md)' >> docs/_sidebar.md
+	expect_failure 'missing file missing-page.md' make docs-check
+	mv "$work/sidebar" docs/_sidebar.md
+	echo '# Orphan' > docs/orphan.md
+	expect_failure 'Orphaned docs page: orphan.md' make docs-check
+	rm docs/orphan.md
+	make docs-check
+
+	printf "import type { DatabaseSync } from 'node:sqlite';\nexport type DB = DatabaseSync;\n" > src/health/forbidden.ts
+	expect_failure 'no-restricted-imports' make lint
+	rm src/health/forbidden.ts
+	make lint
+)
+
+check_project health
+(
+	cd health
+	PATH="$(dirname "$binary"):$PATH"
+	export PATH
+	page=docs/getting-started/quickstart.md
+	cp "$page" ../original.md
+	mkdir -p .work/tmp
+	echo 'unrelated work' > ../unrelated.md
+	cp ../unrelated.md .work/tmp/quickstart.md
+	bash ../break-link.sh > ../lab.log
+	grep -F 'missing file' ../lab.log | grep -F "$page"
+	test "$(grep -Fc '1 TestDocsSidebar* test(s) passed' ../lab.log)" -eq 2
+	cmp "$page" ../original.md
+	cmp .work/tmp/quickstart.md ../unrelated.md
+
+	mv "$page" ../missing.md
+	if bash ../break-link.sh > ../no-page.log 2>&1; then
+		echo "The sidebar lab accepted a missing source page" >&2
+		exit 1
+	fi
+	grep -F "Missing $page" ../no-page.log
+	test ! -e "$page"
+	cmp .work/tmp/quickstart.md ../unrelated.md
+)
+check_project standalone --storage
+check_project pg-job --daemon --storage postgres
+check_project cobra --cli --api --storage
+check_project time --web --daemon --omarchy --storage --specs-lang pt-BR
+test -s time/internal/ui/dist/index.html
+test -d time/internal/ui/dist/assets
+
+# The optional daemon changes the CLI entrypoint. Only storage adds a pinger.
+make -n -C cobra run | grep -F './cmd/cobra serve'
+make -n -C time run | grep -F './cmd/time daemon'
+grep -E 'Store[[:space:]]+health\.Pinger' time/internal/daemon/daemon.go
+"$binary" new worker --daemon --git-init=false
+test -s worker/internal/daemon/daemon.go
+if grep -Fq 'health.Pinger' worker/internal/daemon/daemon.go; then
+	echo "Storage-free daemon unexpectedly requires a pinger" >&2
+	exit 1
+fi
+
+# An explicit wizard request overrides the name, non-TTY streams and CI defaults.
+export CI=true SATOR_NON_INTERACTIVE=1 TERM=dumb
+"$binary" new demo --dry-run </dev/null >plan 2>automatic
+test ! -s automatic
+"$binary" new demo --dry-run --interactive </dev/null >plan 2>explicit
+grep -F 'Sator Interactive Project Wizard' explicit
+test ! -e demo

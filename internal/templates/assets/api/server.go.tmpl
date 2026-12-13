@@ -1,0 +1,150 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"time"
+
+	"[[.Module]]/internal/health"
+[[- if .Web]]
+	"[[.Module]]/internal/ui"
+[[- end]]
+	buildinfo "[[.Module]]/pkg/[[.PackageName]]"
+)
+
+const (
+	readHeaderTimeout = 5 * time.Second
+	shutdownTimeout   = 5 * time.Second
+[[- if .HasStorage]]
+	pingTimeout       = 500 * time.Millisecond
+[[- end]]
+)
+
+// Server serves the HTTP API endpoints with graceful context shutdown.
+type Server struct {
+	addr  string
+	mux   *http.ServeMux
+[[- if .HasStorage]]
+	store health.Pinger
+[[- end]]
+}
+
+// NewServer builds a configured HTTP server bound to addr.
+[[- if .HasStorage]]
+func NewServer(addr string, store health.Pinger) *Server {
+[[- else]]
+func NewServer(addr string) *Server {
+[[- end]]
+	if addr == "" {
+		addr = "127.0.0.1:8080"
+	}
+	s := &Server{
+		addr:  addr,
+		mux:   http.NewServeMux(),
+[[- if .HasStorage]]
+		store: store,
+[[- end]]
+	}
+	s.routes()
+	return s
+}
+
+func (s *Server) routes() {
+	s.mux.HandleFunc("GET /livez", handleLiveness)
+	s.mux.HandleFunc("GET /readyz", s.handleReadiness)
+	s.mux.HandleFunc("GET /api/v1/status", s.handleStatus)
+[[- if .Web]]
+	s.mux.Handle("GET /", http.FileServerFS(ui.DistFS()))
+[[- end]]
+}
+
+// Handler returns the underlying HTTP handler for testing or custom listeners.
+func (s *Server) Handler() http.Handler {
+	return s.mux
+}
+
+// Run starts listening on the configured address and shuts down gracefully when ctx is canceled.
+func (s *Server) Run(ctx context.Context) error {
+	lc := net.ListenConfig{}
+	ln, err := lc.Listen(ctx, "tcp", s.addr)
+	if err != nil {
+		return fmt.Errorf("listen %s: %w", s.addr, err)
+	}
+	return s.Serve(ctx, ln)
+}
+
+// Serve serves HTTP traffic on ln until ctx is canceled.
+func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	httpSrv := &http.Server{
+		Handler:           s.mux,
+		ReadHeaderTimeout: readHeaderTimeout,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- httpSrv.Serve(ln)
+	}()
+
+	select {
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("shutdown http server: %w", err)
+		}
+		err := <-errCh
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("serve http: %w", err)
+		}
+		return nil
+	case err := <-errCh:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("serve http: %w", err)
+		}
+		return nil
+	}
+}
+
+// Liveness must stay independent of external dependencies.
+func handleLiveness(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusOK)
+}
+[[- if .HasStorage]]
+
+func (s *Server) checkHealth(ctx context.Context) (health.Report, int) {
+	ctx, cancel := context.WithTimeout(ctx, pingTimeout)
+	defer cancel()
+	report := health.Check("[[.Name]]", buildinfo.Version(), time.Now()).WithStorage(ctx, s.store)
+	if report.Status == "degraded" {
+		return report, http.StatusServiceUnavailable
+	}
+	return report, http.StatusOK
+}
+
+func (s *Server) handleReadiness(w http.ResponseWriter, r *http.Request) {
+	_, code := s.checkHealth(r.Context())
+	w.WriteHeader(code)
+}
+
+func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
+	report, code := s.checkHealth(r.Context())
+[[- else]]
+
+func (s *Server) handleReadiness(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusOK)
+}
+
+func (s *Server) handleStatus(w http.ResponseWriter, _ *http.Request) {
+	report := health.Check("[[.Name]]", buildinfo.Version(), time.Now())
+	code := http.StatusOK
+[[- end]]
+	payload := toHealthResponse(report)
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(payload)
+}

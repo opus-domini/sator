@@ -1,0 +1,39 @@
+[[if .DocsIsPTBR -]]
+# Primeira requisição
+
+Use Node.js [[.NodeVersion]], npm e Make. Na raiz do projeto, rode
+[[else -]]
+# First request
+
+Use Node.js [[.NodeVersion]], npm and Make. From the project root, run
+[[end]]
+```bash
+npm ci
+make ci-full
+npm start
+```
+
+[[if .DocsIsPTBR -]]
+## Em outro terminal
+
+O serviço escuta em `127.0.0.1:8080`. Ajuste `HOST` e `PORT` quando necessário.
+[[else -]]
+## In a second terminal
+
+The service listens on `127.0.0.1:8080`. Set `HOST` and `PORT` to change it.
+[[end]]
+```bash
+curl -i http://127.0.0.1:8080/livez
+curl -i http://127.0.0.1:8080/readyz
+curl -i http://127.0.0.1:8080/api/v1/status
+```
+
+[[if .DocsIsPTBR -]]
+As duas primeiras respostas têm status `200` e corpo vazio. A terceira traz `service`, `status` e `timestamp` em JSON.
+
+Pare com `Ctrl+C`. Use `make dev` para desenvolver. Execute `npm test -- 'unready'` para ver o que acontece quando a instância ainda não pode receber tráfego. [Veja a regra](../architecture/overview.md).
+[[else -]]
+The first two responses have status `200` and an empty body. The third returns `service`, `status` and `timestamp` as JSON.
+
+Stop with `Ctrl+C`. Use `make dev` while editing. Run `npm test -- 'unready'` to see what happens when the instance cannot serve traffic. [Trace the rule](../architecture/overview.md).
+[[end -]]

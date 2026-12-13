@@ -1,0 +1,44 @@
+package sqlite_test
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+
+	"[[.Module]]/internal/storage/sqlite"
+)
+
+func TestStoreOpenAndPing(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("memory", func(t *testing.T) {
+		store, err := sqlite.Open(ctx, ":memory:")
+		if err != nil {
+			t.Fatalf("Open(:memory:): %v", err)
+		}
+		defer store.Close()
+
+		if err := store.Ping(ctx); err != nil {
+			t.Fatalf("Ping(): %v", err)
+		}
+	})
+
+	t.Run("file", func(t *testing.T) {
+		dsn := filepath.Join(t.TempDir(), "test.db")
+		store, err := sqlite.Open(ctx, dsn)
+		if err != nil {
+			t.Fatalf("Open(file): %v", err)
+		}
+		defer store.Close()
+
+		if err := store.Ping(ctx); err != nil {
+			t.Fatalf("Ping(): %v", err)
+		}
+	})
+
+	t.Run("empty dsn rejected", func(t *testing.T) {
+		if _, err := sqlite.Open(ctx, ""); err == nil {
+			t.Fatal("expected error for empty dsn")
+		}
+	})
+}

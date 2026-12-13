@@ -1,0 +1,33 @@
+[[if .DocsIsPTBR -]]
+# Da requisição à regra
+
+Cada seta mostra um import. O processo monta o servidor e fornece o estado de prontidão. A regra recebe o horário e o estado como argumentos.
+[[else -]]
+# From request to rule
+
+Each arrow shows an import. The process wires the server and supplies readiness. The rule takes time and readiness as inputs.
+[[end]]
+```mermaid
+flowchart LR
+  accTitle: [[if .DocsIsPTBR]]Direção dos imports[[else]]Import direction[[end]]
+  accDescr: [[if .DocsIsPTBR]]O processo importa HTTP, que importa a regra de prontidão.[[else]]The process imports HTTP, which imports the readiness rule.[[end]]
+  A("<b>src/main.ts</b><br/>[[if .DocsIsPTBR]]Processo[[else]]Process[[end]]"):::entry --> B("<b>src/http/server.ts</b><br/>HTTP"):::http
+  B --> C("<b>src/health/status.ts</b><br/>[[if .DocsIsPTBR]]Regra de prontidão[[else]]Readiness rule[[end]]"):::rule
+  classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc
+  classDef http fill:#302d60,stroke:#a6a1ff,color:#f8fafc
+  classDef rule fill:#10433f,stroke:#3dd9ae,color:#f8fafc
+```
+
+[[if .DocsIsPTBR -]]
+`/livez` só precisa que o servidor responda. `/readyz` e `/api/v1/status` compartilham a decisão de prontidão. Sem prontidão, ambos respondem `503` e apenas o último explica o estado em JSON.
+
+## Adicione uma regra
+
+Dê à pasta o nome do domínio. Receba dados por parâmetros e mantenha a infraestrutura fora da regra. Estenda `.oxlintrc.json` e tente importar `node:sqlite` no domínio. `make lint` deve recusar o import. Remova-o e rode `make ci-fast`.
+[[else -]]
+`/livez` only needs a responding server. `/readyz` and `/api/v1/status` share the readiness decision. When unready both return `503` and only the latter describes the state in JSON.
+
+## Add a rule
+
+Name the folder after the domain. Pass data as arguments and keep infrastructure outside the rule. Extend `.oxlintrc.json` and try importing `node:sqlite` in the domain. `make lint` should reject that import. Remove it and run `make ci-fast`.
+[[end -]]

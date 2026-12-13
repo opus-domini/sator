@@ -1,0 +1,175 @@
+package api_test
+
+import (
+[[- if .HasStorage]]
+	"bytes"
+[[- end]]
+	"context"
+	"encoding/json"
+[[- if .HasStorage]]
+	"errors"
+[[- end]]
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"[[.Module]]/internal/api"
+)
+[[- if .HasStorage]]
+
+type fakeStore struct {
+	pingErr error
+	pings   int
+	bounded bool
+}
+
+func (f *fakeStore) Ping(ctx context.Context) error {
+	f.pings++
+	_, f.bounded = ctx.Deadline()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return f.pingErr
+}
+[[- end]]
+
+func get(t *testing.T, srv *api.Server, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestServerHealthEndpoints(t *testing.T) {
+[[- if .HasStorage]]
+	srv := api.NewServer("127.0.0.1:0", &fakeStore{})
+[[- else]]
+	srv := api.NewServer("127.0.0.1:0")
+[[- end]]
+	for _, path := range []string{"/livez", "/readyz"} {
+		rec := get(t, srv, path)
+		if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
+			t.Errorf("GET %s = %d %q, want empty 200", path, rec.Code, rec.Body)
+		}
+	}
+	rec := get(t, srv, "/api/v1/status")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/status = %d, want 200", rec.Code)
+	}
+	var resp map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp["status"] != "ok" || resp["service"] != "[[.Name]]" {
+		t.Fatalf("unexpected payload: %+v", resp)
+	}
+[[- if .HasStorage]]
+	if resp["storage"] != "ok" {
+		t.Fatalf("storage = %q, want ok", resp["storage"])
+	}
+[[- else]]
+	if _, ok := resp["storage"]; ok {
+		t.Fatalf("unexpected storage field: %+v", resp)
+	}
+[[- end]]
+}
+[[- if .HasStorage]]
+
+func TestServerHealthDegradedOnStorageError(t *testing.T) {
+	const detail = "db-error=private-connection-marker"
+	store := &fakeStore{pingErr: errors.New(detail)}
+	srv := api.NewServer("127.0.0.1:0", store)
+
+	live := get(t, srv, "/livez")
+	if live.Code != http.StatusOK || live.Body.Len() != 0 {
+		t.Fatalf("liveness = %d %q, want empty 200", live.Code, live.Body)
+	}
+	if store.pings != 0 {
+		t.Fatalf("liveness called storage %d time(s)", store.pings)
+	}
+	ready := get(t, srv, "/readyz")
+	if ready.Code != http.StatusServiceUnavailable || ready.Body.Len() != 0 {
+		t.Fatalf("readiness = %d %q, want empty 503", ready.Code, ready.Body)
+	}
+	if store.pings != 1 || !store.bounded {
+		t.Fatal("readiness must ping storage once with a deadline")
+	}
+
+	rec := get(t, srv, "/api/v1/status")
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("diagnostic status = %d, want 503", rec.Code)
+	}
+	var resp map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode failure response: %v", err)
+	}
+	if resp["status"] != "degraded" || resp["storage"] != "error" {
+		t.Fatalf("unexpected degraded response: %+v", resp)
+	}
+	if bytes.Contains(rec.Body.Bytes(), []byte(detail)) {
+		t.Fatal("response leaked connection details")
+	}
+
+	store.pingErr = nil
+	if rec := get(t, srv, "/readyz"); rec.Code != http.StatusOK {
+		t.Fatalf("readiness after recovery = %d, want 200", rec.Code)
+	}
+}
+
+func TestServerReadinessCancellation(t *testing.T) {
+	srv := api.NewServer("", &fakeStore{})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/readyz", nil)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("readiness with canceled ping = %d, want 503", rec.Code)
+	}
+}
+[[- end]]
+
+func TestServerGracefulShutdown(t *testing.T) {
+[[- if .HasStorage]]
+	srv := api.NewServer("127.0.0.1:0", &fakeStore{})
+[[- else]]
+	srv := api.NewServer("127.0.0.1:0")
+[[- end]]
+	lc := net.ListenConfig{}
+	ln, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- srv.Serve(ctx, ln)
+	}()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+ln.Addr().String()+"/livez", nil)
+	if err != nil {
+		t.Fatalf("build probe request: %v", err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("probe /livez: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("probe status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+	cancel()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Serve returned error: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Serve did not shut down in time")
+	}
+}

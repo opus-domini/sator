@@ -1,0 +1,20 @@
+// Package omarchy embeds the Quickshell bar plugin assets under plugin/ so tests can verify them.
+// make install-omarchy installs the plugin by copying plugin/ from the source tree.
+package omarchy
+
+import (
+	"embed"
+	"io/fs"
+)
+
+//go:embed plugin
+var embedded embed.FS
+
+// PluginFS returns the embedded plugin/ filesystem rooted at its contents.
+func PluginFS() fs.FS {
+	sub, err := fs.Sub(embedded, "plugin")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}

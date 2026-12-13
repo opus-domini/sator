@@ -1,0 +1,146 @@
+package main
+[[- if .CLI]]
+
+import (
+	"context"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"[[.Module]]/internal/cli"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := cli.Execute(ctx)
+	stop()
+	os.Exit(code)
+}
+[[- else if .Daemon]]
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"[[.Module]]/internal/daemon"
+)
+
+func main() {
+	if err := run(); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	d := daemon.New(daemon.DefaultConfig())
+	return d.Run(ctx)
+}
+[[- else if .HasHTTP]]
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"[[.Module]]/internal/api"
+[[- if .HasStorage]]
+	"[[.Module]]/internal/storage/[[.StoragePackage]]"
+[[- end]]
+)
+
+func main() {
+	if err := run(); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	addr := os.Getenv("[[.EnvPrefix]]_ADDR")
+	if addr == "" {
+		addr = "127.0.0.1:8080"
+	}
+[[- if .HasStorage]]
+	dsn := os.Getenv("[[.StorageDSNEnvVar]]")
+[[- if .HasSQLite]]
+	if dsn == "" {
+		dsn = "[[.Name]].db"
+	}
+[[- end]]
+	store, err := [[.StoragePackage]].Open(ctx, dsn)
+	if err != nil {
+		return fmt.Errorf("open store: %w", err)
+	}
+	defer func() { _ = store.Close() }()
+
+	srv := api.NewServer(addr, store)
+[[- else]]
+	srv := api.NewServer(addr)
+[[- end]]
+	return srv.Run(ctx)
+}
+[[- else]]
+
+import (
+[[- if .HasStorage]]
+	"context"
+[[- end]]
+	"fmt"
+	"os"
+	"time"
+
+	"[[.Module]]/internal/health"
+[[- if .HasStorage]]
+	"[[.Module]]/internal/storage/[[.StoragePackage]]"
+[[- end]]
+	buildinfo "[[.Module]]/pkg/[[.PackageName]]"
+)
+
+func main() {
+	if err := run(); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+[[- if .HasSQLite]]
+	ctx := context.Background()
+	store, err := sqlite.Open(ctx, ":memory:")
+	if err != nil {
+		return fmt.Errorf("open store: %w", err)
+	}
+	defer func() { _ = store.Close() }()
+	if err := store.Ping(ctx); err != nil {
+		return fmt.Errorf("ping store: %w", err)
+	}
+[[- else if .HasStorage]]
+	if dsn := os.Getenv("[[.StorageDSNEnvVar]]"); dsn != "" {
+		ctx := context.Background()
+		store, err := [[.StoragePackage]].Open(ctx, dsn)
+		if err != nil {
+			return fmt.Errorf("open store: %w", err)
+		}
+		defer func() { _ = store.Close() }()
+		if err := store.Ping(ctx); err != nil {
+			return fmt.Errorf("ping store: %w", err)
+		}
+	}
+[[- end]]
+	report := health.Check("[[.Name]]", buildinfo.Version(), time.Now())
+	_, writeErr := fmt.Fprintf(os.Stdout, "%s %s (%s)\n", report.Service, report.Version, report.Status)
+	return writeErr
+}
+[[- end]]

@@ -1,0 +1,21 @@
+{
+  "schema_version": 3,
+  "faber_version": "0.0.1",
+  "project": {
+    "docs_lang": "en",
+    "specs_lang": "en"
+  },
+  "managed_files": {
+    ".agents/skills/faber-challenge/SKILL.md": "sha256:d33ef7bea94b7a3b459c0f0d32bcdb6a358d123a647743b777538ea8bbd2871c",
+    ".agents/skills/faber-docs/SKILL.md": "sha256:99a65a341dfc5c0b5547d1e371a5c0bd98fe2e2ba2ed21fc3e359f8effa43f53",
+    ".agents/skills/faber-implement/SKILL.md": "sha256:6a22c454badab0b81e039c433a3f043bb2666288d539fc7fa55b31188470503f",
+    ".agents/skills/faber-plan/SKILL.md": "sha256:d9e67d58fce3fed7b8b11dd1c14609f280bd1d4880088a0278d55f58ea5faab1",
+    ".agents/skills/faber-preview/SKILL.md": "sha256:30ba3b8c3d45412eea67a429356b004c1235475c1e2fc000b6c1a95a305a1ccf",
+    ".agents/skills/faber-preview/assets/preview-shell.html": "sha256:d5983e6d86093b7dd63d7f082fa1ff5ba98eb0542ff0b27371cda0c0d8740210",
+    ".agents/skills/faber-preview/scripts/check-preview.sh": "sha256:d0b4a69f4d3ecf309714a98a2be84ffdb659b880aef695771051f53a3db763ad",
+    ".agents/skills/faber-research/SKILL.md": "sha256:73326ab34dfc1a54327fc9c3a9ed469b8f4e184d489f5b123e7bc3a0e66576d0",
+    ".agents/skills/faber-review/SKILL.md": "sha256:aa4ecce274a419c20234d2184fcaac51a6e77768b7242e48f0fc087ffa88450a",
+    ".agents/skills/faber-specify/SKILL.md": "sha256:2637af6457194c7e2316fac1acdeaf0e59ca947ee39c256d7e4fc31d95cdd381",
+    "specs/README.md": "sha256:4bd00971a8e5f81455109000dd374f7c788677c99837af30ad942b2e3808574f"
+  }
+}

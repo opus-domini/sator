@@ -1,0 +1,19 @@
+package health
+
+import "context"
+
+// Pinger is the only operation a health check needs from a database.
+type Pinger interface {
+	Ping(context.Context) error
+}
+
+// WithStorage returns a snapshot without exposing connection error details.
+func (r Report) WithStorage(ctx context.Context, db Pinger) Report {
+	if db == nil || db.Ping(ctx) != nil {
+		r.Status = "degraded"
+		r.Storage = "error"
+	} else {
+		r.Storage = "ok"
+	}
+	return r
+}

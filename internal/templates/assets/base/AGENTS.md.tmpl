@@ -1,0 +1,125 @@
+[[if and .DocsIsPTBR .SpecsIsPTBR -]]
+# Diretrizes do Repositório: [[.Name]]
+
+[[.Description]]
+
+## Idioma e Convenções (Language & Conventions)
+
+- **Code, comments, CLI, Makefile, commits:** `en`
+- **Living documentation (`docs/`):** `[[.DocsLang]]`
+- **Specifications & plans (if used):** `[[.SpecsLang]]`
+
+## Estrutura e Fronteiras Arquiteturais
+
+As fronteiras abaixo são impostas mecanicamente por `depguard` em `.golangci.yml`:
+
+- `cmd/[[.Name]]/`: entrypoint fino da aplicação.
+- `pkg/[[.PackageName]]/`: metadados e contratos públicos. **Nunca importa `internal/`.**
+- `internal/health/` contém diagnósticos operacionais. Crie pacotes com o nome do domínio quando surgirem regras de negócio. Registre cada fronteira no `depguard` e teste as regras sem infraestrutura.
+[[- if .CLI]]
+- `internal/cli/`: árvore de comandos Cobra agrupada, envelope JSON de erro para agentes (`--json`) e mapeamento de códigos de saída (`0`, `1`, `64`).
+[[- end]]
+[[- if .HasHTTP]]
+- `internal/api/`: handlers HTTP (`net/http`), DTOs separados do domínio e shutdown gracioso.
+[[- end]]
+[[- if .HasStorage]]
+- `health.Pinger` exige apenas `Ping`. Cada consumidor define as operações que utiliza. Quem abre a conexão é responsável por fechá-la.
+- `internal/storage/[[.StoragePackage]]/`: único pacote de produção autorizado a importar `database/sql` e `[[.StorageDriverModule]]`.
+[[- end]]
+[[- if .Web]]
+- `web/` e `internal/ui/`: SPA Vite/React/TS embarcada no binário via `//go:embed`.
+[[- end]]
+[[- if .Daemon]]
+- `internal/daemon/` e `packaging/systemd/`: ciclo de vida de daemon e unit systemd de usuário.
+[[- end]]
+[[- if .Omarchy]]
+- `internal/omarchy/`: embed Go (`embed.go`) e plugin de barra Omarchy em `internal/omarchy/plugin/` (`[[.OmarchyPluginID]]`).
+[[- end]]
+- `internal/contract/`: testes de contrato (ex.: integridade de links e páginas órfãs de `docs/_sidebar.md` e índices de subdiretórios como `docs/architecture/adr/README.md`).
+
+## Comandos Principais (Interface Única)
+
+- `make build`: compila `bin/[[.Name]]` (`CGO_ENABLED=0`[[- if .Web]], após compilar a SPA `web/`[[- end]]).
+- `make test`: executa testes Go com `-race -shuffle=on`.
+- `make test-short`: executa testes rápidos (`-short -race -shuffle=on`).
+- `make test-coverage`: valida testes e piso mínimo de cobertura (`COVERAGE_MIN=65`, perfil em `.work/tmp/coverage.out`).
+- `make coverage-html`: gera relatório HTML em `.work/tmp/coverage.html` e imprime a URL `file://`.
+- `make fuzz`: executa alvos `Fuzz*` nativos de Go (`FUZZ_TIME=15s`).
+- `make fix`: executa `fmt` (`golangci-lint fmt`) e `tidy`.
+- `make lint`: executa `golangci-lint` (incluindo `depguard`).
+- `make docs-check`: valida navegação e páginas órfãs em `docs/_sidebar.md` e índices de subdiretórios (ex.: `docs/architecture/adr/README.md`).
+- `make ci-fast`: gate rápido de Pull Request.
+- `make ci-full`: gate completo de mainline (`ci-fast` + `vuln`).
+- `make clean`: remove `bin/`, `dist/`, `.work/tmp/` e saídas avulsas de cobertura/testes na raiz (preservando `.work/refs/` e `.work/notes/`).
+
+## Regras Invioláveis
+
+- **Checkbox é evidência, nunca intenção.**
+- **Anti-Test-Theater e filtro não vazio:** teste invariantes, contratos, caminhos de erro e edge cases reais. Testes focados em Go devem rodar via `scripts/go-test-nonempty.sh <TestNome> -count=1 -run '^<TestNome>$' <pacote>`.
+- **Workspace local unificado (`.work/`):** `.work/` nunca entra em commit. Artefatos descartáveis (logs, benchmarks, cobertura, previews) ficam em `.work/tmp/` (limpo por `make clean`), nunca na raiz do repositório; referências externas ficam em `.work/refs/` (preservado).
+- **Caderno pessoal opcional (`.work/notes/`):** preservado por `make clean` e ignorado no Git; uso opcional exclusivamente humano, nunca para planos formais, scripts ou consumo por agentes.
+- **Worktrees apenas fora do repo:** quando necessário (execução paralela, comparação de baseline, hotfix ou revisão limpa), use `../.worktrees/<repo>/<slug>`.
+- **Sem `commit`, `push`, `reset --hard` ou `amend` sem autorização explícita.**
+[[else -]]
+# Repository Guidelines: [[.Name]]
+
+[[.Description]]
+
+## Language & Conventions
+
+- **Code, comments, CLI, Makefile, commits:** `en`
+- **Living documentation (`docs/`):** `[[.DocsLang]]`
+- **Specifications & plans (if used):** `[[.SpecsLang]]`
+
+## Architecture & Enforced Boundaries
+
+The package boundaries below are mechanically enforced by `depguard` in `.golangci.yml`:
+
+- `cmd/[[.Name]]/`: thin application entrypoint.
+- `pkg/[[.PackageName]]/`: public metadata and contracts. **Never imports `internal/`.**
+- `internal/health/` contains operational diagnostics. Name business packages after the decisions they own. Register their boundaries in `depguard` and test rules without infrastructure.
+[[- if .CLI]]
+- `internal/cli/`: grouped Cobra command tree, structured JSON error envelope for agents (`--json`), and stable exit codes (`0`, `1`, `64`).
+[[- end]]
+[[- if .HasHTTP]]
+- `internal/api/`: HTTP handlers (`net/http`), transport DTOs separated from domain models, and graceful shutdown.
+[[- end]]
+[[- if .HasStorage]]
+- `health.Pinger` requires only `Ping`. Declare small interfaces at their consumers. The caller that opens a connection closes it.
+- `internal/storage/[[.StoragePackage]]/`: the only production package permitted to import `database/sql` and `[[.StorageDriverModule]]`.
+[[- end]]
+[[- if .Web]]
+- `web/` and `internal/ui/`: Vite + React + TypeScript SPA embedded into the Go binary via `//go:embed`.
+[[- end]]
+[[- if .Daemon]]
+- `internal/daemon/` and `packaging/systemd/`: daemon lifecycle management and systemd user unit.
+[[- end]]
+[[- if .Omarchy]]
+- `internal/omarchy/`: Go embed (`embed.go`) and Omarchy bar plugin files in `internal/omarchy/plugin/` (`[[.OmarchyPluginID]]`).
+[[- end]]
+- `internal/contract/`: contract tests (for example, Markdown link integrity and orphan-page checks across `docs/_sidebar.md` and linked directory indexes such as `docs/architecture/adr/README.md`).
+
+## Primary Commands (Single Interface)
+
+- `make build`: build `bin/[[.Name]]` (`CGO_ENABLED=0`[[- if .Web]], after building the `web/` SPA[[- end]]).
+- `make test`: run Go tests with `-race -shuffle=on`.
+- `make test-short`: run fast Go tests (`-short -race -shuffle=on`).
+- `make test-coverage`: enforce tests and minimum coverage threshold (`COVERAGE_MIN=65`, profile at `.work/tmp/coverage.out`).
+- `make coverage-html`: generate HTML coverage report at `.work/tmp/coverage.html` and print its `file://` URL.
+- `make fuzz`: run native Go `Fuzz*` targets (`FUZZ_TIME=15s`).
+- `make fix`: run `fmt` (`golangci-lint fmt`) and `tidy`.
+- `make lint`: run `golangci-lint` (including `depguard`).
+- `make docs-check`: validate navigation links and orphan pages across `docs/_sidebar.md` and linked directory indexes (such as `docs/architecture/adr/README.md`).
+- `make ci-fast`: fast Pull Request quality gate.
+- `make ci-full`: full mainline quality gate (`ci-fast` + `vuln`).
+- `make clean`: remove `bin/`, `dist/`, `.work/tmp/`, and stray root coverage/test outputs (preserving `.work/refs/` and `.work/notes/`).
+
+## Non-Negotiable Rules
+
+- **A checkbox is evidence, never intent.**
+- **Anti-Test-Theater and non-empty filters:** test real invariants, contracts, error paths, and edge cases. Focused Go tests must run via `scripts/go-test-nonempty.sh <TestName> -count=1 -run '^<TestName>$' <package>`.
+- **Unified local workspace (`.work/`):** `.work/` is never committed. Disposable artifacts (logs, benchmarks, coverage, previews) live in `.work/tmp/` (cleaned by `make clean`), never at the repository root; external references live in `.work/refs/` (preserved).
+- **Optional personal scratchpad (`.work/notes/`):** preserved by `make clean` and gitignored; strictly for human use, never for formal plans, scripts, or agent input.
+- **External worktrees only:** when needed (parallel execution, baseline comparison, hotfix, or clean review), place worktrees outside the repo at `../.worktrees/<repo>/<slug>`.
+- **Never run `commit`, `push`, `reset --hard`, or `amend` without explicit authorization.**
+[[end -]]

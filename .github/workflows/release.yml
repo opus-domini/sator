@@ -1,0 +1,445 @@
+name: Publish Release
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
+    paths:
+      - .github/.release-please-manifest.json
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Exact current main commit SHA to recover
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  release-gate:
+    name: Verify Release Commit and CI Gate
+    if: >-
+      ${{ (github.event_name == 'pull_request' &&
+           github.event.action == 'closed' &&
+           github.event.pull_request.merged == true &&
+           github.event.pull_request.base.ref == 'main' &&
+           github.event.pull_request.base.repo.full_name == github.repository &&
+           github.event.pull_request.head.repo.full_name == github.repository &&
+           startsWith(github.event.pull_request.head.ref, 'release-please--branches--main') &&
+           contains(github.event.pull_request.labels.*.name, 'autorelease: pending')) ||
+          (github.event_name == 'workflow_dispatch' &&
+           github.ref == 'refs/heads/main' &&
+           inputs.release_sha != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      release_sha: ${{ steps.release_check.outputs.release_sha }}
+      tag_name: ${{ steps.release_check.outputs.tag_name }}
+    steps:
+      - name: Resolve release commit
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          RECOVERY_RELEASE_SHA: ${{ inputs.release_sha }}
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_PLEASE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          case "$EVENT_NAME" in
+            pull_request)
+              verification_sha="$RELEASE_PLEASE_SHA"
+              ;;
+            workflow_dispatch)
+              verification_sha="$RECOVERY_RELEASE_SHA"
+              expected_ref="refs/heads/main"
+              if [[ "$RELEASE_REF" != "$expected_ref" ]]; then
+                echo "::error title=Invalid recovery branch::Manual recovery must run from ${expected_ref}."
+                exit 1
+              fi
+              default_sha="$(gh api \
+                "repos/$GITHUB_REPOSITORY/commits/main" \
+                --jq .sha)"
+              if [[ "$verification_sha" != "$default_sha" ]]; then
+                echo "::error title=Stale recovery commit::Requested ${verification_sha}, current main is ${default_sha}."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error title=Invalid release event::${EVENT_NAME} cannot publish a release."
+              exit 1
+              ;;
+          esac
+
+          if [[ ! "$verification_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=Invalid release commit::Expected a complete lowercase 40-char commit SHA."
+            exit 1
+          fi
+          echo "verification_sha=$verification_sha" >>"$GITHUB_OUTPUT"
+
+      - name: Checkout release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.resolve.outputs.verification_sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Validate release commit
+        id: release_check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          VERIFICATION_SHA: ${{ steps.resolve.outputs.verification_sha }}
+          RELEASE_PLEASE_MANIFEST: .github/.release-please-manifest.json
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          checkout_sha="$(git rev-parse HEAD)"
+          if [[ "$checkout_sha" != "$VERIFICATION_SHA" ]]; then
+            echo "::error title=Invalid release checkout::Checked out ${checkout_sha}, expected ${VERIFICATION_SHA}."
+            exit 1
+          fi
+
+          manifest_version="$(jq -er '
+            if type == "object"
+              and keys == ["."]
+              and (.["."] | type == "string" and length > 0 and . != "0.0.0")
+            then .["."]
+            else error("expected a single non-empty released version for package .")
+            end
+          ' "$RELEASE_PLEASE_MANIFEST")"
+
+          if [[ ! "$manifest_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=Invalid manifest version::Unexpected version ${manifest_version} in ${RELEASE_PLEASE_MANIFEST}."
+            exit 1
+          fi
+
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            release_sha="$VERIFICATION_SHA"
+            if ! git rev-parse --verify HEAD^ >/dev/null 2>&1; then
+              echo "::error title=Invalid release commit::The parent of the release commit is unavailable."
+              exit 1
+            fi
+
+            if git diff --quiet HEAD^ HEAD -- "$RELEASE_PLEASE_MANIFEST"; then
+              echo "::error title=Invalid release commit::The release manifest was not changed by this commit."
+              exit 1
+            fi
+          else
+            release_sha="$(git log --first-parent -1 --format=%H -- "$RELEASE_PLEASE_MANIFEST")"
+            if [[ ! "$release_sha" =~ ^[0-9a-f]{40}$ ]] \
+              || ! git merge-base --is-ancestor "$release_sha" "$VERIFICATION_SHA"; then
+              echo "::error title=Invalid release commit::The manifest release commit is not an ancestor of the recovery HEAD."
+              exit 1
+            fi
+            if ! git rev-parse --verify "${release_sha}^" >/dev/null 2>&1 \
+              || git diff --quiet "${release_sha}^" "$release_sha" -- "$RELEASE_PLEASE_MANIFEST"; then
+              echo "::error title=Invalid release commit::The canonical release commit did not change the manifest."
+              exit 1
+            fi
+            release_manifest_version="$(git show "${release_sha}:${RELEASE_PLEASE_MANIFEST}" | jq -er '
+              if type == "object"
+                and keys == ["."]
+                and (.["."] | type == "string" and length > 0 and . != "0.0.0")
+              then .["."]
+              else error("expected a single non-empty released version for package .")
+              end
+            ')"
+            if [[ "$release_manifest_version" != "$manifest_version" ]]; then
+              echo "::error title=Invalid release commit::Manifest version ${manifest_version} does not match canonical release version ${release_manifest_version}."
+              exit 1
+            fi
+          fi
+
+          tag_name="v${manifest_version}"
+          tag_ref="refs/tags/${tag_name}"
+
+          if git show-ref --verify --quiet "$tag_ref"; then
+            tag_commit="$(git rev-parse "${tag_ref}^{commit}")"
+            if [[ "$tag_commit" != "$release_sha" ]]; then
+              echo "::error title=Invalid release tag::${tag_name} already points to ${tag_commit}, not ${release_sha}."
+              exit 1
+            fi
+          fi
+
+          echo "release_sha=$release_sha" >>"$GITHUB_OUTPUT"
+          echo "tag_name=$tag_name" >>"$GITHUB_OUTPUT"
+
+      - name: Wait for exact successful CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ steps.release_check.outputs.release_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          deadline=$((SECONDS + 2400))
+          while (( SECONDS < deadline )); do
+            response="$(gh api \
+              --method GET \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+              -f branch=main \
+              -f event=push \
+              -f head_sha="$RELEASE_SHA" \
+              -f per_page=100)"
+            run="$(jq -r \
+              --arg sha "$RELEASE_SHA" \
+              '
+                [.workflow_runs[]
+                  | select(.path == ".github/workflows/ci.yml")
+                  | select(.event == "push")
+                  | select(.head_sha == $sha)
+                  | select(.head_branch == "main")]
+                | sort_by(.created_at, .id)
+                | reverse
+                | first
+                | if . == null then "" else [.id, .status, (.conclusion // "")] | @tsv end
+              ' <<<"$response")"
+
+            if [[ -z "$run" ]]; then
+              sleep 15
+              continue
+            fi
+
+            IFS=$'\t' read -r run_id status conclusion <<<"$run"
+            case "$status" in
+              completed)
+                if [[ "$conclusion" == success ]]; then
+                  echo "Exact CI run ${run_id} completed successfully."
+                  exit 0
+                fi
+                echo "::error title=Release CI failed::Exact CI run ${run_id} completed with ${conclusion:-no conclusion}."
+                exit 1
+                ;;
+              queued|in_progress|pending|requested|waiting)
+                echo "Exact CI run ${run_id} is ${status}; waiting."
+                ;;
+              *)
+                echo "::error title=Invalid CI state::Exact CI run ${run_id} has unsupported status ${status}."
+                exit 1
+                ;;
+            esac
+
+            sleep 15
+          done
+
+          echo "::error title=Release CI timeout::No completed successful push CI for ${RELEASE_SHA} was found within 40 minutes."
+          exit 1
+
+  release-please:
+    name: Create and Verify GitHub Release
+    needs: release-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check existing GitHub release
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        id: check_existing
+        env:
+          EXPECTED_TAG_NAME: ${{ needs.release-gate.outputs.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$EXPECTED_TAG_NAME" >/dev/null 2>&1; then
+            echo "release_exists=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "release_exists=false" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Create GitHub release
+        if: ${{ github.event_name == 'pull_request' || steps.check_existing.outputs.release_exists == 'false' }}
+        id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ github.token }}
+          config-file: .github/release-please-config.json
+          manifest-file: .github/.release-please-manifest.json
+          target-branch: main
+          skip-github-pull-request: true
+
+      - name: Validate Release Please output
+        if: ${{ github.event_name == 'pull_request' || steps.check_existing.outputs.release_exists == 'false' }}
+        env:
+          ACTION_RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
+          ACTION_TAG_NAME: ${{ steps.release.outputs.tag_name }}
+          EXPECTED_TAG_NAME: ${{ needs.release-gate.outputs.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$ACTION_RELEASE_CREATED" == true ]] \
+            && [[ "$ACTION_TAG_NAME" != "$EXPECTED_TAG_NAME" ]]; then
+            echo "::error title=Unexpected release tag::Release Please created ${ACTION_TAG_NAME}, expected ${EXPECTED_TAG_NAME}."
+            exit 1
+          fi
+
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-gate.outputs.tag_name }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate release target
+        env:
+          EXPECTED_TAG_NAME: ${{ needs.release-gate.outputs.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.release-gate.outputs.release_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          tag_commit="$(git rev-parse HEAD)"
+          if [[ "$tag_commit" != "$RELEASE_SHA" ]]; then
+            echo "::error title=Invalid release target::${EXPECTED_TAG_NAME} points to ${tag_commit}, not ${RELEASE_SHA}."
+            exit 1
+          fi
+
+          release_tag="$(gh api \
+            "repos/$GITHUB_REPOSITORY/releases/tags/$EXPECTED_TAG_NAME" \
+            --jq .tag_name)"
+          if [[ "$release_tag" != "$EXPECTED_TAG_NAME" ]]; then
+            echo "::error title=Invalid GitHub release::Found ${release_tag}, expected ${EXPECTED_TAG_NAME}."
+            exit 1
+          fi
+
+  goreleaser:
+    name: Build, SBOM, Sign, and Upload Release Assets
+    needs:
+      - release-gate
+      - release-please
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-gate.outputs.tag_name }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify checked-out release commit
+        env:
+          EXPECTED_TAG_NAME: ${{ needs.release-gate.outputs.tag_name }}
+          RELEASE_SHA: ${{ needs.release-gate.outputs.release_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          tag_commit="$(git rev-parse HEAD)"
+          if [[ "$tag_commit" != "$RELEASE_SHA" ]]; then
+            echo "::error title=Invalid release checkout::${EXPECTED_TAG_NAME} resolved to ${tag_commit}, expected ${RELEASE_SHA}."
+            exit 1
+          fi
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.4
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  reconcile-release-please:
+    name: Reconcile Recovered Release PR Label
+    needs:
+      - release-gate
+      - goreleaser
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Mark recovered release PR as tagged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.release-gate.outputs.release_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          release_pr="$(gh api \
+            -H 'Accept: application/vnd.github+json' \
+            "repos/$GITHUB_REPOSITORY/commits/$RELEASE_SHA/pulls" \
+            | jq -er \
+              --arg repository "$GITHUB_REPOSITORY" \
+              --arg sha "$RELEASE_SHA" \
+              '
+                [.[] | select(
+                  .state == "closed"
+                  and .merged_at != null
+                  and .merge_commit_sha == $sha
+                  and .base.ref == "main"
+                  and .base.repo.full_name == $repository
+                  and .head.repo.full_name == $repository
+                  and (.head.ref | startswith("release-please--branches--main"))
+                )]
+                | if length == 1
+                  then .[0]
+                  else error("expected exactly one merged Release Please pull request")
+                  end
+              ')"
+          release_pr_number="$(jq -r .number <<<"$release_pr")"
+
+          if jq -e 'any(.labels[]; .name == "autorelease: pending")' \
+            <<<"$release_pr" >/dev/null; then
+            gh pr edit "$release_pr_number" \
+              --repo "$GITHUB_REPOSITORY" \
+              --remove-label 'autorelease: pending' \
+              --add-label 'autorelease: tagged'
+          elif jq -e 'any(.labels[]; .name == "autorelease: tagged")' \
+            <<<"$release_pr" >/dev/null; then
+            echo "Release PR #${release_pr_number} is already tagged."
+          else
+            echo "::error title=Invalid Release Please state::Release PR #${release_pr_number} has neither autorelease label."
+            exit 1
+          fi
+
+          labels="$(gh api \
+            "repos/$GITHUB_REPOSITORY/pulls/$release_pr_number" \
+            --jq '[.labels[].name]')"
+          if ! jq -e '
+            (index("autorelease: tagged") != null)
+            and (index("autorelease: pending") == null)
+          ' <<<"$labels" >/dev/null; then
+            echo "::error title=Release Please reconciliation failed::Release PR #${release_pr_number} was not marked as tagged."
+            exit 1
+          fi
+
+          echo "Release PR #${release_pr_number} marked as tagged."

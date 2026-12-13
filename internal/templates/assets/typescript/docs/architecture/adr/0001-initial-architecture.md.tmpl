@@ -1,0 +1,43 @@
+[[if .DocsIsPTBR -]]
+# 0001 · Serviço HTTP independente
+
+- **Status:** Aceita
+- **Data:** [[.Date]]
+
+## 1. Contexto
+
+Precisamos testar o serviço antes de escolher onde publicá-lo.
+
+## 2. Decisão
+
+Use HTTP nativo do Node.js, domínio em TypeScript e compilação para JavaScript. Valide o processo compilado em uma porta local temporária.
+
+## 3. Alternativas
+
+Um framework pode simplificar muitas rotas. Um ambiente de nuvem específico exigiria outras ferramentas para os testes locais.
+
+## 4. Consequências
+
+O serviço roda localmente sem credenciais. A equipe escolhe e mantém o processo de publicação.
+[[else -]]
+# 0001 · Standalone HTTP service
+
+- **Status:** Accepted
+- **Date:** [[.Date]]
+
+## 1. Context
+
+We need to test the service before choosing a host.
+
+## 2. Decision
+
+Use Node.js HTTP, domain rules in TypeScript and compiled JavaScript. Exercise the built process on an ephemeral loopback port.
+
+## 3. Alternatives considered
+
+A framework can simplify complex routing. A provider runtime would add tools to local verification.
+
+## 4. Consequences
+
+The service runs without credentials. The team chooses and maintains deployment.
+[[end -]]

@@ -1,0 +1,45 @@
+# [[.Title]]
+
+[[if .DocsIsPTBR -]]
+Um serviço HTTP em TypeScript. Comece por uma requisição real e siga a resposta até a regra que decidiu o resultado.
+
+<nav class="learning-paths" aria-label="Primeiros passos">
+
+- [**Executar o serviço** Instale, teste e faça sua primeira chamada.](getting-started/quickstart.md)
+- [**Entender a arquitetura** Siga os imports e confira como o domínio é protegido.](architecture/overview.md)
+- [**Conhecer as decisões** Veja por que a hospedagem fica em aberto.](architecture/adr/)
+
+</nav>
+
+## Como validamos uma mudança
+
+`make ci-fast` verifica tipos, imports, testes, navegação e compilação. `make ci-full` também inicia o serviço compilado, faz chamadas HTTP e confirma o encerramento do processo.
+[[else -]]
+A TypeScript HTTP service. Start with a real request and trace the response back to the rule that decided it.
+
+<nav class="learning-paths" aria-label="Getting started">
+
+- [**Run the service** Install, test and make your first call.](getting-started/quickstart.md)
+- [**Read the architecture** Follow imports and see how the domain stays independent.](architecture/overview.md)
+- [**Explore decisions** See why hosting stays open.](architecture/adr/)
+
+</nav>
+
+## How we verify a change
+
+`make ci-fast` checks types, imports, tests, navigation and compilation. `make ci-full` also starts the built service, makes HTTP requests and checks process shutdown.
+[[end]]
+```mermaid
+flowchart LR
+  accTitle: [[if .DocsIsPTBR]]Da decisão à revisão[[else]]From decision to review[[end]]
+  accDescr: [[if .DocsIsPTBR]]Uma pessoa aprova o escopo e o plano. A equipe implementa, testa e revisa a mudança.[[else]]A person approves scope and design. The team implements, verifies and reviews the change.[[end]]
+  S("<b>[[if .DocsIsPTBR]]Acordar o escopo[[else]]Agree on scope[[end]]</b><br/>spec.md"):::start
+  P("<b>[[if .DocsIsPTBR]]Aprovar o plano[[else]]Approve the plan[[end]]</b><br/>plan.md"):::gate
+  I("<b>[[if .DocsIsPTBR]]Implementar e testar[[else]]Implement and test[[end]]</b><br/>make ci-fast"):::work
+  R("<b>[[if .DocsIsPTBR]]Revisar o resultado[[else]]Review the result[[end]]</b><br/>review.md"):::proof
+  S --> P --> I --> R
+  classDef start fill:#123650,stroke:#58bff2,color:#f8fafc
+  classDef gate fill:#513619,stroke:#ffbe52,color:#f8fafc
+  classDef work fill:#302d60,stroke:#a6a1ff,color:#f8fafc
+  classDef proof fill:#10433f,stroke:#3dd9ae,color:#f8fafc
+```

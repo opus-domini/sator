@@ -1,0 +1,57 @@
+package health_test
+
+import (
+[[- if .HasStorage]]
+	"context"
+[[- end]]
+	"testing"
+	"time"
+
+	"[[.Module]]/internal/health"
+)
+
+func TestCheckHealth(t *testing.T) {
+	now := time.Date(2026, time.December, 6, 12, 0, 0, 0, time.UTC)
+	got := health.Check("[[.Name]]", "1.0.0", now)
+	if got.Status != "ok" {
+		t.Fatalf("status = %q, want ok", got.Status)
+	}
+	if got.Service != "[[.Name]]" {
+		t.Fatalf("service = %q, want [[.Name]]", got.Service)
+	}
+	if got.Version != "1.0.0" {
+		t.Fatalf("version = %q, want 1.0.0", got.Version)
+	}
+	if !got.Timestamp.Equal(now) {
+		t.Fatalf("timestamp = %v, want %v", got.Timestamp, now)
+	}
+
+	fallback := health.Check("", "", now)
+	if fallback.Service != "[[.Name]]" || fallback.Version != "dev" {
+		t.Fatalf("unexpected defaults: %+v", fallback)
+	}
+}
+[[- if .HasStorage]]
+
+type contextProbe struct{}
+
+func (contextProbe) Ping(ctx context.Context) error { return ctx.Err() }
+
+func TestStorageHealth(t *testing.T) {
+	base := health.Check("[[.Name]]", "dev", time.Now())
+	if got := base.WithStorage(t.Context(), nil); got.Status != "degraded" || got.Storage != "error" {
+		t.Fatalf("absent store: %+v", got)
+	}
+	if got := base.WithStorage(t.Context(), contextProbe{}); got.Status != "ok" || got.Storage != "ok" {
+		t.Fatalf("healthy store: %+v", got)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got := base.WithStorage(ctx, contextProbe{}); got.Status != "degraded" || got.Storage != "error" {
+		t.Fatalf("canceled probe: %+v", got)
+	}
+	if base.Status != "ok" || base.Storage != "" {
+		t.Fatalf("probe changed the original report: %+v", base)
+	}
+}
+[[- end]]

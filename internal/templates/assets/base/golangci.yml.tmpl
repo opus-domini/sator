@@ -1,0 +1,107 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - copyloopvar
+    - depguard
+    - errcheck
+    - errorlint
+    - exhaustive
+    - goconst
+    - gocritic
+    - gocyclo
+    - gosec
+    - govet
+    - ineffassign
+    - intrange
+    - misspell
+    - noctx
+    - nolintlint
+    - revive
+    - staticcheck
+    - unconvert
+    - unparam
+    - unused
+    - usestdlibvars
+    - whitespace
+  settings:
+    depguard:
+      rules:
+        pkg-no-internal:
+          files:
+            - "**/pkg/[[.PackageName]]/**"
+          deny:
+            - pkg: [[.Module]]/internal
+              desc: public pkg/[[.PackageName]] must stay dependency-free and never import internal packages
+        health-boundary:
+          files:
+            - "**/internal/health/**"
+          deny:
+            - pkg: [[.Module]]/internal/cli
+              desc: internal/health must not import internal/cli
+            - pkg: [[.Module]]/internal/api
+              desc: internal/health must not import internal/api
+            - pkg: [[.Module]]/internal/storage
+              desc: internal/health must not import internal/storage
+            - pkg: [[.Module]]/internal/daemon
+              desc: internal/health must not import internal/daemon
+            - pkg: [[.Module]]/internal/ui
+              desc: internal/health must not import internal/ui
+            - pkg: [[.Module]]/internal/omarchy
+              desc: internal/health must not import internal/omarchy
+            - pkg: net/http
+              desc: HTTP belongs in the transport package
+            - pkg: github.com/spf13/cobra
+              desc: command parsing belongs in the CLI
+[[- if not .HasStorage]]
+            - pkg: database/sql
+              desc: diagnostics cannot depend on SQL
+[[- end]]
+[[- if .HasStorage]]
+        [[.StoragePackage]]-adapter-boundary:
+          files:
+            - "!$test"
+            - "!**/internal/storage/[[.StoragePackage]]/**"
+          deny:
+            - pkg: database/sql
+              desc: database/sql is an implementation detail isolated under internal/storage/[[.StoragePackage]]
+            - pkg: [[.StorageDriverModule]]
+              desc: the [[.StorageDisplayName]] driver is imported only under internal/storage/[[.StoragePackage]]
+[[- end]]
+    gocyclo:
+      min-complexity: 15
+    goconst:
+      min-len: 3
+      min-occurrences: 4
+    revive:
+      rules:
+        - name: exported
+          disabled: false
+        - name: var-naming
+          disabled: false
+        - name: error-return
+          disabled: false
+        - name: error-strings
+          disabled: false
+        - name: increment-decrement
+          disabled: false
+        - name: blank-imports
+          disabled: false
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - goconst
+          - gocyclo
+          - gosec
+          - errcheck
+
+formatters:
+  enable:
+    - gofmt

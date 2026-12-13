@@ -1,0 +1,91 @@
+// Package mysql implements health.Pinger backed by github.com/go-sql-driver/mysql.
+// By depguard rule, this is the only package allowed to import database/sql or the MySQL driver.
+package mysql
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/go-sql-driver/mysql"
+
+	"[[.Module]]/internal/health"
+)
+
+const (
+	defaultMaxOpenConns    = 25
+	defaultMaxIdleConns    = 5
+	defaultConnMaxLifetime = 30 * time.Minute
+	defaultDialTimeout     = 5 * time.Second
+)
+
+// Store wraps an isolated MySQL database handle.
+type Store struct {
+	db *sql.DB
+}
+
+var _ health.Pinger = (*Store)(nil)
+
+// ParseConfig validates dsn and enforces ParseTime and dial timeout defaults.
+func ParseConfig(dsn string) (*mysql.Config, error) {
+	trimmed := strings.TrimSpace(dsn)
+	if trimmed == "" {
+		return nil, fmt.Errorf("mysql dsn must not be empty")
+	}
+	cfg, err := mysql.ParseDSN(trimmed)
+	if err != nil {
+		return nil, fmt.Errorf("parse mysql dsn: %w", err)
+	}
+	cfg.ParseTime = true
+	if cfg.Timeout == 0 {
+		cfg.Timeout = defaultDialTimeout
+	}
+	return cfg, nil
+}
+
+// Open initializes a MySQL connection pool and verifies connectivity with Ping.
+func Open(ctx context.Context, dsn string) (*Store, error) {
+	cfg, err := ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	connector, err := mysql.NewConnector(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("build mysql connector: %w", err)
+	}
+	db := sql.OpenDB(connector)
+	db.SetMaxOpenConns(defaultMaxOpenConns)
+	db.SetMaxIdleConns(defaultMaxIdleConns)
+	db.SetConnMaxLifetime(defaultConnMaxLifetime)
+
+	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("ping mysql: %w", err)
+	}
+	return &Store{db: db}, nil
+}
+
+// Ping verifies database connectivity within the caller's context.
+func (s *Store) Ping(ctx context.Context) error {
+	if s == nil || s.db == nil {
+		return errors.New("mysql store is closed")
+	}
+	if err := s.db.PingContext(ctx); err != nil {
+		return fmt.Errorf("mysql ping: %w", err)
+	}
+	return nil
+}
+
+// Close releases the underlying MySQL connection pool.
+func (s *Store) Close() error {
+	if s == nil || s.db == nil {
+		return nil
+	}
+	if err := s.db.Close(); err != nil {
+		return fmt.Errorf("close mysql: %w", err)
+	}
+	return nil
+}

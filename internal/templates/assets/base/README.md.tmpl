@@ -1,0 +1,85 @@
+[[if .DocsIsPTBR -]]
+# [[.Title]]
+
+[[.Description]]
+
+> Criado com o [`sator`](https://github.com/opus-domini/sator): repositórios Go com guardrails que fazem o build falhar, para humanos e agentes de IA (Go [[.GoVersion]]).
+
+## Início Rápido
+
+```bash
+# Instalar/ativar toolchain pinada (Go, golangci-lint, govulncheck)
+mise install
+
+# Resolver dependências (go.sum), compilar e rodar o gate rápido completo
+make tidy && make ci-fast
+```
+
+## Capabilities Habilitadas
+
+- Documentação em Markdown com validação pelo `make docs-check`.
+[[- if .CLI]]
+- **CLI:** Cobra agrupado (`doctor`, `version`, `completion`[[- if .HasHTTP]], `serve`[[- end]][[- if .Daemon]], `daemon`[[- end]]) com contrato Agent-First (`--json` inclusive em erro e códigos `0`, `1`, `64`).
+[[- end]]
+[[- if .HasHTTP]]
+- **API HTTP.** O servidor `net/http` aguarda as requisições em andamento ao encerrar. `GET /livez` verifica se o servidor responde. `GET /readyz` indica se pode receber tráfego.[[ if .HasStorage]] Se o banco falhar, `/livez` mantém o `200` e `/readyz` retorna `503`.[[ end]] Consulte `GET /api/v1/status` para o diagnóstico em JSON.
+[[- end]]
+[[- if .HasStorage]]
+- **Storage [[.StorageDisplayName]]:** adapter isolado em `internal/storage/[[.StoragePackage]]` (imposto via `depguard`).
+[[- end]]
+[[- if .Web]]
+- **Web SPA:** aplicação web Vite + React + TypeScript em `web/`, embarcada via `//go:embed` e integrada a `make build` e `make ci-fast`.
+[[- end]]
+[[- if .Daemon]]
+- **Daemon:** lifecycle em `internal/daemon/` e unit em `packaging/systemd/[[.Name]].service`.
+[[- end]]
+[[- if .Omarchy]]
+- **Plugin Omarchy:** `internal/omarchy/plugin/` (`[[.OmarchyPluginID]]`, embutido via `internal/omarchy/embed.go`).
+[[- end]]
+
+## Documentação Viva
+
+[Primeiros passos](docs/getting-started/quickstart.md) · [Decisões](docs/architecture/adr/) · [Convenções](AGENTS.md)
+[[else -]]
+# [[.Title]]
+
+[[.Description]]
+
+> Built with [`sator`](https://github.com/opus-domini/sator): Go repositories with guardrails that fail the build, for humans and AI agents (Go [[.GoVersion]]).
+
+## Quickstart
+
+```bash
+# Install/activate pinned toolchain (Go, golangci-lint, govulncheck)
+mise install
+
+# Resolve dependencies (go.sum), build, and run the fast quality gate
+make tidy && make ci-fast
+```
+
+## Enabled Capabilities
+
+- Markdown documentation with a navigation check in `make docs-check`.
+[[- if .CLI]]
+- **CLI:** grouped Cobra command tree (`doctor`, `version`, `completion`[[- if .HasHTTP]], `serve`[[- end]][[- if .Daemon]], `daemon`[[- end]]) with an Agent-First contract (`--json` even on errors and exit codes `0`, `1`, `64`).
+[[- end]]
+[[- if .HasHTTP]]
+- **HTTP API.** The `net/http` server supports graceful shutdown. `GET /livez` checks that the server responds. `GET /readyz` checks whether it can take traffic.[[ if .HasStorage]] A failed database ping leaves liveness at `200` and changes readiness to `503`.[[ end]] Use `GET /api/v1/status` for JSON diagnostics.
+[[- end]]
+[[- if .HasStorage]]
+- **[[.StorageDisplayName]] Storage:** isolated adapter under `internal/storage/[[.StoragePackage]]` (enforced via `depguard`).
+[[- end]]
+[[- if .Web]]
+- **Web SPA:** Vite + React + TypeScript web application in `web/`, embedded via `//go:embed` and wired into `make build` and `make ci-fast`.
+[[- end]]
+[[- if .Daemon]]
+- **Daemon:** lifecycle manager under `internal/daemon/` and systemd user unit at `packaging/systemd/[[.Name]].service`.
+[[- end]]
+[[- if .Omarchy]]
+- **Omarchy Plugin:** `internal/omarchy/plugin/` (`[[.OmarchyPluginID]]`, embedded via `internal/omarchy/embed.go`).
+[[- end]]
+
+## Living Documentation
+
+[First steps](docs/getting-started/quickstart.md) · [Decisions](docs/architecture/adr/) · [Conventions](AGENTS.md)
+[[end -]]

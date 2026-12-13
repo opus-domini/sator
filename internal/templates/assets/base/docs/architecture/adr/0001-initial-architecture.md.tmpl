@@ -1,0 +1,67 @@
+[[if .DocsIsPTBR -]]
+# ADR 0001: Arquitetura Inicial e Guardrails Golden Path
+
+- **Status:** Aceita
+- **Data:** [[.Date]]
+
+## 1. Contexto
+
+Projetos Go mantidos por times com apoio de agentes de IA degradam rapidamente quando convenções de camadas, qualidade de testes e integridade da documentação dependem apenas de instruções manuais em prompts. Em refatorações grandes, violações de fronteira, filtros de teste vazios (`go test -run` encerrando com código `0` sem rodar testes) e documentação órfã passam despercebidos.
+
+## 2. Decisão
+
+Adotar a estrutura Golden Path gerada pelo `sator`, combinando:
+
+- toolchain pinada em `mise.toml` alinhada ao CI;
+- fronteiras de pacotes impostas mecanicamente via `depguard` em `.golangci.yml`;
+- interface única de verificação (`make ci-fast`, `make ci-full`, `make test-short`, `make coverage-html`, `make fuzz`, `make fix`), piso modesto de cobertura (`65%`) pareado com a regra Anti-Test-Theater e `scripts/go-test-nonempty.sh`;
+- workspace local único `.work/` (gitignored): `.work/refs/` preservada para referências externas e `.work/tmp/` como única subpasta descartável (cobertura, logs, benchmarks e previews) limpa por `make clean`;
+- documentação Markdown com validação de navegação.
+
+## 3. Alternativas Consideradas
+
+- **Apenas instruções em `AGENTS.md`:** insuficiente, pois prompts são probabilísticos e não garantem cumprimento determinístico em PRs e refatorações.
+- **Pisos altos de cobertura como única métrica de testes:** incentivam agentes a gerar testes vazios ou espelhos de mocks sem validar comportamento real.
+
+## 4. Consequências
+
+- **Positivas:** onboarding rápido, menor retrabalho em code review, arquitetura protegida por linter/compilador e documentação viva verificada em CI por `TestDocsSidebar`.
+- **Trade-offs:** exige disciplina mínima nos gates locais (`make ci-fast`) antes de cada commit.
+
+---
+
+Voltar ao [Índice de ADRs](./)
+[[else -]]
+# ADR 0001: Initial Architecture & Golden Path Guardrails
+
+- **Status:** Accepted
+- **Date:** [[.Date]]
+
+## 1. Context
+
+Go repositories maintained by teams alongside AI agents decay rapidly when layer boundaries, test rigor, and documentation integrity rely solely on manual prompt conventions. Across large refactors, layer violations, empty test filters (`go test -run` exiting `0` while running zero tests), and orphaned documentation slip through unnoticed.
+
+## 2. Decision
+
+Adopt the Go Golden Path layout scaffolded by `sator`, combining:
+
+- pinned toolchain versions in `mise.toml` aligned with CI;
+- package boundaries mechanically enforced via `depguard` in `.golangci.yml`;
+- a single verification interface (`make ci-fast`, `make ci-full`, `make test-short`, `make coverage-html`, `make fuzz`, `make fix`), a modest coverage floor (`65%`) paired with the Anti-Test-Theater rule, and `scripts/go-test-nonempty.sh`;
+- a single gitignored local workspace `.work/`: `.work/refs/` preserved for external references and `.work/tmp/` as the sole disposable folder (coverage, logs, benchmarks, previews) wiped by `make clean`;
+- Markdown documentation with a navigation check.
+
+## 3. Alternatives Considered
+
+- **Instructions in `AGENTS.md` alone:** insufficient because prose prompts are probabilistic and cannot guarantee deterministic enforcement across PRs and refactors.
+- **High line-coverage floors as the sole test metric:** push agents to manufacture empty tests or mock mirrors without exercising real behavior.
+
+## 4. Consequences
+
+- **Positive:** fast onboarding, lower code-review churn, architecture protected by linter and compiler, and living docs checked in CI by `TestDocsSidebar`.
+- **Trade-offs:** requires consistent execution of local gates (`make ci-fast`) before committing.
+
+---
+
+Back to [ADR Index](./)
+[[end -]]

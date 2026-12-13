@@ -1,0 +1,16 @@
+# Build, test, and coverage artifacts
+/bin/
+/dist/
+test-results/
+coverage.*
+*.out
+*.test
+
+# Local checkout workspace (never committed: tmp/, refs/, notes/)
+.work/
+
+# OS / Editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

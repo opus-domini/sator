@@ -1,0 +1,23 @@
+import QtQuick
+import qs.Ui
+
+BarWidget {
+    id: root
+
+    moduleName: "[[.OmarchyPluginID]]"
+
+    readonly property var service: root.bar && root.bar.shell ? root.bar.shell.serviceFor("[[.OmarchyPluginID]]") : null
+    readonly property bool available: root.service !== null && root.service.available
+
+    implicitWidth: button.implicitWidth
+    implicitHeight: button.implicitHeight
+
+    BarIconButton {
+        id: button
+        anchors.fill: parent
+        bar: root.bar
+        active: root.available
+        dimmed: !root.available
+        [[if .DocsIsPTBR]]tooltipText: root.available ? "[[.Title]] ativo" : "[[.Title]] indisponível"[[else]]tooltipText: root.available ? "[[.Title]] active" : "[[.Title]] unavailable"[[end]]
+    }
+}

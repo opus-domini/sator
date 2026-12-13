@@ -1,0 +1,19 @@
+import QtQuick
+import Quickshell.Io
+
+// Bridges the Omarchy bar widget to the local [[.Name]] binary.
+Item {
+    id: root
+
+    readonly property string appBin: "@APP_BIN@"
+    property bool available: false
+
+    Process {
+        id: probe
+        command: [root.appBin, "version"]
+        running: true
+        onExited: (code) => {
+            root.available = code === 0;
+        }
+    }
+}

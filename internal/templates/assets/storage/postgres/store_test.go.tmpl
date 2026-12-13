@@ -1,0 +1,60 @@
+package postgres_test
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"[[.Module]]/internal/storage/postgres"
+)
+
+func TestParseConfig(t *testing.T) {
+	cfg, err := postgres.ParseConfig("postgres://user:pass@127.0.0.1:5432/[[.Name]]?sslmode=disable")
+	if err != nil {
+		t.Fatalf("ParseConfig(valid): %v", err)
+	}
+	if cfg.ConnConfig.ConnectTimeout != 5*time.Second {
+		t.Fatalf("ConnectTimeout = %v, want 5s", cfg.ConnConfig.ConnectTimeout)
+	}
+
+	if _, err := postgres.ParseConfig(""); err == nil {
+		t.Fatal("expected error for empty dsn")
+	}
+	if _, err := postgres.ParseConfig("://bad-dsn"); err == nil {
+		t.Fatal("expected error for malformed dsn")
+	}
+}
+
+func TestOpenValidationAndNilSafety(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if _, err := postgres.Open(ctx, ""); err == nil {
+		t.Fatal("expected error for empty dsn")
+	}
+	if _, err := postgres.Open(ctx, "postgres://user:pass@127.0.0.1:1/[[.Name]]?sslmode=disable"); err == nil {
+		t.Fatal("expected error when opening with canceled context")
+	}
+
+	var zero postgres.Store
+	if err := zero.Ping(context.Background()); err == nil {
+		t.Fatal("expected Ping on closed store to fail")
+	}
+	if err := zero.Close(); err != nil {
+		t.Fatalf("Close on zero store returned error: %v", err)
+	}
+
+	if dsn := os.Getenv("[[.EnvPrefix]]_TEST_POSTGRES_DSN"); dsn != "" {
+		liveCtx, liveCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer liveCancel()
+		store, err := postgres.Open(liveCtx, dsn)
+		if err != nil {
+			t.Fatalf("Open(live): %v", err)
+		}
+		defer store.Close()
+		if err := store.Ping(liveCtx); err != nil {
+			t.Fatalf("Ping(live): %v", err)
+		}
+	}
+}

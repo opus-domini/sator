@@ -1,0 +1,31 @@
+name: Bug report
+description: A command failed, printed something wrong or behaved differently from the documentation.
+labels: [bug]
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: What did you run?
+      description: Share a minimal command and the output. Remove secrets, internal hostnames and private paths. Use the private advisory form for security issues.
+      render: console
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version and system
+      description: Output of `sator version`, plus your operating system and architecture.
+      render: console
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else?
+      description: Include the starter, Go or Node.js version, and the first command that failed in the generated project.

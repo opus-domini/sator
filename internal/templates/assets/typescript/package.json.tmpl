@@ -1,0 +1,21 @@
+{
+  "name": "[[.Name]]",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=26.0.0" },
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --config .oxlintrc.json src test test-build",
+    "test": "node scripts/test-nonempty.mjs",
+    "docs:check": "node scripts/docs-check.mjs",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "oxlint": "1.89.0",
+    "typescript": "7.0.2"
+  }
+}

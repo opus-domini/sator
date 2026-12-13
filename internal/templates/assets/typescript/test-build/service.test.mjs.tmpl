@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import { test } from 'node:test';
+
+test('compiled service accepts traffic on loopback', { timeout: 10000 }, async t => {
+  const service = spawn(process.execPath, ['dist/main.js'], {
+    env: { HOST: '127.0.0.1', PORT: '0' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const exit = once(service, 'exit');
+  t.after(() => { service.kill('SIGKILL'); });
+  const lines = createInterface({ input: service.stdout });
+  const [line] = await Promise.race([
+    once(lines, 'line'),
+    exit.then(() => { throw new Error('Service exited before listening'); }),
+  ]);
+  assert.match(line, /^Listening on http:\/\/127\.0\.0\.1:\d+$/);
+  const root = line.slice('Listening on '.length);
+  for (const path of ['/livez', '/readyz']) {
+    const response = await fetch(root + path);
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), '');
+  }
+  const response = await fetch(root + '/api/v1/status');
+  assert.equal(response.status, 200);
+  assert.partialDeepStrictEqual(await response.json(), { service: '[[.Name]]', status: 'ok' });
+  service.kill('SIGTERM');
+  assert.deepEqual(await exit, [0, null]);
+});

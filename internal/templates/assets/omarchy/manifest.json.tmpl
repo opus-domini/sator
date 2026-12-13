@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "[[.OmarchyPluginID]]",
+  "name": "[[.Title]]",
+  "version": "0.1.0",
+  "author": [[jsonQuote .Author]],
+  "description": [[jsonQuote .Description]],
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "[[.Title]]",
+    "description": [[jsonQuote .Description]],
+    "category": "Applications",
+    "allowMultiple": false,
+    "defaultSection": "centerEnd",
+    "defaults": {},
+    "schema": []
+  }
+}

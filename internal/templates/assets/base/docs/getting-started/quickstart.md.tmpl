@@ -1,0 +1,219 @@
+[[if .DocsIsPTBR -]]
+# Quickstart
+
+## Pré-requisitos
+
+Ative a toolchain pinada em `mise.toml` para garantir que Go e linters locais correspondam exatamente ao CI:
+
+```bash
+mise install
+```
+
+## Interface Única de Qualidade (`Makefile`)
+
+Os mesmos alvos executados localmente rodam no GitHub Actions, eliminando divergências entre ambiente local e pipeline:
+
+```bash
+make tidy           # Sincroniza go.mod e go.sum após o scaffold inicial
+make fix            # Formata código (golangci-lint fmt) e sincroniza módulos (tidy)
+make build          # Compila bin/[[.Name]] (binário estático CGO_ENABLED=0)
+make test-short     # Loop rápido de testes (-short -race -shuffle=on)
+make test           # Roda testes Go completos com -race e -shuffle=on
+make test-coverage  # Cobertura em .work/tmp/coverage.out contra piso modesto (65%)
+make coverage-html  # Gera .work/tmp/coverage.html e imprime URL file:// (não abre navegador)
+make fuzz           # Executa alvos nativos Fuzz* (FUZZ_TIME=15s por padrão)
+make lint           # Roda golangci-lint (incluindo fronteiras depguard)
+make docs-check     # Valida links e páginas órfãs de docs/_sidebar.md
+make clean          # Remove bin/, dist/, .work/tmp/ e perfis legados (preserva .work/refs/)
+make ci-fast        # Gate completo de Pull Request
+make ci-full        # Gate completo de mainline (inclui govulncheck)
+```
+
+## Workspace Local Unificado (`.work/` e `make clean`)
+
+O estado de trabalho local (logs, cobertura, previews e referências) vive sob um único diretório raiz gitignored `.work/` (criado sob demanda):
+
+- **`.work/tmp/`:** logs de gates em `.work/tmp/logs/`, perfis de cobertura em `.work/tmp/coverage.out` e `.work/tmp/coverage.html`, scripts/benchmarks em `.work/tmp/bench/` e previews em `.work/tmp/previews/`.
+
+Execute `make clean` sempre que quiser limpar `bin/`, `dist/` e `.work/tmp/`; o comando **nunca** remove `.work/refs/` nem demais subpastas fora de `.work/tmp/`.
+
+Para executar testes focados durante o desenvolvimento sem risco de falso positivo por filtro vazio (`go test -run` que casa 0 testes e sai com código `0`), use o script de guarda:
+
+```bash
+scripts/go-test-nonempty.sh TestNome -count=1 -run '^TestNome$' ./internal/...
+```
+[[- if or .HasHTTP .Daemon]]
+
+## Execução Local
+
+```bash
+make run
+```
+[[- if .HasHTTP]]
+
+Em outro terminal, confira as duas sondas e o diagnóstico.
+
+```bash
+curl -i http://127.0.0.1:8080/livez
+curl -i http://127.0.0.1:8080/readyz
+curl -i http://127.0.0.1:8080/api/v1/status
+```
+
+As sondas retornam `200` sem corpo quando o servidor está pronto. A última rota retorna JSON.[[ if .HasStorage]] Se o banco falhar durante a execução, `/livez` continua em `200`. As outras duas rotas retornam `503` até o banco se recuperar.[[ end]]
+[[- end]]
+[[- end]]
+[[- if .HasStorage]]
+
+## Configuração de Persistência ([[.StorageDisplayName]])
+
+O adaptador fica em `internal/storage/[[.StoragePackage]]`.
+[[- if and .CLI (not (or .Daemon .HasHTTP))]]
+Os comandos iniciais não abrem uma conexão. Ao adicionar um comando que precisa de dados, abra e feche a conexão nele.
+[[- else if .HasSQLite]]
+[[- if .CLI]]
+O caminho padrão é `[[.Name]].db` no diretório atual. Passe `--db` ao subcomando para escolher outro arquivo.
+[[- else if .Daemon]]
+O daemon usa `[[.Name]].db` no diretório atual. Para alterar o caminho, edite `DefaultConfig` em `internal/daemon`.
+[[- else if .HasHTTP]]
+O servidor usa `[[.Name]].db` no diretório atual. Defina `[[.StorageDSNEnvVar]]` para escolher outro arquivo.
+[[- else]]
+O executável verifica uma conexão em memória (`:memory:`) e encerra sem criar um arquivo.
+[[- end]]
+[[- else if or .Daemon .HasHTTP]]
+Defina `[[.StorageDSNEnvVar]]` antes de iniciar o serviço.[[if .CLI]] O subcomando também aceita `--dsn`.[[end]]
+[[- else]]
+O executável só verifica a conexão se `[[.StorageDSNEnvVar]]` estiver definida.
+[[- end]]
+[[- end]]
+[[- if .Web]]
+
+## Aplicação Web (`web/`)
+
+A SPA Vite + React + TypeScript vive em `web/` e é embarcada no binário Go via `internal/ui` (`//go:embed all:dist`):
+
+```bash
+make dev-web    # Servidor de desenvolvimento Vite com hot reload
+make test-web   # Executa testes da SPA (Vitest)
+make build-web  # Compila ativos embarcados em internal/ui/dist (já incluído em make build e make ci-fast)
+```
+[[- end]]
+[[- if .Omarchy]]
+
+## Plugin de Barra Omarchy (`internal/omarchy/plugin/`)
+
+```bash
+make install-omarchy    # Instala o binário e registra o plugin na barra Omarchy
+make uninstall-omarchy  # Remove o plugin instalado
+```
+[[- end]]
+
+[[else -]]
+# Quickstart
+
+## Prerequisites
+
+Activate the pinned toolchain in `mise.toml` so your local Go compiler and linters match CI:
+
+```bash
+mise install
+```
+
+## Single Quality Interface (`Makefile`)
+
+The same targets run locally and in GitHub Actions, preventing local-versus-CI drift:
+
+```bash
+make tidy           # Sync go.mod and go.sum after initial scaffolding
+make fix            # Format Go code (golangci-lint fmt) and tidy modules
+make build          # Build bin/[[.Name]] (static CGO_ENABLED=0 binary)
+make test-short     # Fast test loop (-short -race -shuffle=on)
+make test           # Run full Go tests with -race and -shuffle=on
+make test-coverage  # Write coverage to .work/tmp/coverage.out against modest floor (65%)
+make coverage-html  # Generate .work/tmp/coverage.html and print file:// URL (never opens browser)
+make fuzz           # Run native Go Fuzz* targets (FUZZ_TIME=15s by default)
+make lint           # Run golangci-lint (including depguard boundaries)
+make docs-check     # Validate docs/_sidebar.md links and check for orphan pages
+make clean          # Remove bin/, dist/, .work/tmp/, and legacy profiles (preserves .work/refs/)
+make ci-fast        # Full Pull Request quality gate
+make ci-full        # Full mainline gate (includes govulncheck)
+```
+
+## Unified Local Workspace (`.work/` and `make clean`)
+
+Local working state (logs, coverage, previews, and references) lives under a single gitignored `.work/` root directory (created on demand):
+
+- **`.work/tmp/`:** gate logs in `.work/tmp/logs/`, coverage profiles in `.work/tmp/coverage.out` and `.work/tmp/coverage.html`, scripts/benchmarks in `.work/tmp/bench/`, and previews in `.work/tmp/previews/`.
+
+Run `make clean` whenever you want to clear `bin/`, `dist/`, and `.work/tmp/`; it **never** deletes `.work/refs/` or any subdirectory outside `.work/tmp/`.
+
+To run focused tests during development without false positives from empty filters (`go test -run` matching zero tests and exiting `0`), use the guard script:
+
+```bash
+scripts/go-test-nonempty.sh TestName -count=1 -run '^TestName$' ./internal/...
+```
+[[- if or .HasHTTP .Daemon]]
+
+## Local Run
+
+```bash
+make run
+```
+[[- if .HasHTTP]]
+
+In a second terminal, check the two probes and the diagnostic response.
+
+```bash
+curl -i http://127.0.0.1:8080/livez
+curl -i http://127.0.0.1:8080/readyz
+curl -i http://127.0.0.1:8080/api/v1/status
+```
+
+Both probes return `200` with empty bodies when the server is ready. The last route returns JSON.[[ if .HasStorage]] If storage fails at runtime, `/livez` stays at `200`. The other two routes return `503` until storage recovers.[[ end]]
+[[- end]]
+[[- end]]
+[[- if .HasStorage]]
+
+## Persistence Configuration ([[.StorageDisplayName]])
+
+The adapter lives in `internal/storage/[[.StoragePackage]]`.
+[[- if and .CLI (not (or .Daemon .HasHTTP))]]
+The initial commands open no connection. When adding a command that needs data, open and close the connection there.
+[[- else if .HasSQLite]]
+[[- if .CLI]]
+The default path is `[[.Name]].db` in the working directory. Pass `--db` to the subcommand to select another file.
+[[- else if .Daemon]]
+The daemon uses `[[.Name]].db` in the working directory. To change it, edit `DefaultConfig` in `internal/daemon`.
+[[- else if .HasHTTP]]
+The server uses `[[.Name]].db` in the working directory. Set `[[.StorageDSNEnvVar]]` to select another file.
+[[- else]]
+The executable checks an in-memory connection (`:memory:`) and exits without creating a file.
+[[- end]]
+[[- else if or .Daemon .HasHTTP]]
+Set `[[.StorageDSNEnvVar]]` before starting the service.[[if .CLI]] The subcommand also accepts `--dsn`.[[end]]
+[[- else]]
+The executable checks the connection only when `[[.StorageDSNEnvVar]]` is set.
+[[- end]]
+[[- end]]
+[[- if .Web]]
+
+## Web Application (`web/`)
+
+The Vite + React + TypeScript SPA lives in `web/` and is embedded in the Go binary via `internal/ui` (`//go:embed all:dist`):
+
+```bash
+make dev-web    # Vite dev server with hot reload
+make test-web   # Run SPA tests (Vitest)
+make build-web  # Build embedded assets into internal/ui/dist (included in make build and make ci-fast)
+```
+[[- end]]
+[[- if .Omarchy]]
+
+## Omarchy Bar Plugin (`internal/omarchy/plugin/`)
+
+```bash
+make install-omarchy    # Install binary and register plugin on the Omarchy bar
+make uninstall-omarchy  # Remove the installed plugin
+```
+[[- end]]
+
+[[end -]]

@@ -1,0 +1,19 @@
+- Getting started
+  - [Sator](/)
+  - [Installation](/getting-started/installation.md)
+  - [Go service](/getting-started/quickstart.md)
+  - [TypeScript service](/getting-started/typescript.md)
+- Application engineering
+  - [Choose a stack](/application/stacks.md)
+  - [Go capabilities](/application/scaffolding.md)
+  - [Architecture](/application/architecture.md)
+  - [Evolution](/application/evolution.md)
+  - [Infrastructure](/application/infrastructure.md)
+- Guides
+  - [Build a feature](/guides/first-feature.md)
+  - [Prove a check works](/guides/verification.md)
+- Reference
+  - [CLI and automation](/reference/cli.md)
+- Internals
+  - [Architecture decisions](/internals/adr/) <!-- adr -->
+  - [Releasing Sator](/internals/releasing.md)

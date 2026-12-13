@@ -1,0 +1,29 @@
+package cli
+
+import (
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	buildinfo "[[.Module]]/pkg/[[.PackageName]]"
+)
+
+func newVersionCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:     "version",
+		Short:   "Print the [[.Name]] version",
+		Example: "  [[.Name]] version",
+		Args:    noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			_, err := fmt.Fprintf(cmd.OutOrStdout(), "[[.Name]] version %s\n", versionText())
+			return err
+		},
+	}
+}
+
+func versionText() string {
+	if commit := buildinfo.Commit(); commit != "" {
+		return fmt.Sprintf("%s (commit %s)", buildinfo.Version(), commit)
+	}
+	return buildinfo.Version()
+}

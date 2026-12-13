@@ -1,0 +1,24 @@
+# [[.Title]]
+
+[[.Description]]
+
+[[if .DocsIsPTBR -]]
+Serviço HTTP em TypeScript para Node.js [[.NodeVersion]]. Use npm e Make.
+[[else -]]
+Standalone TypeScript HTTP service for Node.js [[.NodeVersion]]. Use npm and Make.
+[[end]]
+```bash
+npm ci
+make ci-full
+npm start
+```
+
+[[if .DocsIsPTBR -]]
+Em outro terminal, rode `curl http://127.0.0.1:8080/api/v1/status`. Use `make dev` para recarregar as mudanças.
+
+[Primeiros passos](docs/getting-started/quickstart.md) · [Arquitetura](docs/architecture/overview.md) · [Convenções](AGENTS.md)
+[[else -]]
+Run `curl http://127.0.0.1:8080/api/v1/status` in another terminal. Use `make dev` to reload changes.
+
+[First steps](docs/getting-started/quickstart.md) · [Architecture](docs/architecture/overview.md) · [Conventions](AGENTS.md)
+[[end -]]

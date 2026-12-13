@@ -1,0 +1,203 @@
+[[if .DocsIsPTBR -]]
+# Visão Arquitetural
+
+**[[.Title]]** começa com diagnósticos operacionais e os recursos escolhidos na geração. Organize cada regra de negócio em um pacote com o nome do domínio. Declare interfaces pequenas junto a quem as usa e registre as fronteiras em `.golangci.yml`. Verifique os imports com `make lint`.
+
+## Diagrama de Camadas
+[[else -]]
+# Architecture Overview
+
+**[[.Title]]** starts with operational diagnostics and the capabilities you selected. Group business rules by domain, declare small interfaces at their callers and register the boundaries in `.golangci.yml`. Check imports with `make lint`.
+
+## Layer Diagram
+[[end]]
+```mermaid
+flowchart TB
+  accTitle: [[if .DocsIsPTBR]]Dependências em Go[[else]]Go imports[[end]]
+  accDescr: [[if .DocsIsPTBR]]Cada seta aponta para um pacote importado. Comece em cmd e siga as dependências até os pacotes sem saídas.[[else]]Each arrow points to an imported package. Start at cmd and follow the dependencies down to the packages with no outgoing arrows.[[end]]
+  CMD(["cmd/[[.Name]]"]):::entry
+[[- if .CLI]]
+  CLI("cli"):::entry
+[[- end]]
+[[- if .Daemon]]
+  DAEMON("daemon"):::action
+[[- end]]
+[[- if .HasHTTP]]
+  API("api"):::action
+[[- end]]
+[[- if .Web]]
+  UI("ui"):::data
+[[- end]]
+  HEALTH("health"):::core
+  PKG("pkg"):::core
+[[- if .HasStorage]]
+  ADAPTER("storage/[[.StoragePackage]]"):::data
+  ADAPTER --> HEALTH
+[[- end]]
+
+[[if .CLI]]  CMD --> CLI
+[[- else if .Daemon]]  CMD --> DAEMON
+[[- else if .HasHTTP]]  CMD --> API
+[[- if .HasStorage]]
+  CMD -. "[[if .DocsIsPTBR]]abre[[else]]opens[[end]]" .-> ADAPTER
+[[- end]]
+[[- else]]  CMD --> HEALTH
+  CMD --> PKG
+[[- if .HasStorage]]
+  CMD -. "[[if .DocsIsPTBR]]abre[[else]]opens[[end]]" .-> ADAPTER
+[[- end]]
+[[- end]]
+[[- if .CLI]]
+  CLI --> HEALTH
+[[- if and .HasHTTP .HasStorage]]
+  CLI -. "[[if .DocsIsPTBR]]abre[[else]]opens[[end]]" .-> ADAPTER
+[[- end]]
+[[- if .Daemon]]
+  CLI --> DAEMON
+[[- end]]
+[[- if .HasHTTP]]
+  CLI --> API
+[[- end]]
+  CLI --> PKG
+[[- end]]
+[[- if .Daemon]]
+[[- if .HasStorage]]
+  DAEMON -. "[[if .DocsIsPTBR]]abre[[else]]opens[[end]]" .-> ADAPTER
+  DAEMON --> HEALTH
+[[- end]]
+[[- if .HasHTTP]]
+  DAEMON --> API
+[[- end]]
+[[- end]]
+[[- if .HasHTTP]]
+  API --> HEALTH
+[[- if .Web]]
+  API --> UI
+[[- end]]
+  API --> PKG
+[[- end]]
+
+  classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc,stroke-width:1.5px
+  classDef action fill:#302d60,stroke:#a6a1ff,color:#f8fafc,stroke-width:1.5px
+  classDef core fill:#10433f,stroke:#3dd9ae,color:#f8fafc,stroke-width:1.5px
+  classDef data fill:#243448,stroke:#9baec7,color:#f8fafc,stroke-width:1.5px
+```
+
+[[if .DocsIsPTBR -]]
+`pkg` representa `pkg/[[.PackageName]]`. Os demais pacotes abaixo de `cmd/[[.Name]]` ficam em `internal/`. Setas sólidas representam imports diretos entre pacotes Go.[[- if and .HasStorage (or .Daemon .HasHTTP (not .CLI))]] Setas tracejadas (`abre`) marcam os composition roots que inicializam o adapter concreto [[.StorageDisplayName]] (que implementa `health.Pinger`).[[- end]] O pacote `internal/contract` (`TestDocsSidebar`) valida `docs/` fora do grafo de runtime, sem importar pacotes da aplicação.
+
+## Fronteiras Verificadas em Lint (`depguard`)
+
+| Regra | Escopo | Garantia mecânica e motivo |
+|---|---|---|
+| `pkg-no-internal` | `pkg/[[.PackageName]]/**` | Nunca importa `internal/`, mantendo o contrato público estável e livre de detalhes privados. |
+| `health-boundary` | `internal/health/**` | Isola o diagnóstico dos pacotes `internal/cli`, `internal/api`, `internal/storage`, `internal/daemon`, `internal/ui`, `internal/omarchy`, de HTTP, Cobra e de SQL em produção. |
+[[- if .HasStorage]]
+| `[[.StoragePackage]]-adapter-boundary` | Todo código de produção fora de `internal/storage/[[.StoragePackage]]/**` | Restringe `database/sql` e `[[.StorageDriverModule]]` exclusivamente ao adapter, impedindo vazamento de SQL ou driver para transporte e domínio. |
+[[- end]]
+
+## Onde Colocar Código Novo
+
+| Mudança | Onde colocar | Regra e contrato |
+|---|---|---|
+| Diagnóstico | `internal/health/` | Informa o estado da aplicação e recebe o instante da verificação. |
+| Regras de negócio | `internal/<domínio>/` | Crie um pacote como `internal/flags` quando surgir a primeira regra. Proteja o pacote no depguard e teste a regra sem iniciar o servidor. |
+| Contrato público e metadados | `pkg/[[.PackageName]]/` | Versão via `-ldflags` e erros compartilhados (`ErrUsage`); nunca importa `internal/` (`pkg-no-internal`). |
+| Entrypoint e sinais | `cmd/[[.Name]]/main.go` | Apenas captura de `SIGINT`/`SIGTERM` e delegação inicial (excluído do piso de cobertura). |
+[[- if .CLI]]
+| Comandos e flags de CLI | `internal/cli/` | Subcomandos Cobra agrupados, envelope JSON (`--json`) e códigos de saída `0`/`1`/`64`. |
+[[- end]]
+[[- if .HasHTTP]]
+| Rotas HTTP, handlers e DTOs | `internal/api/` | Rotas em `net/http` (`ServeMux`), structs de transporte isolados em `dto.go` e testes com `httptest`. |
+[[- end]]
+[[- if .HasStorage]]
+| Persistência | `internal/storage/[[.StoragePackage]]/` | O adapter implementa `health.Pinger`. Isole o driver e defina consultas de negócio no contrato de quem as consome. |
+[[- end]]
+[[- if .Web]]
+| Interface web SPA | `web/` e `internal/ui/` | Fontes React + TypeScript e testes Vitest em `web/`; `make build-web` gera os ativos embutidos em `internal/ui/dist/`. |
+[[- end]]
+[[- if .Daemon]]
+| Ciclo de vida de daemon e systemd | `internal/daemon/` e `packaging/systemd/[[.Name]].service` | Execução em segundo plano com shutdown gracioso e unit systemd de usuário. |
+[[- end]]
+[[- if .Omarchy]]
+| Plugin de barra Omarchy | `internal/omarchy/` e `internal/omarchy/plugin/` | Ativos QML embarcados (`manifest.json`, `Service.qml`, `BarWidget.qml`) para `[[.OmarchyPluginID]]`, validados por `embed_test.go` e instalados com `make install-omarchy`. |
+[[- end]]
+| Testes de contrato de documentação | `internal/contract/` | Invariantes de repositório como `TestDocsSidebar` (`make docs-check`) garantindo links válidos e zero páginas órfãs em `docs/`. |
+[[- if .Web]]
+
+## Convenção `web/` e `internal/ui/`
+
+O código-fonte da SPA Vite + React + TypeScript vive em `web/`, enquanto `internal/ui/embed.go` embute os ativos compilados (`//go:embed all:dist`) no binário único Go. Essa separação mantém o ecossistema Node isolado dos pacotes Go sem exigir runtime externo em produção.
+[[- end]]
+[[- if .Omarchy]]
+
+## Plugin de Barra Omarchy (`internal/omarchy/`)
+
+Os ativos do plugin Quickshell `[[.OmarchyPluginID]]` (`manifest.json`, `Service.qml`, `BarWidget.qml`) vivem em `internal/omarchy/plugin/`. `internal/omarchy/embed.go` os embute com `//go:embed` para que `embed_test.go` os verifique, mas no código gerado só esse teste importa `internal/omarchy`, então o binário não carrega o plugin. `make install-omarchy` instala o binário e copia `internal/omarchy/plugin/` da árvore de código-fonte para o diretório de plugins do Omarchy, substituindo `@APP_BIN@` pelo caminho do binário instalado. Em tempo de execução, `Service.qml` consulta esse binário via `[[.Name]] version`.
+[[- end]]
+[[else -]]
+`pkg` stands for `pkg/[[.PackageName]]`. Other packages below `cmd/[[.Name]]` live under `internal/`. Solid arrows represent direct Go package imports.[[- if and .HasStorage (or .Daemon .HasHTTP (not .CLI))]] Dashed arrows (`opens`) mark the composition roots that initialize the concrete [[.StorageDisplayName]] adapter (implementing `health.Pinger`).[[- end]] The `internal/contract` package (`TestDocsSidebar`) verifies `docs/` out of band without importing application packages.
+
+## Lint-Enforced Boundaries (`depguard`)
+
+| Rule | Scope | Mechanical guarantee and rationale |
+|---|---|---|
+| `pkg-no-internal` | `pkg/[[.PackageName]]/**` | Never imports `internal/`, keeping the public contract stable and free from private implementation details. |
+| `health-boundary` | `internal/health/**` | Keeps diagnostics independent of `internal/cli`, `internal/api`, `internal/storage`, `internal/daemon`, `internal/ui`, `internal/omarchy`, HTTP, Cobra and production SQL. |
+[[- if .HasStorage]]
+| `[[.StoragePackage]]-adapter-boundary` | All production code outside `internal/storage/[[.StoragePackage]]/**` | Restricts `database/sql` and `[[.StorageDriverModule]]` to the adapter, preventing SQL or driver leakage into transport and domain layers. |
+[[- end]]
+
+## Where New Code Goes
+
+| Change | Location | Rule and contract |
+|---|---|---|
+| Diagnostics | `internal/health/` | Report operational state at an explicit time. |
+| Business rules | `internal/<domain>/` | Add a package such as `internal/flags` when the first rule appears. Protect it with depguard and test it without a server. |
+| Public contract and metadata | `pkg/[[.PackageName]]/` | Build version via `-ldflags` and shared sentinel errors (`ErrUsage`); never imports `internal/` (`pkg-no-internal`). |
+| Entrypoint and signals | `cmd/[[.Name]]/main.go` | Thin `SIGINT`/`SIGTERM` handling and top-level delegation only (excluded from coverage floor). |
+[[- if .CLI]]
+| CLI commands and flags | `internal/cli/` | Grouped Cobra subcommands, structured `--json` error envelope, and exit codes `0`/`1`/`64`. |
+[[- end]]
+[[- if .HasHTTP]]
+| HTTP routes, handlers, and DTOs | `internal/api/` | `net/http` `ServeMux` routes, wire DTOs isolated in `dto.go`, and `httptest` black-box tests. |
+[[- end]]
+[[- if .HasStorage]]
+| Persistence | `internal/storage/[[.StoragePackage]]/` | The adapter implements `health.Pinger`. Keep the driver here and declare business lookups at the consumer. |
+[[- end]]
+[[- if .Web]]
+| Web SPA and embedded assets | `web/` and `internal/ui/` | React + TypeScript sources and Vitest specs under `web/`; `make build-web` compiles assets into `internal/ui/dist/`. |
+[[- end]]
+[[- if .Daemon]]
+| Daemon lifecycle and systemd unit | `internal/daemon/` and `packaging/systemd/[[.Name]].service` | Long-running foreground lifecycle with graceful shutdown and systemd user service unit. |
+[[- end]]
+[[- if .Omarchy]]
+| Omarchy bar plugin | `internal/omarchy/` and `internal/omarchy/plugin/` | Embedded QML assets (`manifest.json`, `Service.qml`, `BarWidget.qml`) for `[[.OmarchyPluginID]]`, verified by `embed_test.go` and installed with `make install-omarchy`. |
+[[- end]]
+| Documentation contract tests | `internal/contract/` | Repository invariants such as `TestDocsSidebar` (`make docs-check`) keeping `docs/` free of broken links or orphan pages. |
+[[- if .Web]]
+
+## `web/` and `internal/ui/` Convention
+
+The Vite + React + TypeScript SPA source lives under `web/`, while `internal/ui/embed.go` embeds built assets (`//go:embed all:dist`) into the single Go binary. This keeps the Node toolchain isolated from Go packages, and production needs no Node runtime.
+[[- end]]
+[[- if .Omarchy]]
+
+## Omarchy Bar Plugin (`internal/omarchy/`)
+
+The `[[.OmarchyPluginID]]` Quickshell bar plugin assets (`manifest.json`, `Service.qml`, `BarWidget.qml`) live under `internal/omarchy/plugin/`. `internal/omarchy/embed.go` embeds them with `//go:embed` so `embed_test.go` can verify them, but in the generated code only that test imports `internal/omarchy`, so the binary does not carry the plugin. `make install-omarchy` installs the binary and copies `internal/omarchy/plugin/` from the source tree into the Omarchy plugin directory, replacing `@APP_BIN@` with the installed binary path. At runtime, `Service.qml` probes that binary with `[[.Name]] version`.
+[[- end]]
+[[end -]]
+[[- if .Omarchy]]
+```mermaid
+flowchart TB
+  accTitle: [[if .DocsIsPTBR]]Instalação e execução[[else]]Install and run[[end]]
+  accDescr: [[if .DocsIsPTBR]]A instalação copia o plugin para a barra. O serviço QML chama o binário instalado para ler a versão.[[else]]Installation copies the plugin to the bar. The QML service calls the installed binary to read its version.[[end]]
+  OMARCHY["internal/omarchy<br/>[[if .DocsIsPTBR]]Plugin Omarchy (plugin/)[[else]]Omarchy Plugin (plugin/)[[end]]"]:::entry
+  OMARCHY -->|make install-omarchy| QML("Service.qml"):::action
+  QML -->|[[if .DocsIsPTBR]]executa[[else]]runs[[end]]| BIN(["[[.Name]] version"]):::core
+  classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc,stroke-width:1.5px
+  classDef action fill:#302d60,stroke:#a6a1ff,color:#f8fafc,stroke-width:1.5px
+  classDef core fill:#10433f,stroke:#3dd9ae,color:#f8fafc,stroke-width:1.5px
+```
+[[end -]]

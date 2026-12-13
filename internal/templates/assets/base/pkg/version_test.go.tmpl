@@ -1,0 +1,13 @@
+package [[.PackageName]]_test
+
+import (
+	"testing"
+
+	buildinfo "[[.Module]]/pkg/[[.PackageName]]"
+)
+
+func TestVersionDefault(t *testing.T) {
+	if v, commit := buildinfo.Version(), buildinfo.Commit(); v != "dev" || commit != "" {
+		t.Fatalf("unstamped build reports version %q and commit %q", v, commit)
+	}
+}

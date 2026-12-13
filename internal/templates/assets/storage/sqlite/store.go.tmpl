@@ -1,0 +1,62 @@
+// Package sqlite implements health.Pinger backed by modernc.org/sqlite.
+// By depguard rule, this is the only package allowed to import database/sql.
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	// Register the pure-Go SQLite driver.
+	_ "modernc.org/sqlite"
+
+	"[[.Module]]/internal/health"
+)
+
+// Store wraps an isolated SQLite database handle.
+type Store struct {
+	db *sql.DB
+}
+
+var _ health.Pinger = (*Store)(nil)
+
+// Open initializes a SQLite store at dsn (use ":memory:" for ephemeral tests).
+func Open(ctx context.Context, dsn string) (*Store, error) {
+	if dsn == "" {
+		return nil, fmt.Errorf("sqlite dsn must not be empty")
+	}
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite %q: %w", dsn, err)
+	}
+	db.SetMaxOpenConns(1)
+
+	if _, err := db.ExecContext(ctx, `PRAGMA busy_timeout = 5000;`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("configure sqlite busy_timeout: %w", err)
+	}
+	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("ping sqlite: %w", err)
+	}
+	return &Store{db: db}, nil
+}
+
+// Ping verifies database connectivity within the caller's context.
+func (s *Store) Ping(ctx context.Context) error {
+	if err := s.db.PingContext(ctx); err != nil {
+		return fmt.Errorf("sqlite ping: %w", err)
+	}
+	return nil
+}
+
+// Close releases the underlying SQLite connection handle.
+func (s *Store) Close() error {
+	if s.db == nil {
+		return nil
+	}
+	if err := s.db.Close(); err != nil {
+		return fmt.Errorf("close sqlite: %w", err)
+	}
+	return nil
+}

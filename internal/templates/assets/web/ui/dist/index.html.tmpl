@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="[[.DocsLang]]">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>[[.Title]]</title>
+</head>
+<body>
+  <main>
+    <h1>[[.Title]]</h1>
+    <p>[[htmlEscape .Description]]</p>
+    [[if .DocsIsPTBR]]<p>Execute <code>make build-web</code> para compilar a SPA React em <code>internal/ui/dist</code>.</p>[[else]]<p>Run <code>make build-web</code> to build the React SPA into <code>internal/ui/dist</code>.</p>[[end]]
+  </main>
+</body>
+</html>

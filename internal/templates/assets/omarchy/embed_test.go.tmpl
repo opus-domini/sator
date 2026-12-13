@@ -1,0 +1,23 @@
+package omarchy_test
+
+import (
+	"io/fs"
+	"testing"
+
+	"[[.Module]]/internal/omarchy"
+)
+
+func TestPluginFSEmbedsCanonicalFiles(t *testing.T) {
+	t.Parallel()
+
+	pluginFS := omarchy.PluginFS()
+	for _, name := range []string{"manifest.json", "Service.qml", "BarWidget.qml"} {
+		info, err := fs.Stat(pluginFS, name)
+		if err != nil {
+			t.Fatalf("missing embedded Omarchy plugin file %s: %v", name, err)
+		}
+		if info.IsDir() || info.Size() == 0 {
+			t.Fatalf("expected non-empty regular file for %s", name)
+		}
+	}
+}
