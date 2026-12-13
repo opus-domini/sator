@@ -192,8 +192,8 @@ func FuzzCleanRel(f *testing.F) {
 		"a/../b",
 		"a/../../b",
 		"./a/b",
-		"specs/README.md",
-		".agents/skills/faber-plan/SKILL.md",
+		"docs/architecture/overview.md",
+		"internal/storage/sqlite/store.go",
 	}
 	for _, s := range seeds {
 		f.Add(s)

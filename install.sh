@@ -374,6 +374,9 @@ cat <<EOF
   binary:  ${TARGET}
   version: ${INSTALLED_VERSION:-unknown}
 
-Preview your first project
+Preview your first project (no files written; works without Faber):
   ${APP} new orders --api --storage --dry-run --json
+
+Install Faber before creating a project on disk:
+  https://opus-domini.github.io/faber/#/getting-started/installation
 EOF

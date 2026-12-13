@@ -3,6 +3,7 @@ GOCMD         ?= go
 GOLANGCI_LINT ?= golangci-lint
 GOVULNCHECK   ?= govulncheck
 GORELEASER    ?= goreleaser
+FABER         ?= faber
 
 APP      := sator
 BIN_DIR  := bin
@@ -68,8 +69,9 @@ example: build ## Build and keep a working flag-service under .work/tmp
 	./examples/flag-service/run.sh "$(abspath $(BIN))" keep
 
 .PHONY: test-example
-test-example: build ## Verify the feature lesson and its forbidden-import counterexample
+test-example: build ## Verify the Go and TypeScript feature lessons and their mutation controls
 	./examples/flag-service/run.sh "$(abspath $(BIN))" test
+	./examples/pulse-service/run.sh "$(abspath $(BIN))" test
 
 .PHONY: test-coverage
 test-coverage: check-go ## Run Go tests with race detection and coverage gate
@@ -140,15 +142,22 @@ tidy-check: check-go ## Verify go.mod and go.sum are tidy
 fix: fmt tidy ## Auto-format Go code and tidy module dependencies
 
 .PHONY: docs-check
-docs-check: check-go ## Validate sidebar and orphan pages
+docs-check: check-go ## Validate sidebar, links, anchors, proof tables and documented CLI output
 	GOCMD="$(GOCMD)" ./scripts/go-test-nonempty.sh TestDocsSidebar -count=1 -run '^TestDocsSidebar$$' ./internal/contract
+	GOCMD="$(GOCMD)" ./scripts/go-test-nonempty.sh TestDocsReferences -count=1 -run '^TestDocsReferences$$' ./internal/contract
+	GOCMD="$(GOCMD)" ./scripts/go-test-nonempty.sh TestDocumentedWorkflow -count=1 -run '^TestDocumentedWorkflow$$' ./internal/cli
+
+.PHONY: self-check
+self-check: check-faber ## Audit this repository's Faber workflow and docs navigation
+	$(FABER) check
+	$(FABER) docs check
 
 .PHONY: vuln
 vuln: check-go check-govulncheck ## Run vulnerability scanner
 	$(GOVULNCHECK) -db "$(GOVULNCHECK_DB)" $(PKG_LIST)
 
 .PHONY: ci-fast
-ci-fast: tidy-check fmt-check vet lint test-coverage docs-check build ## Fast CI gate for pull requests
+ci-fast: tidy-check fmt-check vet lint test-coverage docs-check build self-check ## Fast CI gate for pull requests
 
 .PHONY: ci-full
 ci-full: ci-fast test-install test-generated test-example vuln ## Full CI gate for mainline
@@ -170,11 +179,11 @@ test-install: check-go ## Test installation, completions and checksum rejection 
 	./scripts/test-install.sh
 
 .PHONY: release-check
-release-check: ## Validate the GoReleaser configuration
+release-check: check-goreleaser ## Validate the GoReleaser configuration
 	$(GORELEASER) check
 
 .PHONY: release-snapshot
-release-snapshot: ## Build local archives, SBOMs and checksums without signing or publishing
+release-snapshot: check-goreleaser ## Build local archives, SBOMs and checksums without signing or publishing
 	$(GORELEASER) release --snapshot --skip=sign --clean
 
 # --- Maintenance -----------------------------------------------
@@ -203,7 +212,7 @@ help: ## Show available targets
 	@echo
 
 # Internal dependency checks
-.PHONY: check-go check-lint check-govulncheck
+.PHONY: check-go check-lint check-govulncheck check-goreleaser check-faber
 
 check-go:
 	@command -v $(GOCMD) >/dev/null 2>&1 || { echo "error: go is not installed"; exit 1; }
@@ -213,3 +222,9 @@ check-lint:
 
 check-govulncheck:
 	@command -v $(GOVULNCHECK) >/dev/null 2>&1 || { echo "error: govulncheck $(GOVULNCHECK_VERSION) is not installed (see mise.toml)"; exit 1; }
+
+check-goreleaser:
+	@command -v $(GORELEASER) >/dev/null 2>&1 || { echo "error: goreleaser is not installed (https://goreleaser.com/install)"; exit 1; }
+
+check-faber:
+	@command -v $(FABER) >/dev/null 2>&1 || { echo "error: faber is not installed (https://opus-domini.github.io/faber/#/getting-started/installation)"; exit 1; }

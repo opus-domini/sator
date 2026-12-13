@@ -20,7 +20,6 @@ const maxWizardAttempts = 3
 var errWizardAborted = errors.New("project creation aborted by user")
 
 type newFlags struct {
-	withFaber      bool
 	stack          string
 	dir            string
 	module         string
@@ -41,7 +40,6 @@ type newFlags struct {
 	dryRun         bool
 	interactive    bool
 	nonInteractive bool
-	asJSON         bool
 }
 
 func newNewCmd(stdinIsTTY, stdoutIsTTY func() bool) *cobra.Command {
@@ -53,28 +51,27 @@ func newNewCmd(stdinIsTTY, stdoutIsTTY func() bool) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "new [name]",
-		Short: "Create a project with working code, documentation and native checks",
-		Long: "Choose Go (default) or --stack typescript (standalone Node.js HTTP service, preview).\n" +
-			"Each starter includes import checks, Make targets (ci-fast, ci-full, docs-check),\n" +
-			"and Markdown documentation. Add --with-faber to run faber init.\n\n" +
-			"GO CAPABILITIES (TypeScript includes HTTP and takes no Go flags):\n" +
-			"  - Bare --storage (without value) defaults to sqlite; supported: sqlite, postgres, mysql, mariadb, none.\n" +
-			"  - --web generates a Vite + React + TS SPA in web/ embedded via internal/ui and implies --api.\n" +
-			"  - --omarchy generates an Omarchy bar plugin in internal/omarchy/plugin/ (installed by make install-omarchy) and implies --cli.\n\n" +
-			"LANGUAGE CONFIGURATION:\n" +
+		Short: "Create a project with enforced boundaries, native checks, and Faber",
+		Long: "Scaffold a Go project (default) or a standalone TypeScript Node.js HTTP service (preview).\n" +
+			"Every starter ships enforced import rules, Make gates (ci-fast, ci-full, docs-check),\n" +
+			"Markdown documentation, and initializes the Faber workflow.\n\n" +
+			"GO CAPABILITIES (TypeScript includes HTTP and rejects Go-only flags):\n" +
+			"  - Bare --storage defaults to sqlite; supported: sqlite, postgres, mysql, mariadb, none.\n" +
+			"  - --web embeds a Vite + React + TS SPA via internal/ui and implies --api.\n" +
+			"  - --omarchy adds an Omarchy bar plugin in internal/omarchy/plugin/ and implies --cli.\n\n" +
+			"LANGUAGES:\n" +
 			"  - Code, comments, CLI, Makefile, and commits always use English (en).\n" +
-			"  - Docs and specs languages default to \"en\".\n" +
-			"  - Precedence: --docs-lang > $SATOR_DOCS_LANG > --lang > $SATOR_LANG > en (same for --specs-lang / $SATOR_SPECS_LANG).\n\n" +
-			"AGENT & NON-INTERACTIVE USAGE:\n" +
-			"  - Supplying <name> never auto-triggers interactive prompts (pass --interactive explicitly to force the wizard).\n" +
-			"  - Running `sator new` with no <name> on an interactive TTY (stdin+stdout, TERM!=dumb) starts the wizard.\n" +
-			"  - Pass --non-interactive and --json (or set CI=true / SATOR_NON_INTERACTIVE=1) to guarantee no prompts.\n" +
-			"  - Pass --dry-run to validate inputs and list every file that would be created without writing to disk.\n\n" +
+			"  - Precedence: --docs-lang > --lang > $SATOR_DOCS_LANG > $SATOR_LANG > en (same for specs).\n\n" +
+			"PREVIEW & AUTOMATION:\n" +
+			"  - --dry-run validates inputs and previews planned files without writing (works without Faber).\n" +
+			"  - Supplying <name> skips interactive prompts (pass --interactive to force the wizard).\n" +
+			"  - Pass --non-interactive and --json (or set CI=true / SATOR_NON_INTERACTIVE=1) in scripts.\n\n" +
 			"EXIT CODES:\n" +
 			"  0   Project created (or dry-run plan succeeded)\n" +
-			"  1   Non-empty target without --force, aborted wizard, or I/O error\n" +
+			"  1   Missing/incompatible Faber on write, initialization failure, aborted wizard, or I/O error\n" +
 			"  64  Invalid project name, module path, language tag, storage engine, or flag combination",
-		Example: "  sator new pulse --stack typescript\n" +
+		Example: "  sator new orders --api --storage --dry-run\n" +
+			"  sator new pulse --stack typescript --dry-run --json\n" +
 			"  sator new flag-service --module github.com/acme/flag-service --cli --api --storage --non-interactive --json\n" +
 			"  sator new portal --module github.com/acme/portal --lang pt-BR --web --dry-run --json\n" +
 			"  sator new billing-api --docs-lang en --specs-lang pt-BR --api --non-interactive\n" +
@@ -85,15 +82,15 @@ func newNewCmd(stdinIsTTY, stdoutIsTTY func() bool) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&f.stack, "stack", spec.StackGo, "Project stack: go or typescript (Node.js)")
+	cmd.Flags().StringVar(&f.stack, "stack", spec.StackGo, "Project stack: go or typescript (Node.js, preview)")
 	cmd.Flags().StringVar(&f.dir, "dir", "", "Target directory (defaults to ./<name>)")
 	cmd.Flags().StringVar(&f.module, "module", "", "Go module path (defaults to $SATOR_MODULE_PREFIX/<name> or example.com/<name>)")
 	cmd.Flags().StringVar(&f.author, "author", "", "Project author/maintainer (defaults to $SATOR_AUTHOR or Maintainer)")
 	cmd.Flags().StringVar(&f.description, "description", "", "Short project description")
 	cmd.Flags().StringVar(&f.goVersion, "go-version", spec.DefaultGoVersion, "Go pin for go.mod and mise.toml (minimum 1.25, or 1.26 with SQLite)")
-	cmd.Flags().StringVar(&f.lang, "lang", "", "Default BCP-47 language for docs and specs (defaults to $SATOR_LANG or en)")
-	cmd.Flags().StringVar(&f.docsLang, "docs-lang", "", "BCP-47 language for living docs/ (overrides $SATOR_DOCS_LANG and --lang)")
-	cmd.Flags().StringVar(&f.specsLang, "specs-lang", "", "BCP-47 language for specifications (overrides $SATOR_SPECS_LANG and --lang)")
+	cmd.Flags().StringVar(&f.lang, "lang", "", "Default BCP-47 language for docs and specs (overrides env vars, defaults to en)")
+	cmd.Flags().StringVar(&f.docsLang, "docs-lang", "", "BCP-47 language for living docs/ (overrides --lang and $SATOR_DOCS_LANG)")
+	cmd.Flags().StringVar(&f.specsLang, "specs-lang", "", "BCP-47 language for specifications (overrides --lang and $SATOR_SPECS_LANG)")
 	cmd.Flags().BoolVar(&f.cliCap, "cli", false, "Include grouped Cobra CLI layer")
 	cmd.Flags().BoolVar(&f.apiCap, "api", false, "Include net/http API with /livez, /readyz and /api/v1/status")
 	cmd.Flags().StringVar(&f.storage, "storage", string(spec.StorageNone), "Storage adapter: sqlite, postgres, mysql, mariadb, or none (bare --storage defaults to sqlite)")
@@ -101,42 +98,41 @@ func newNewCmd(stdinIsTTY, stdoutIsTTY func() bool) *cobra.Command {
 	cmd.Flags().BoolVar(&f.daemonCap, "daemon", false, "Include daemon lifecycle and systemd user unit")
 	cmd.Flags().BoolVar(&f.omarchyCap, "omarchy", false, "Include Omarchy bar plugin packaging (implies --cli)")
 	cmd.Flags().BoolVar(&f.gitInit, "git-init", true, "Initialize a local Git repository (branch main)")
-	cmd.Flags().BoolVar(&f.withFaber, "with-faber", false, "Adopt Faber after generation (requires faber with schema 3+)")
 	cmd.Flags().BoolVar(&f.force, "force", false, "Allow writing into a non-empty target directory")
-	cmd.Flags().BoolVar(&f.dryRun, "dry-run", false, "Validate options and preview planned files without writing to disk")
+	cmd.Flags().BoolVar(&f.dryRun, "dry-run", false, "Validate options and preview planned files without writing (works without Faber)")
 	cmd.Flags().BoolVar(&f.interactive, "interactive", false, "Prompt interactively for project options")
 	cmd.Flags().BoolVar(&f.nonInteractive, "non-interactive", false, "Disable prompts and fail if required arguments are missing")
-	cmd.Flags().BoolVar(&f.asJSON, "json", false, "Emit generation result as JSON (implies no prompts)")
 	return cmd
 }
 
 func runNew(cmd *cobra.Command, args []string, f *newFlags, stdinIsTTY, stdoutIsTTY func() bool) error {
-	cfg, err := resolveNewConfig(cmd, args, f, stdinIsTTY, stdoutIsTTY)
+	jsonMode := asJSON(cmd)
+	cfg, err := resolveNewConfig(cmd, args, f, jsonMode, stdinIsTTY, stdoutIsTTY)
 	if err != nil {
 		return err
 	}
 
 	res, err := scaffold.Generate(cmd.Context(), cfg, scaffold.Options{
 		TargetDir: f.dir,
-		Force:     f.force, WithFaber: f.withFaber,
-		DryRun: f.dryRun,
+		Force:     f.force,
+		DryRun:    f.dryRun,
 	})
 	if err != nil {
 		return err
 	}
 
-	if f.asJSON {
+	if jsonMode {
 		return writeJSON(cmd.OutOrStdout(), res)
 	}
 	printGenerateSummary(cmd.OutOrStdout(), res)
 	return nil
 }
 
-func resolveNewConfig(cmd *cobra.Command, args []string, f *newFlags, stdinIsTTY, stdoutIsTTY func() bool) (spec.ProjectConfig, error) {
+func resolveNewConfig(cmd *cobra.Command, args []string, f *newFlags, jsonMode bool, stdinIsTTY, stdoutIsTTY func() bool) (spec.ProjectConfig, error) {
 	if f.interactive && f.nonInteractive {
 		return spec.ProjectConfig{}, fmt.Errorf("%w: --interactive cannot be combined with --non-interactive", sator.ErrUsage)
 	}
-	if f.interactive && f.asJSON {
+	if f.interactive && jsonMode {
 		return spec.ProjectConfig{}, fmt.Errorf("%w: --interactive cannot be combined with --json", sator.ErrUsage)
 	}
 
@@ -178,7 +174,7 @@ func resolveNewConfig(cmd *cobra.Command, args []string, f *newFlags, stdinIsTTY
 	if !cmd.Flags().Changed("go-version") {
 		cfg.GoVersion = ""
 	}
-	if shouldRunWizard(cfg, f, stdinIsTTY, stdoutIsTTY) {
+	if shouldRunWizard(cfg, f, jsonMode, stdinIsTTY, stdoutIsTTY) {
 		// Write interactive prompts to stderr so stdout remains clean for structured output.
 		if err := runInteractiveWizard(cmd, &cfg); err != nil {
 			return spec.ProjectConfig{}, err
@@ -206,11 +202,11 @@ func rejectGoFlags(cmd *cobra.Command) error {
 	return nil
 }
 
-func shouldRunWizard(cfg spec.ProjectConfig, f *newFlags, stdinIsTTY, stdoutIsTTY func() bool) bool {
+func shouldRunWizard(cfg spec.ProjectConfig, f *newFlags, jsonMode bool, stdinIsTTY, stdoutIsTTY func() bool) bool {
 	if f.interactive {
 		return true
 	}
-	if f.nonInteractive || f.asJSON || envNonInteractive() || isDumbTerm() {
+	if f.nonInteractive || jsonMode || envNonInteractive() || isDumbTerm() {
 		return false
 	}
 	if cfg.Name != "" {
@@ -332,6 +328,7 @@ func printWizardPreview(out io.Writer, cfg spec.ProjectConfig) {
 		_, _ = fmt.Fprintf(out, "  Module:       %s\n", cfg.Module)
 	}
 	_, _ = fmt.Fprintf(out, "  Language:     %s\n", formatLanguages(cfg.DocsLang, cfg.SpecsLang))
+	_, _ = fmt.Fprintln(out, "  Workflow:     faber init")
 	_, _ = fmt.Fprintf(out, "  Capabilities: %s\n", caps)
 }
 
@@ -509,12 +506,17 @@ func printGenerateSummary(w io.Writer, res scaffold.Result) {
 	_, _ = fmt.Fprintf(w, "  Target:       %s\n", res.TargetDir)
 	_, _ = fmt.Fprintf(w, "  Language:     %s\n", formatLanguages(res.Project.DocsLang, res.Project.SpecsLang))
 	_, _ = fmt.Fprintf(w, "  Capabilities: %s\n", capSummary)
-	_, _ = fmt.Fprintf(w, "  Files:        %d\n", len(res.Files))
-	if res.WithFaber {
-		_, _ = fmt.Fprintln(w, "  Workflow:     faber init")
+	_, _ = fmt.Fprintf(w, "  Sator files:  %d\n", len(res.Files))
+	workflow := res.Workflow + " init"
+	if !res.FaberReady {
+		workflow += " (faber not ready)"
 	}
+	_, _ = fmt.Fprintf(w, "  Workflow:     %s\n", workflow)
 	if res.GitInited {
 		_, _ = fmt.Fprintln(w, "  Git:          initialized (branch main)")
+	}
+	if res.FaberHint != "" {
+		_, _ = fmt.Fprintf(w, "\nHint: %s\n", res.FaberHint)
 	}
 	if len(res.NextSteps) > 0 {
 		_, _ = fmt.Fprintln(w, "\nNext steps:")

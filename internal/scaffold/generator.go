@@ -1,5 +1,5 @@
-// Package scaffold writes rendered Golden Path projects safely to disk and
-// optionally initializes a local Git repository.
+// Package scaffold writes a project, initializes Git when requested and installs
+// the Faber workflow in the project root.
 package scaffold
 
 import (
@@ -18,9 +18,22 @@ import (
 	"github.com/opus-domini/sator/internal/templates"
 )
 
+// FaberInstallURL is the installation guide for the companion Faber CLI.
+const FaberInstallURL = "https://opus-domini.github.io/faber/#/getting-started/installation"
+
+// Operational sentinel errors returned by Generate so CLI callers can attach
+// structured hints without string-matching error text.
+var (
+	ErrFaberMissing      = errors.New("sator new requires faber on PATH")
+	ErrFaberIncompatible = errors.New("incompatible faber installation")
+	ErrFaberInit         = errors.New("faber initialization failed")
+	ErrTargetNotEmpty    = errors.New("target directory is not empty")
+	ErrTargetNotDir      = errors.New("target path is not a directory")
+	ErrCrossStack        = errors.New("target directory belongs to another stack")
+)
+
 // Options controls disk output behavior for Generate.
 type Options struct {
-	WithFaber bool
 	TargetDir string
 	Force     bool
 	DryRun    bool
@@ -28,7 +41,9 @@ type Options struct {
 
 // Result summarizes the generated (or planned, when DryRun is true) project.
 type Result struct {
-	WithFaber    bool               `json:"with_faber"`
+	Workflow     string             `json:"workflow"`
+	FaberReady   bool               `json:"faber_ready"`
+	FaberHint    string             `json:"faber_hint,omitempty"`
 	TargetDir    string             `json:"target_dir"`
 	DryRun       bool               `json:"dry_run,omitempty"`
 	Project      spec.ProjectConfig `json:"project"`
@@ -69,54 +84,59 @@ func Generate(ctx context.Context, cfg spec.ProjectConfig, opts Options) (Result
 		planned = append(planned, f.Path)
 	}
 
-	var adoption *exec.Cmd
-	if opts.WithFaber {
-		adoption = exec.CommandContext(ctx, "faber", "init")
-		adoption.Args = append(adoption.Args, "--docs-lang", cfg.DocsLang, "--specs-lang", cfg.SpecsLang)
-		if err := checkFaber(ctx, adoption); err != nil {
-			return Result{}, err
-		}
-		adoption.Dir = absTarget
+	faberErr := checkFaber(ctx)
+	result := Result{
+		Workflow:     "faber",
+		FaberReady:   faberErr == nil,
+		TargetDir:    absTarget,
+		DryRun:       opts.DryRun,
+		Project:      cfg,
+		Capabilities: caps,
+		Files:        planned,
 	}
 	if opts.DryRun {
-		return Result{
-			WithFaber:    opts.WithFaber,
-			TargetDir:    absTarget,
-			DryRun:       true,
-			Project:      cfg,
-			Capabilities: caps,
-			Files:        planned,
-			GitInited:    false,
-			NextSteps:    []string{"Re-run without --dry-run to write files to disk"},
-		}, nil
+		populateDryRun(&result, faberErr)
+		return result, nil
+	}
+	if faberErr != nil {
+		return Result{}, faberErr
 	}
 
 	if err := writeProject(absTarget, files); err != nil {
 		return Result{}, err
 	}
-	gitInited := false
 	if cfg.GitInit {
-		inited, gitErr := initGitRepo(ctx, absTarget)
-		if gitErr != nil {
-			return Result{}, gitErr
+		result.GitInited, err = initGitRepo(ctx, absTarget)
+		if err != nil {
+			return Result{}, err
 		}
-		gitInited = inited
 	}
 
-	if adoption != nil {
-		if output, err := adoption.CombinedOutput(); err != nil {
-			return Result{}, fmt.Errorf("project created in %s, Faber adoption failed: %w (%s). Retry from that directory with faber init --docs-lang %s --specs-lang %s", absTarget, err, strings.TrimSpace(string(output)), cfg.DocsLang, cfg.SpecsLang)
-		}
+	adoption := exec.CommandContext(ctx, "faber", "init")
+	adoption.Dir = absTarget
+	adoption.Args = append(adoption.Args, "--docs-lang", cfg.DocsLang, "--specs-lang", cfg.SpecsLang)
+	if err := initFaber(adoption); err != nil {
+		return Result{}, fmt.Errorf("%w: incomplete scaffold in %s: %w. Retry from that directory with %s", ErrFaberInit, absTarget, err, strings.Join(adoption.Args, " "))
 	}
-	return Result{
-		WithFaber:    opts.WithFaber,
-		TargetDir:    absTarget,
-		Project:      cfg,
-		Capabilities: caps,
-		Files:        planned,
-		GitInited:    gitInited,
-		NextSteps:    buildNextSteps(absTarget, cfg, gitInited),
-	}, nil
+
+	result.NextSteps = buildNextSteps(absTarget, cfg, result.GitInited)
+	return result, nil
+}
+
+func populateDryRun(res *Result, faberErr error) {
+	if faberErr == nil {
+		res.NextSteps = []string{"Re-run without --dry-run to write files and initialize Faber"}
+		return
+	}
+	if errors.Is(faberErr, ErrFaberMissing) {
+		res.FaberHint = "Install Faber from " + FaberInstallURL + " before running without --dry-run"
+	} else {
+		res.FaberHint = "Install or upgrade Faber (schema 3+) from " + FaberInstallURL + " before running without --dry-run"
+	}
+	res.NextSteps = []string{
+		"Install Faber: " + FaberInstallURL,
+		"Re-run without --dry-run to write files and initialize Faber",
+	}
 }
 
 // buildNextSteps lists the commands to run after a real (non dry-run) scaffold.
@@ -153,7 +173,7 @@ func ensureTargetReady(targetDir, stack string, force bool) error {
 		return fmt.Errorf("stat target directory %s: %w", targetDir, err)
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("target path %s exists and is not a directory", targetDir)
+		return fmt.Errorf("%w: target path %s exists and is not a directory", ErrTargetNotDir, targetDir)
 	}
 	if force {
 		marker := "package.json"
@@ -161,7 +181,7 @@ func ensureTargetReady(targetDir, stack string, force bool) error {
 			marker = "go.mod"
 		}
 		if _, err := os.Lstat(filepath.Join(targetDir, marker)); err == nil {
-			return fmt.Errorf("refusing to overwrite another stack in %s", targetDir)
+			return fmt.Errorf("%w: refusing to overwrite another stack in %s", ErrCrossStack, targetDir)
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
@@ -172,7 +192,7 @@ func ensureTargetReady(targetDir, stack string, force bool) error {
 		return fmt.Errorf("read target directory %s: %w", targetDir, err)
 	}
 	if len(entries) > 0 {
-		return fmt.Errorf("target directory %s is not empty (pass --force to overwrite)", targetDir)
+		return fmt.Errorf("%w: target directory %s is not empty (pass --force to overwrite)", ErrTargetNotEmpty, targetDir)
 	}
 	return nil
 }
@@ -217,20 +237,35 @@ func writeProject(absTarget string, files []templates.File) error {
 }
 
 // Pre-split releases also expose init, but take ownership of application files.
-func checkFaber(ctx context.Context, adoption *exec.Cmd) error {
-	if adoption.Err != nil {
-		return fmt.Errorf("--with-faber requires faber on PATH: %w", adoption.Err)
+func checkFaber(ctx context.Context) error {
+	probe := exec.CommandContext(ctx, "faber", "-C", ".", "version", "--json")
+	if probe.Err != nil {
+		return fmt.Errorf("%w: %w", ErrFaberMissing, probe.Err)
 	}
 	// Earlier builds also report schema 3 but lack the verified init contract.
-	data, err := exec.CommandContext(ctx, "faber", "-C", ".", "version", "--json").Output()
+	data, err := probe.Output()
 	if err != nil {
-		return fmt.Errorf("--with-faber requires verified adoption (faber -C . version --json): %w", err)
+		return fmt.Errorf("%w: cannot verify Faber (faber -C . version --json): %w", ErrFaberIncompatible, err)
 	}
 	var version struct {
 		Schema int `json:"schema_version"`
 	}
 	if json.Unmarshal(data, &version) != nil || version.Schema < 3 {
-		return errors.New("--with-faber requires the independent Faber harness (schema 3 or newer)")
+		return fmt.Errorf("%w: sator new requires Faber with schema 3 or newer", ErrFaberIncompatible)
+	}
+	return nil
+}
+
+func initFaber(cmd *exec.Cmd) error {
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("faber init failed: %w (%s)", err, strings.TrimSpace(string(output)))
+	}
+	info, err := os.Lstat(filepath.Join(cmd.Dir, ".faber.json"))
+	if err != nil {
+		return fmt.Errorf("faber init did not produce a manifest: %w", err)
+	}
+	if !info.Mode().IsRegular() || info.Size() == 0 {
+		return errors.New("faber init did not produce a regular, nonempty .faber.json")
 	}
 	return nil
 }

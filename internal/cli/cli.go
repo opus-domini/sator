@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/opus-domini/sator/internal/scaffold"
 	"github.com/opus-domini/sator/internal/spec"
 	"github.com/opus-domini/sator/pkg/sator"
 )
@@ -60,8 +61,6 @@ func ExitCode(err error) int {
 		return exitOK
 	case errors.Is(err, sator.ErrUsage):
 		return exitUsage
-	case strings.Contains(err.Error(), "unknown command"):
-		return exitUsage
 	default:
 		return exitGeneric
 	}
@@ -95,12 +94,12 @@ func execute(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, arg
 	root.SetIn(stdin)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
-	root.SetArgs(normalizeArgs(args))
+	root.SetArgs(outputFlagsFirst(root, normalizeArgs(args)))
 
-	if err := root.ExecuteContext(ctx); err != nil {
+	if command, err := root.ExecuteContextC(ctx); err != nil {
 		code := ExitCode(err)
-		errCode, hint := errorCodeAndHint(err, args)
-		if wantsJSON(args) {
+		errCode, hint := errorCodeAndHint(err, command)
+		if asJSON(root) {
 			_ = writeJSON(stdout, cliErrorEnvelope{
 				OK: false,
 				Error: cliErrorDetail{
@@ -121,58 +120,110 @@ func execute(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, arg
 	return exitOK
 }
 
-func wantsJSON(args []string) bool {
-	enabled := false
-	for _, arg := range args {
+// Parse the output flag before other flags so even an early parser error has
+// the requested format. Cobra remains the sole parser for boolean values.
+func outputFlagsFirst(root *cobra.Command, args []string) []string {
+	var flags, rest []string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
 		if arg == "--" {
+			rest = append(rest, args[i:]...)
 			break
 		}
-		switch arg {
-		case "--json", "--json=true":
-			enabled = true
-		case "--json=false":
-			enabled = false
+		if arg == "--json" || strings.HasPrefix(arg, "--json=") {
+			flags = append(flags, arg)
+			continue
+		}
+		rest = append(rest, arg)
+		if takesValue(root, arg) && i+1 < len(args) {
+			i++
+			rest = append(rest, args[i])
 		}
 	}
+	return append(flags, rest...)
+}
+
+// takesValue reports whether any command declares arg as a flag that consumes
+// the next argument, so a value spelled --json is never read as the flag.
+func takesValue(cmd *cobra.Command, arg string) bool {
+	local, inherited := cmd.Flags(), cmd.PersistentFlags()
+	if name, ok := strings.CutPrefix(arg, "--"); ok {
+		if f := local.Lookup(name); f != nil && f.NoOptDefVal == "" {
+			return true
+		}
+		if f := inherited.Lookup(name); f != nil && f.NoOptDefVal == "" {
+			return true
+		}
+	} else if len(arg) == 2 && arg[0] == '-' {
+		if f := local.ShorthandLookup(arg[1:]); f != nil && f.NoOptDefVal == "" {
+			return true
+		}
+		if f := inherited.ShorthandLookup(arg[1:]); f != nil && f.NoOptDefVal == "" {
+			return true
+		}
+	}
+	for _, child := range cmd.Commands() {
+		if takesValue(child, arg) {
+			return true
+		}
+	}
+	return false
+}
+
+func asJSON(cmd *cobra.Command) bool {
+	enabled, _ := cmd.Root().PersistentFlags().GetBool("json")
 	return enabled
 }
 
-func errorCodeAndHint(err error, args []string) (code, hint string) {
-	if ExitCode(err) == exitUsage {
-		return errCodeUsage, fmt.Sprintf("Run %q for valid arguments and flags", helpCommandForArgs(args))
+func errorCodeAndHint(err error, cmd *cobra.Command) (code, hint string) {
+	if errors.Is(err, sator.ErrUsage) {
+		path := "sator"
+		if cmd != nil {
+			path = cmd.CommandPath()
+		}
+		return errCodeUsage, fmt.Sprintf("Run %q for valid arguments and flags", path+" --help")
 	}
-	msg := err.Error()
 	switch {
-	case strings.Contains(msg, "is not empty"):
+	case errors.Is(err, scaffold.ErrFaberMissing):
+		return errCodeOperational, "Install Faber from " + scaffold.FaberInstallURL + " and ensure it is on PATH"
+	case errors.Is(err, scaffold.ErrFaberIncompatible):
+		return errCodeOperational, "Install or upgrade Faber (schema 3+) from " + scaffold.FaberInstallURL
+	case errors.Is(err, scaffold.ErrFaberInit):
+		return errCodeOperational, "Resolve the reported error, enter the project directory, run the printed faber init command, then verify with `faber check`"
+	case errors.Is(err, scaffold.ErrTargetNotEmpty):
 		return errCodeOperational, "Choose an empty --dir or pass --force to overwrite"
-	case strings.Contains(msg, "is not a directory"):
-		return errCodeOperational, "Pass a repository directory path instead of a file"
+	case errors.Is(err, scaffold.ErrTargetNotDir):
+		return errCodeOperational, "Pass a directory path for --dir instead of an existing file"
+	case errors.Is(err, scaffold.ErrCrossStack):
+		return errCodeOperational, "Choose a fresh --dir instead of overwriting a project from another stack"
+	case errors.Is(err, errWizardAborted):
+		return errCodeOperational, "Re-run `sator new` to start again or pass flags directly"
 	default:
 		return errCodeOperational, ""
 	}
 }
 
-func helpCommandForArgs(args []string) string {
-	if len(args) > 0 {
-		switch args[0] {
-		case "new", "version", "completion":
-			return "sator " + args[0] + " --help"
-		}
-	}
-	return "sator --help"
-}
-
 func newRoot(deps runtimeDeps) *cobra.Command {
 	root := &cobra.Command{
-		Use:           "sator",
-		Short:         "Create runnable projects from tested starters",
-		Long:          "Sator generates Go projects and TypeScript services. Use --with-faber to adopt the engineering workflow after generation.",
-		Example:       "  sator new orders --api --storage\n  sator new pulse --stack typescript --dry-run --json",
-		Version:       versionText(),
+		Use:   "sator",
+		Short: "Scaffold Go projects and TypeScript services with enforced boundaries",
+		Long: "Sator generates one-shot Go projects and TypeScript services with enforced\n" +
+			"import boundaries, mutation-tested checks, and the Faber engineering workflow.\n\n" +
+			"Preview any scaffold with --dry-run (even before installing Faber).\n" +
+			"Real generation runs faber init and hands full ownership to your team.\n\n" +
+			"Exit codes: 0 success, 1 operational error, 64 usage error.",
+		Example: "  sator new orders --api --storage --dry-run\n  sator new orders --api --storage\n  sator new pulse --stack typescript --dry-run --json",
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			if asJSON(cmd) && cmd.Name() == "completion" {
+				return fmt.Errorf("%w: %s produces native shell scripts only", sator.ErrUsage, cmd.CommandPath())
+			}
+			return nil
+		},
 		SilenceErrors: true,
 		SilenceUsage:  true,
 	}
-	root.SetVersionTemplate("sator version {{.Version}}\n")
+	root.PersistentFlags().Bool("json", false, "Emit machine-readable JSON on stdout (also for errors)")
+	showVersion := root.Flags().BoolP("version", "v", false, "Print the Sator version and commit")
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return fmt.Errorf("%w: invalid flag for %q: %w", sator.ErrUsage, cmd.CommandPath(), err)
 	})
@@ -187,6 +238,36 @@ func newRoot(deps runtimeDeps) *cobra.Command {
 
 	addGrouped(root, groupCore, newNewCmd(deps.stdinIsTTY, deps.stdoutIsTTY))
 	addGrouped(root, groupAdditional, newVersionCmd(), newCompletionCmd())
+
+	root.SuggestionsMinimumDistance = 2
+	root.Args = func(cmd *cobra.Command, args []string) error {
+		if len(args) > 0 {
+			hint := ""
+			if matches := cmd.SuggestionsFor(args[0]); len(matches) > 0 {
+				hint = ". Did you mean " + cmd.CommandPath() + " " + matches[0] + "?"
+			}
+			return fmt.Errorf("%w: unknown command %q for %s%s", sator.ErrUsage, args[0], cmd.CommandPath(), hint)
+		}
+		return nil
+	}
+	root.RunE = func(cmd *cobra.Command, _ []string) error {
+		if *showVersion {
+			return printVersion(cmd)
+		}
+		return cmd.Help()
+	}
+	root.SetHelpCommand(&cobra.Command{
+		Use:     "help [command]",
+		Short:   "Help about any command",
+		GroupID: groupAdditional,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			target, rest, err := cmd.Root().Find(args)
+			if err != nil || len(rest) > 0 {
+				return fmt.Errorf("%w: unknown help topic %q", sator.ErrUsage, strings.Join(args, " "))
+			}
+			return target.Help()
+		},
+	})
 	return root
 }
 
@@ -198,35 +279,93 @@ func addGrouped(root *cobra.Command, groupID string, cmds ...*cobra.Command) {
 }
 
 func normalizeArgs(args []string) []string {
-	if len(args) == 0 {
-		return args
-	}
-	if args[0] != "new" {
+	cmdIdx := newCommandIndex(args)
+	if cmdIdx < 0 {
 		return args
 	}
 	out := make([]string, len(args))
 	copy(out, args)
-	for i := 1; i < len(out); i++ {
+	for i := cmdIdx + 1; i < len(out); i++ {
 		if out[i] == "--" {
 			break
 		}
-		if out[i] == "--storage" && shouldDefaultBareStorage(out, i) {
+		if newValueFlag(out[i]) {
+			i++
+			continue
+		}
+		if out[i] == "--storage" && shouldDefaultBareStorage(out, cmdIdx, i) {
 			out[i] = "--storage=" + string(spec.StorageSQLite)
 		}
 	}
 	return out
 }
 
-func shouldDefaultBareStorage(args []string, idx int) bool {
+func newCommandIndex(args []string) int {
+	for i, arg := range args {
+		if arg == "--" {
+			return -1
+		}
+		if arg == "--json" || strings.HasPrefix(arg, "--json=") {
+			continue
+		}
+		if arg == "new" {
+			return i
+		}
+		return -1
+	}
+	return -1
+}
+
+func shouldDefaultBareStorage(args []string, cmdIdx, idx int) bool {
 	if idx+1 == len(args) {
 		return true
 	}
 	next := args[idx+1]
-	return strings.HasPrefix(next, "-")
+	if strings.HasPrefix(next, "-") {
+		return true
+	}
+	if _, err := spec.ParseStorage(next); err == nil {
+		return false
+	}
+	// If no other positional project name is present, treat next as <name>
+	// rather than swallowing it as an invalid storage engine.
+	return !hasOtherPositional(args, cmdIdx, idx)
+}
+
+func hasOtherPositional(args []string, cmdIdx, storageIdx int) bool {
+	for i := cmdIdx + 1; i < len(args); i++ {
+		if args[i] == "--" {
+			return i+1 < len(args)
+		}
+		if i == storageIdx {
+			i++ // skip storageIdx's candidate next arg
+			continue
+		}
+		if newValueFlag(args[i]) || args[i] == "--storage" {
+			i++
+			continue
+		}
+		if strings.HasPrefix(args[i], "-") {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+func newValueFlag(arg string) bool {
+	switch arg {
+	case "--stack", "--dir", "--module", "--author", "--description",
+		"--go-version", "--lang", "--docs-lang", "--specs-lang":
+		return true
+	default:
+		return false
+	}
 }
 
 func writeJSON(w io.Writer, value any) error {
 	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	return enc.Encode(value)
 }
@@ -279,15 +418,17 @@ func resolveLanguageFlags(in langFlagInputs) (docsLang, specsLang string, err er
 	return docsLang, specsLang, nil
 }
 
+// resolveAxisLang resolves a single language axis with Faber-aligned precedence:
+// specific flag > --lang > specific env var > $SATOR_LANG > default ("en").
 func resolveAxisLang(flagVal string, flagSet bool, envSpecific, langFlag string, langSet bool, envGeneral string, defaultToBase bool) (string, error) {
 	var raw string
 	switch {
 	case flagSet:
 		raw = flagVal
-	case envSpecific != "":
-		raw = envSpecific
 	case langSet:
 		raw = langFlag
+	case envSpecific != "":
+		raw = envSpecific
 	case envGeneral != "":
 		raw = envGeneral
 	default:

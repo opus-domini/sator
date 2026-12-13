@@ -1,5 +1,5 @@
 [[if .DocsIsPTBR -]]
-# 0001 · Serviço HTTP independente
+# ADR 0001 — Serviço HTTP independente
 
 - **Status:** Aceita
 - **Data:** [[.Date]]
@@ -12,15 +12,19 @@ Precisamos testar o serviço antes de escolher onde publicá-lo.
 
 Use HTTP nativo do Node.js, domínio em TypeScript e compilação para JavaScript. Valide o processo compilado em uma porta local temporária.
 
-## 3. Alternativas
+## 3. Alternativas consideradas
 
 Um framework pode simplificar muitas rotas. Um ambiente de nuvem específico exigiria outras ferramentas para os testes locais.
 
 ## 4. Consequências
 
 O serviço roda localmente sem credenciais. A equipe escolhe e mantém o processo de publicação.
+
+---
+
+Voltar ao [Índice de ADRs](./)
 [[else -]]
-# 0001 · Standalone HTTP service
+# ADR 0001 — Standalone HTTP service
 
 - **Status:** Accepted
 - **Date:** [[.Date]]
@@ -40,4 +44,8 @@ A framework can simplify complex routing. A provider runtime would add tools to 
 ## 4. Consequences
 
 The service runs without credentials. The team chooses and maintains deployment.
+
+---
+
+Back to [ADR Index](./)
 [[end -]]

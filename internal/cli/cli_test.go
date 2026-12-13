@@ -234,7 +234,7 @@ func TestCLINewStorageFlagVariantsAndWizardEngine(t *testing.T) {
 }
 
 func TestCLIAgentJSONContractDryRunErrorsAndEnvSafety(t *testing.T) {
-	// 1. version --json emits version, go_version, and schema_version.
+	// 1. version --json emits version and go_version.
 	var out, errBuf bytes.Buffer
 	code := execute(context.Background(), strings.NewReader(""), &out, &errBuf, []string{"version", "--json"}, defaultDeps())
 	if code != exitOK {
@@ -268,7 +268,7 @@ func TestCLIAgentJSONContractDryRunErrorsAndEnvSafety(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &dryRes); err != nil {
 		t.Fatalf("decode dry-run json: %v", err)
 	}
-	if !dryRes.DryRun || len(dryRes.Files) == 0 || len(dryRes.Capabilities) == 0 || len(dryRes.NextSteps) == 0 {
+	if !dryRes.DryRun || !dryRes.FaberReady || dryRes.FaberHint != "" || dryRes.Workflow != "faber" || len(dryRes.Files) == 0 || len(dryRes.Capabilities) == 0 || len(dryRes.NextSteps) == 0 {
 		t.Fatalf("unexpected dry-run result: %+v", dryRes)
 	}
 	if _, err := os.Stat(dryTarget); !os.IsNotExist(err) {
@@ -281,7 +281,7 @@ func TestCLIAgentJSONContractDryRunErrorsAndEnvSafety(t *testing.T) {
 	code = execute(context.Background(), strings.NewReader(""), &out, &errBuf, []string{
 		"new", "dry-portal", "--dir", dryTarget, "--dry-run", "--non-interactive",
 	}, defaultDeps())
-	if code != exitOK || !strings.Contains(out.String(), "Planned (dry-run)") {
+	if code != exitOK || !strings.Contains(out.String(), "Planned (dry-run)") || !strings.Contains(out.String(), "faber init") {
 		t.Fatalf("unexpected human dry-run: code=%d out=%s", code, out.String())
 	}
 
@@ -438,10 +438,10 @@ func TestCLIWizardRetriesNumberedStorageImplicationsAndAbort(t *testing.T) {
 	}
 }
 
-func TestCLILanguageFlagsEnvPrecedenceWizardAndInit(t *testing.T) {
-	// 1. Precedence matrix on `sator new`:
-	//    --docs-lang > $SATOR_DOCS_LANG > --lang > $SATOR_LANG > en
-	//    --specs-lang > $SATOR_SPECS_LANG > --lang > $SATOR_LANG > en
+func TestCLILanguageFlagsEnvPrecedenceAndWizard(t *testing.T) {
+	// 1. Precedence matrix on `sator new` (aligned with Faber):
+	//    --docs-lang > --lang > $SATOR_DOCS_LANG > $SATOR_LANG > en
+	//    --specs-lang > --lang > $SATOR_SPECS_LANG > $SATOR_LANG > en
 	newCases := []struct {
 		name      string
 		env       map[string]string
@@ -461,28 +461,27 @@ func TestCLILanguageFlagsEnvPrecedenceWizardAndInit(t *testing.T) {
 			wantSpecs: "pt-BR",
 		},
 		{
-			name:      "flag --lang overrides SATOR_LANG",
-			env:       map[string]string{"SATOR_LANG": "pt-BR"},
+			name:      "SATOR_DOCS_LANG overrides SATOR_LANG when no flag is passed",
+			env:       map[string]string{"SATOR_LANG": "fr", "SATOR_DOCS_LANG": "pt-br"},
+			wantDocs:  "pt-BR",
+			wantSpecs: "fr",
+		},
+		{
+			name:      "flag --lang overrides SATOR_LANG and specific env vars",
+			env:       map[string]string{"SATOR_LANG": "fr", "SATOR_DOCS_LANG": "pt-br", "SATOR_SPECS_LANG": "de"},
 			extraArgs: []string{"--lang", "es"},
 			wantDocs:  "es",
 			wantSpecs: "es",
 		},
 		{
-			name:      "SATOR_DOCS_LANG overrides --lang while specs uses --lang",
-			env:       map[string]string{"SATOR_LANG": "fr", "SATOR_DOCS_LANG": "pt-br"},
-			extraArgs: []string{"--lang", "es"},
-			wantDocs:  "pt-BR",
-			wantSpecs: "es",
-		},
-		{
-			name:      "SATOR_SPECS_LANG overrides --lang",
+			name:      "explicit --docs-lang overrides --lang while specs uses --lang",
 			env:       map[string]string{"SATOR_SPECS_LANG": "pt-br"},
-			extraArgs: []string{"--lang", "en"},
-			wantDocs:  "en",
-			wantSpecs: "pt-BR",
+			extraArgs: []string{"--lang", "en", "--docs-lang", "es"},
+			wantDocs:  "es",
+			wantSpecs: "en",
 		},
 		{
-			name:      "explicit --docs-lang and --specs-lang beat env vars",
+			name:      "explicit --docs-lang and --specs-lang beat --lang and env vars",
 			env:       map[string]string{"SATOR_LANG": "fr", "SATOR_DOCS_LANG": "de", "SATOR_SPECS_LANG": "it"},
 			extraArgs: []string{"--lang", "es", "--docs-lang", "en", "--specs-lang", "pt-br"},
 			wantDocs:  "en",
@@ -516,7 +515,7 @@ func TestCLILanguageFlagsEnvPrecedenceWizardAndInit(t *testing.T) {
 		})
 	}
 
-	// 2. Invalid language flags/env exit 64 on both `new` and `init`.
+	// 2. Invalid language flags/env exit 64.
 	for _, badArgs := range [][]string{
 		{"new", "bad-lang", "--lang", "en_US", "--non-interactive"},
 		{"new", "bad-lang", "--docs-lang", "english", "--non-interactive"},
@@ -603,11 +602,12 @@ func FuzzNormalizeArgs(f *testing.F) {
 		"new\x00app\x00--storage",
 		"new\x00app\x00--storage\x00--api",
 		"new\x00app\x00--storage\x00postgres",
+		"new\x00--storage\x00orders",
+		"--json\x00new\x00--storage\x00orders",
 		"new\x00app\x00--\x00--storage",
-		"init\x00--storage\x00.",
-		"init\x00--storage\x00../repo",
-		"adopt\x00--storage\x00/tmp/demo",
-		"check\x00--storage",
+		"version\x00--storage",
+		"completion\x00bash",
+		"help\x00new",
 	}
 	for _, s := range seeds {
 		f.Add(s)
@@ -626,9 +626,9 @@ func FuzzNormalizeArgs(f *testing.F) {
 		if len(out) != len(orig) {
 			t.Fatalf("len(out)=%d, want %d", len(out), len(orig))
 		}
-		if len(orig) > 0 && orig[0] != "new" {
+		if newCommandIndex(orig) < 0 {
 			if !slices.Equal(out, orig) {
-				t.Fatalf("non-new/init command modified: %v -> %v", orig, out)
+				t.Fatalf("non-new command modified: %v -> %v", orig, out)
 			}
 		}
 		// Arguments after "--" must remain untouched.
@@ -643,4 +643,124 @@ func FuzzNormalizeArgs(f *testing.F) {
 			t.Fatalf("normalizeArgs not idempotent: %v -> %v -> %v", orig, out, again)
 		}
 	})
+}
+
+func TestCLIErgonomicsJSONAndDryRunWithoutFaber(t *testing.T) {
+	// 1. Persistent --json works before subcommands (`sator --json new ...` and `sator -v --json`).
+	var out, errBuf bytes.Buffer
+	code := execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"--json", "new", "demo", "--dry-run"}, defaultDeps())
+	if code != exitOK || errBuf.Len() != 0 {
+		t.Fatalf("--json before new failed: code=%d out=%s err=%s", code, out.String(), errBuf.String())
+	}
+	var res scaffold.Result
+	if err := json.Unmarshal(out.Bytes(), &res); err != nil || !res.DryRun || res.Project.Name != "demo" {
+		t.Fatalf("unexpected --json new result: err=%v res=%+v", err, res)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"-v", "--json"}, defaultDeps())
+	if code != exitOK || errBuf.Len() != 0 || !strings.Contains(out.String(), `"go_version"`) {
+		t.Fatalf("-v --json failed: code=%d out=%s err=%s", code, out.String(), errBuf.String())
+	}
+
+	// 2. --json on completion is rejected with exit 64.
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"completion", "bash", "--json"}, defaultDeps())
+	if code != exitUsage || errBuf.Len() != 0 || !strings.Contains(out.String(), `"usage_error"`) {
+		t.Fatalf("completion --json: code=%d out=%s err=%s", code, out.String(), errBuf.String())
+	}
+
+	// 3. Value spelled "--json" after a string flag does NOT trigger JSON mode.
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"new", "--description", "--json"}, defaultDeps())
+	if code != exitUsage || out.Len() != 0 || !strings.Contains(errBuf.String(), "Error:") {
+		t.Fatalf("flag value --json triggered JSON mode: code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+
+	// 4. JSON output does not HTML-escape angle brackets like <name>.
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"new", "--non-interactive", "--json"}, defaultDeps())
+	if code != exitUsage || !strings.Contains(out.String(), "<name>") || strings.Contains(out.String(), `\u003c`) {
+		t.Fatalf("expected unescaped <name> in JSON error, got: %s", out.String())
+	}
+
+	// 5. `sator help <unknown>` exits 64, and typos suggest a command.
+	out.Reset()
+	errBuf.Reset()
+	if code := execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"help", "bogus"}, defaultDeps()); code != exitUsage {
+		t.Fatalf("help bogus exit = %d, want %d (err=%q)", code, exitUsage, errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"nwe"}, defaultDeps())
+	if code != exitUsage || !strings.Contains(errBuf.String(), "Did you mean sator new?") {
+		t.Fatalf("typo suggestion missing: code=%d err=%q", code, errBuf.String())
+	}
+
+	// 6. Bare `--storage orders` treats `orders` as <name> and defaults storage to sqlite,
+	//    while `new orders --storage mongodb` still reports unsupported storage.
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"new", "--storage", "orders", "--dry-run", "--json"}, defaultDeps())
+	if code != exitOK {
+		t.Fatalf("bare --storage orders failed: code=%d out=%s err=%s", code, out.String(), errBuf.String())
+	}
+	var bareRes scaffold.Result
+	if err := json.Unmarshal(out.Bytes(), &bareRes); err != nil || bareRes.Project.Name != "orders" || bareRes.Project.Storage != "sqlite" {
+		t.Fatalf("unexpected bare --storage orders result: err=%v res=%+v", err, bareRes)
+	}
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"new", "orders", "--storage", "mongodb", "--dry-run"}, defaultDeps())
+	if code != exitUsage || !strings.Contains(errBuf.String(), `unsupported storage "mongodb"`) {
+		t.Fatalf("expected unsupported storage error, got code=%d err=%q", code, errBuf.String())
+	}
+
+	// 7. Grouped flags in `sator new --help` and EXIT CODES in `sator version --help`.
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"new", "--help"}, defaultDeps())
+	if code != exitOK {
+		t.Fatalf("new --help exit = %d", code)
+	}
+	for _, section := range []string{"PROJECT FLAGS", "GO CAPABILITY FLAGS", "LANGUAGE FLAGS", "MODE AND SAFETY FLAGS", "GLOBAL FLAGS", "preview"} {
+		if !strings.Contains(out.String(), section) {
+			t.Errorf("new --help missing %q:\n%s", section, out.String())
+		}
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"version", "--help"}, defaultDeps()); code != exitOK || !strings.Contains(out.String(), "EXIT CODES:") {
+		t.Fatalf("version --help missing EXIT CODES: code=%d out=%s", code, out.String())
+	}
+
+	// 8. Missing Faber succeeds on --dry-run (JSON + human Hint:) and fails with Hint: on real write.
+	t.Setenv("PATH", t.TempDir())
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"new", "orders", "--api", "--storage", "--dry-run", "--json"}, defaultDeps())
+	if code != exitOK || errBuf.Len() != 0 {
+		t.Fatalf("dry-run without faber failed: code=%d out=%s err=%s", code, out.String(), errBuf.String())
+	}
+	var noFaberPlan scaffold.Result
+	if err := json.Unmarshal(out.Bytes(), &noFaberPlan); err != nil || noFaberPlan.FaberReady || !strings.Contains(noFaberPlan.FaberHint, scaffold.FaberInstallURL) {
+		t.Fatalf("unexpected dry-run without faber JSON: err=%v res=%+v", err, noFaberPlan)
+	}
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"new", "orders", "--dry-run"}, defaultDeps())
+	if code != exitOK || !strings.Contains(out.String(), "faber not ready") || !strings.Contains(out.String(), "Hint:") {
+		t.Fatalf("human dry-run without faber missing hint: code=%d out=%s", code, out.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	code = execute(t.Context(), strings.NewReader(""), &out, &errBuf, []string{"new", "orders", "--dir", filepath.Join(t.TempDir(), "orders"), "--json"}, defaultDeps())
+	var failEnv cliErrorEnvelope
+	if code != exitGeneric || json.Unmarshal(out.Bytes(), &failEnv) != nil || !strings.Contains(failEnv.Error.Hint, scaffold.FaberInstallURL) {
+		t.Fatalf("real write without faber missing structured hint: code=%d out=%s err=%s", code, out.String(), errBuf.String())
+	}
 }

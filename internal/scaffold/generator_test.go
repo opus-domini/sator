@@ -2,6 +2,7 @@ package scaffold_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -146,7 +147,7 @@ func TestGenerateDryRunDoesNotWriteDisk(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Generate(dry-run): %v", err)
 	}
-	if !res.DryRun || res.GitInited || len(res.Files) == 0 || len(res.Capabilities) == 0 {
+	if !res.DryRun || !res.FaberReady || res.FaberHint != "" || res.GitInited || len(res.Files) == 0 || len(res.Capabilities) == 0 {
 		t.Fatalf("unexpected dry-run result: %+v", res)
 	}
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
@@ -233,77 +234,138 @@ func TestGenerateNextStepsBaselineCommit(t *testing.T) {
 	}
 }
 
-func TestOptionalFaber(t *testing.T) {
-	tools := t.TempDir()
-	t.Setenv("PATH", tools)
+func TestFaberInEveryProject(t *testing.T) {
 	for _, stack := range []string{spec.StackGo, spec.StackTypeScript} {
-		cfg := spec.ProjectConfig{Name: "orders", Stack: stack, DocsLang: "pt-BR", SpecsLang: "en"}
-		dir := filepath.Join(t.TempDir(), "orders")
-		result, err := scaffold.Generate(t.Context(), cfg, scaffold.Options{TargetDir: dir})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, name := range result.Files {
-			if strings.HasPrefix(name, ".agents/") || strings.HasPrefix(name, "specs/") || name == ".faber.json" || name == "docs/index.html" {
-				t.Fatalf("unexpected harness file %s", name)
-			}
+		for _, docsLang := range []string{"en", "pt-BR"} {
+			t.Run(stack+"/"+docsLang, func(t *testing.T) {
+				cfg := spec.ProjectConfig{Name: "orders", Stack: stack, DocsLang: docsLang, SpecsLang: "en"}
+				dir := filepath.Join(t.TempDir(), "orders")
+				result, err := scaffold.Generate(t.Context(), cfg, scaffold.Options{TargetDir: dir})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if result.Workflow != "faber" || !result.FaberReady || result.FaberHint != "" || result.GitInited {
+					t.Fatalf("unexpected workflow or Git initialization: %+v", result)
+				}
+				data, err := os.ReadFile(filepath.Join(dir, ".faber.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var manifest struct {
+					Project struct {
+						DocsLang  string `json:"docs_lang"`
+						SpecsLang string `json:"specs_lang"`
+					} `json:"project"`
+				}
+				if err := json.Unmarshal(data, &manifest); err != nil {
+					t.Fatal(err)
+				}
+				if manifest.Project.DocsLang != cfg.DocsLang || manifest.Project.SpecsLang != cfg.SpecsLang {
+					t.Fatalf("wrong Faber language settings: %+v", manifest.Project)
+				}
+				for _, name := range []string{".agents/skills/faber-implement/SKILL.md", "specs/README.md", ".work/tmp", ".work/refs"} {
+					if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+						t.Error(err)
+					}
+				}
+				if _, err := os.Lstat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {
+					t.Fatalf("unexpected Git repository: %v", err)
+				}
+				adrCheck := exec.CommandContext(t.Context(), "faber", "-C", dir, "adr", "check", "0001")
+				if out, err := adrCheck.CombinedOutput(); err != nil {
+					t.Fatalf("faber adr check 0001 failed for %s/%s: %v\n%s", stack, docsLang, err, out)
+				}
+			})
 		}
 	}
+}
+
+func TestFaberPreflight(t *testing.T) {
+	cfg := spec.Default("orders")
+	cfg.GitInit = false
+	for _, tc := range []struct {
+		name   string
+		script string
+		want   string
+	}{
+		{"missing", "", "faber on PATH"},
+		{"old schema", `echo '{"schema_version":1}'`, "schema 3"},
+		{"broken JSON", "echo invalid", "schema 3"},
+		{"unverified init", `if [ "$*" = "version --json" ]; then echo '{"schema_version":3}'; exit 0; fi
+exit 64`, "cannot verify Faber"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			target := filepath.Join(t.TempDir(), "orders")
+			tools := t.TempDir()
+			t.Setenv("PATH", tools)
+			script := filepath.Join(tools, "faber")
+			if tc.script != "" {
+				if err := os.WriteFile(script, []byte("#!/bin/sh\n"+tc.script+"\n"), 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			// Dry-run succeeds even without Faber, reporting faber_ready=false and an install hint.
+			plan, err := scaffold.Generate(t.Context(), cfg, scaffold.Options{TargetDir: target, DryRun: true})
+			if err != nil {
+				t.Fatalf("dry-run should succeed without Faber, got: %v", err)
+			}
+			if !plan.DryRun || plan.FaberReady || !strings.Contains(plan.FaberHint, scaffold.FaberInstallURL) || len(plan.Files) == 0 {
+				t.Fatalf("unexpected dry-run plan without Faber: %+v", plan)
+			}
+			if _, err := os.Stat(target); !os.IsNotExist(err) {
+				t.Fatalf("dry-run created target dir: %v", err)
+			}
+
+			// Real generation still fails fast before writing anything to disk.
+			_, err = scaffold.Generate(t.Context(), cfg, scaffold.Options{TargetDir: target, DryRun: false})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("real generation: expected %q, got %v", tc.want, err)
+			}
+			if _, err := os.Stat(target); !os.IsNotExist(err) {
+				t.Fatalf("wrote before verifying Faber: %v", err)
+			}
+		})
+	}
+}
+
+func TestFaberInitializationFailure(t *testing.T) {
+	tools := t.TempDir()
+	t.Setenv("PATH", tools)
 	cfg := spec.Default("orders")
 	cfg.GitInit = false
 	cfg.SpecsLang = "pt-BR"
 	target := filepath.Join(t.TempDir(), "orders")
-	opts := scaffold.Options{TargetDir: target, WithFaber: true}
-	if _, err := scaffold.Generate(t.Context(), cfg, opts); err == nil || !strings.Contains(err.Error(), "PATH") {
-		t.Fatalf("missing executable: %v", err)
-	}
-	script := filepath.Join(tools, "faber")
-	if err := os.WriteFile(script, []byte(`#!/bin/sh
-echo '{"schema_version":1}'
-`), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := scaffold.Generate(t.Context(), cfg, opts); err == nil || !strings.Contains(err.Error(), "schema 3") {
-		t.Fatalf("legacy faber: %v", err)
-	}
-	const previous = `#!/bin/sh
-if [ "$*" = "version --json" ]; then echo '{"schema_version":3}'; exit 0; fi
-exit 64
-`
-	if err := os.WriteFile(script, []byte(previous), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := scaffold.Generate(t.Context(), cfg, opts); err == nil || !strings.Contains(err.Error(), "verified adoption") {
-		t.Fatalf("accepted a pre-verification build: %v", err)
-	}
-	if _, err := os.Stat(target); !os.IsNotExist(err) {
-		t.Fatalf("wrote before verifying compatibility: %v", err)
-	}
+	opts := scaffold.Options{TargetDir: target, DryRun: true}
 	const version = `#!/bin/sh
 if [ "$*" = "-C . version --json" ]; then echo '{"schema_version":3}'; exit 0; fi
 `
-	if err := os.WriteFile(script, []byte(version+"exit 29\n"), 0o700); err != nil {
+	script := filepath.Join(tools, "faber")
+	if err := os.WriteFile(script, []byte(version+"echo conflict >&2; exit 29\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	opts.DryRun = true
-	if _, err := scaffold.Generate(t.Context(), cfg, opts); err != nil {
-		t.Fatal(err)
+	plan, err := scaffold.Generate(t.Context(), cfg, opts)
+	if err != nil || plan.Workflow != "faber" {
+		t.Fatalf("dry run: %v, workflow %q", err, plan.Workflow)
 	}
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
 		t.Fatalf("unexpected writes: %v", err)
 	}
 	opts.DryRun = false
-	if _, err := scaffold.Generate(t.Context(), cfg, opts); err == nil || !strings.Contains(err.Error(), "faber init --docs-lang en --specs-lang pt-BR") {
-		t.Fatalf("missing recovery guidance: %v", err)
+	_, err = scaffold.Generate(t.Context(), cfg, opts)
+	if err == nil || !strings.Contains(err.Error(), "conflict") || !strings.Contains(err.Error(), "faber init --docs-lang en --specs-lang pt-BR") {
+		t.Fatalf("missing failure details or recovery guidance: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(target, "go.mod")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(script, []byte(version+"test -f go.mod && test \"$*\" = 'init --docs-lang en --specs-lang pt-BR'\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	opts.TargetDir = target + "2"
-	if _, err := scaffold.Generate(t.Context(), cfg, opts); err != nil {
-		t.Fatal(err)
+	for _, invalid := range []string{"exit 0", ": > .faber.json"} {
+		if err := os.WriteFile(script, []byte(version+invalid+"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		opts.TargetDir = filepath.Join(t.TempDir(), "orders")
+		if _, err := scaffold.Generate(t.Context(), cfg, opts); err == nil || !strings.Contains(err.Error(), "faber init did not produce") {
+			t.Fatalf("accepted an incomplete scaffold: %v", err)
+		}
 	}
 }

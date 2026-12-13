@@ -56,8 +56,11 @@ func TestStackSelection(t *testing.T) {
 	stackCLI(t, exitOK, &plan, append(create, "--dry-run")...)
 	expectAbsent(t, dir)
 	stackCLI(t, exitOK, &actual, create...)
-	if !slices.Equal(plan.Files, actual.Files) || actual.Project.Module != "" || actual.Project.GoVersion != "" || actual.Project.Stack != spec.StackTypeScript {
-		t.Fatalf("unexpected plan or metadata: %+v", actual)
+	if plan.Workflow != "faber" || plan.Workflow != actual.Workflow || !slices.Equal(plan.Files, actual.Files) {
+		t.Fatalf("generation diverged from plan: plan=%+v actual=%+v", plan, actual)
+	}
+	if actual.Project.Module != "" || actual.Project.GoVersion != "" || actual.Project.Stack != spec.StackTypeScript {
+		t.Fatalf("unexpected TypeScript metadata: %+v", actual.Project)
 	}
 	for _, file := range []string{"go.mod", "internal/contract/docs_test.go", "scripts/go-test-nonempty.sh", ".golangci.yml", "wrangler.jsonc", "node_modules"} {
 		expectAbsent(t, filepath.Join(dir, file))
@@ -88,8 +91,29 @@ func TestStackSelection(t *testing.T) {
 func TestStackWizard(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "wizard")
 	var out, diagnostics bytes.Buffer
-	deps := defaultDeps()
-	if code := execute(context.Background(), strings.NewReader("typescript\npulse\n\n\ny\n"), &out, &diagnostics, []string{"new", "--interactive", "--git-init=false", "--dir", dir}, deps); code != exitOK || strings.Contains(diagnostics.String(), "Go module") || !strings.Contains(out.String(), "npm ci") {
+	args := []string{"new", "--interactive", "--git-init=false", "--dir", dir}
+	code := execute(t.Context(), strings.NewReader("typescript\npulse\n\n\ny\n"), &out, &diagnostics, args, defaultDeps())
+	if code != exitOK || strings.Contains(diagnostics.String(), "Go module") || !strings.Contains(out.String(), "npm ci") {
 		t.Fatalf("wizard exit=%d: %s %s", code, &out, &diagnostics)
+	}
+	if !strings.Contains(diagnostics.String(), "faber init") || !strings.Contains(out.String(), "faber init") {
+		t.Fatalf("workflow missing from confirmation or summary: %s %s", &diagnostics, &out)
+	}
+	stackRead(t, dir, ".faber.json")
+}
+
+func TestRequiredWorkflowCLI(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "orders")
+	stackCLI(t, exitUsage, nil, "new", "orders", "--dir", dir, "--with-faber")
+	expectAbsent(t, dir)
+
+	t.Setenv("PATH", t.TempDir())
+	for _, stack := range []string{"go", "typescript"} {
+		var failure cliErrorEnvelope
+		stackCLI(t, exitGeneric, &failure, "new", "orders", "--stack", stack, "--dir", dir)
+		if failure.OK || failure.Error.ExitCode != exitGeneric || !strings.Contains(failure.Error.Message, "faber on PATH") {
+			t.Fatalf("missing dependency error: %+v", failure)
+		}
+		expectAbsent(t, dir)
 	}
 }

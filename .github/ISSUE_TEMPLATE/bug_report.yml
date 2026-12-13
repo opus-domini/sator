@@ -20,7 +20,7 @@ body:
     id: version
     attributes:
       label: Version and system
-      description: Output of `sator version`, plus your operating system and architecture.
+      description: Output of `sator version` and `faber version`, plus your operating system and architecture.
       render: console
     validations:
       required: true

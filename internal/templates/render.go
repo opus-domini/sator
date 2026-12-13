@@ -1,4 +1,4 @@
-// Package templates embeds and deterministically renders Golden Path project files
+// Package templates embeds and deterministically renders project starter files.
 package templates
 
 import (
@@ -99,7 +99,6 @@ var sharedEntries = []entry{
 	{src: "assets/base/docs/_sidebar.md.tmpl", dst: fixed("docs/_sidebar.md"), when: always},
 	{src: "assets/base/editorconfig.tmpl", dst: fixed(".editorconfig"), when: always},
 	{src: "assets/base/LICENSE.tmpl", dst: fixed("LICENSE"), when: always},
-	{src: "assets/base/docs/architecture/adr/README.md.tmpl", dst: fixed("docs/architecture/adr/README.md"), when: always},
 }
 
 var goEntries = []entry{
@@ -114,6 +113,7 @@ var goEntries = []entry{
 	{src: "assets/base/docs/README.md.tmpl", dst: fixed("docs/README.md"), when: always},
 	{src: "assets/base/docs/getting-started/quickstart.md.tmpl", dst: fixed("docs/getting-started/quickstart.md"), when: always},
 	{src: "assets/base/docs/architecture/overview.md.tmpl", dst: fixed("docs/architecture/overview.md"), when: always},
+	{src: "assets/base/docs/architecture/adr/README.md.tmpl", dst: fixed("docs/architecture/adr/README.md"), when: always},
 	{src: "assets/base/docs/architecture/adr/0001-initial-architecture.md.tmpl", dst: fixed("docs/architecture/adr/0001-initial-architecture.md"), when: always},
 	{
 		src:  "assets/base/pkg/version.go.tmpl",

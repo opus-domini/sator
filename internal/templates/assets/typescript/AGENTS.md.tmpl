@@ -1,7 +1,36 @@
+[[if and .DocsIsPTBR .SpecsIsPTBR -]]
+# Diretrizes do Repositório: [[.Name]]
+
+Este é um serviço HTTP independente em TypeScript. Use Node.js [[.NodeVersion]], npm e Make.
+Código, comentários e commits usam `en`. Escreva a documentação viva (`docs/`) em `[[.DocsLang]]` e as especificações em `[[.SpecsLang]]`.
+
+## Fluxo de engenharia
+
+Use as skills do Faber em `.agents/skills/` e siga `specs/README.md` para registrar mudanças. Rode `faber check` para verificar o fluxo e os testes nativos para verificar o comportamento da aplicação.
+
+## Fronteiras
+
+- `src/main.ts` conecta as dependências e gerencia o ciclo de vida do processo.
+- `src/http/` traduz requisições para decisões de domínio. Teste o comportamento HTTP via loopback.
+- `src/health/` recebe entradas explícitas. O Oxlint rejeita imports fora desse domínio. Nomeie novas pastas segundo o conceito de negócio e estenda a regra para cada domínio independente.
+- Mantenha a configuração de hospedagem com o time de implantação. O serviço deve iniciar localmente sem credenciais de provedor.
+
+## Evidências
+
+Rode `npm ci` em um checkout limpo. Rode `make ci-fast` para checagem de tipos, lint, testes, navegação e compilação. Rode `make ci-full` para exercitar o processo compilado. Para um teste focado use `npm test -- 'status uses'` e exija ao menos um teste aprovado. Adicione um exemplo que falhe antes de alterar uma regra.
+
+Mantenha saídas temporárias em `.work/tmp/` e registre decisões arquiteturais em `docs/architecture/adr/`.
+
+Uma caixa marcada significa que a verificação rodou após a última edição. Trate permissão para commit, publicação ou deploy separadamente de permissão para implementar.
+[[else -]]
 # Repository guidelines for [[.Name]]
 
 This is a standalone TypeScript HTTP service. Use Node.js [[.NodeVersion]], npm and Make.
-Code, comments and commits use `en`. Write living `docs/` in `[[.DocsLang]]` and any specifications in `[[.SpecsLang]]`.
+Code, comments and commits use `en`. Write living `docs/` in `[[.DocsLang]]` and specifications in `[[.SpecsLang]]`.
+
+## Engineering workflow
+
+Use the Faber skills in `.agents/skills/` and follow `specs/README.md` for change records. Run `faber check` for the workflow and the native tests for application behavior.
 
 ## Boundaries
 
@@ -17,3 +46,4 @@ Run `npm ci` on a fresh checkout. Run `make ci-fast` for type checks, lint, test
 Keep build outputs in `.work/tmp/` and record architectural decisions in `docs/architecture/adr/`.
 
 A checked box means verification ran after the last edit. Treat permission to commit, publish or deploy as separate from permission to implement.
+[[end -]]
