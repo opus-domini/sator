@@ -39,6 +39,12 @@ printf '#!/bin/sh\nexit 1\n' > "$work/tools/gh"
 cat > "$work/tools/curl" <<'TRANSPORT'
 #!/usr/bin/env bash
 set -eu
+# A release with multiple assets can exceed the pipe buffer. The client must
+# consume all of it even though the tag is near the top of the response.
+if [[ "${!#}" == https://api.github.com/repos/opus-domini/sator/releases/latest ]]; then
+  printf '{\n  "tag_name": "v0.0.1",\n  "body": "%1048576s"\n}\n' 'release notes'
+  exit 0
+fi
 while [[ "$1" != -o ]]; do shift; done
 [[ "$3" == https://github.com/opus-domini/sator/releases/download/v0.0.1/* ]]
 cp "$FIXTURES/${3##*/}" "$2"
@@ -46,14 +52,14 @@ TRANSPORT
 chmod +x "$work"/tools/*
 export PATH="$work/tools:$PATH"
 install_archive() {
-  ./install.sh --version v0.0.1 --install-dir "$work/bin" --no-completion
+  ./install.sh --install-dir "$work/bin" --no-completion "$@"
 }
-install_archive
+install_archive --release
 cmp "$work/bin/sator" "$work/source/sator"
 printf 'tampered' >> "$FIXTURES/$archive"
 printf "existing install" > "$work/previous"
 mv "$work/previous" "$work/bin/sator"
-if install_archive > "$work/log" 2>&1; then
+if install_archive --version v0.0.1 > "$work/log" 2>&1; then
   echo "Accepted a modified archive" >&2
   exit 1
 fi

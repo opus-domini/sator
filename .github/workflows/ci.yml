@@ -37,7 +37,7 @@ jobs:
       - name: Run ci-fast
         run: make ci-fast
 
-      - name: Exercise the source installer
+      - name: Exercise the source and release installers
         run: make test-install
 
       - name: Publish coverage summary
