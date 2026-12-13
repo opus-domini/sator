@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.0.2](https://github.com/opus-domini/sator/compare/v0.0.1...v0.0.2) (2026-12-13)
+
+
+### Features
+
+* initialize Faber in every scaffold, harden CLI/templates and rewrite documentation ([#7](https://github.com/opus-domini/sator/issues/7)) ([295889c](https://github.com/opus-domini/sator/commit/295889cba60251ae514ce121aa6fbd11b6f75dc2))
+
+
+### Bug Fixes
+
+* **install:** read the full release response for anonymous downloads ([#4](https://github.com/opus-domini/sator/issues/4)) ([d2a2251](https://github.com/opus-domini/sator/commit/d2a2251e74269a1a61df4351ee7c73aaca0fe612))
+
 ## 0.0.1 (2026-12-13)
 
 Sator generates a working project and hands every file to your team. Start with `sator new` or preview a Go service with `sator new orders --api --storage --dry-run --json`.
