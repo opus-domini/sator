@@ -2722,13 +2722,3 @@ body.close .sidebar-toggle {
     break-inside: avoid;
   }
 }
-
-.sidebar .app-name-link::before {
-  content: "";
-  width: 1.55em;
-  height: 1.55em;
-  display: inline-block;
-  margin-right: .42em;
-  vertical-align: middle;
-  background: url("../images/sator.svg") center / contain no-repeat;
-}

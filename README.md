@@ -1,6 +1,9 @@
 <div align="center">
-  <img src="docs/assets/images/sator.svg" alt="" width="76" />
-  <h1>Sator</h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/images/logo.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/images/logo-light.svg" />
+    <img src="docs/assets/images/logo.svg" alt="Sator" width="320" />
+  </picture>
   <p><strong>Generate a project you can build, test and own from the first commit.</strong></p>
   <p>
     <a href="https://github.com/opus-domini/sator/actions/workflows/ci.yml"><img src="https://github.com/opus-domini/sator/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
