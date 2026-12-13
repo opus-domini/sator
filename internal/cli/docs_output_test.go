@@ -327,8 +327,9 @@ func TestDocumentedWorkflow(t *testing.T) {
 		if out, err := tidy.CombinedOutput(); err != nil {
 			t.Fatalf("go mod tidy: %v\n%s", err, out)
 		}
-		lint := exec.CommandContext(t.Context(), "golangci-lint", "run", "./internal/health/...")
+		lint := exec.CommandContext(t.Context(), "golangci-lint", "run", "--allow-parallel-runners", "./internal/health/...")
 		lint.Dir = dir
+		lint.Env = append(os.Environ(), "GOLANGCI_LINT_CACHE="+t.TempDir())
 		out, err := lint.CombinedOutput()
 		if err == nil {
 			t.Fatal("golangci-lint unexpectedly passed on deliberate depguard violation")
