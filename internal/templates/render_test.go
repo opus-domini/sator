@@ -188,13 +188,20 @@ func TestRenderProjectFullCapabilities(t *testing.T) {
 	}
 
 	ciYML := string(byPath[".github/workflows/ci.yml"].Content)
-	if !strings.Contains(ciYML, "actions/setup-node@v7") {
-		t.Error("expected ci.yml to keep Setup Node step when Web=true")
+	for _, pinned := range []string{
+		"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+		"actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+		"actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+		"actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+	} {
+		if !strings.Contains(ciYML, pinned) {
+			t.Errorf("expected SHA-pinned action %s in ci.yml", pinned)
+		}
 	}
 	if strings.Contains(ciYML, "make test-web build-web") {
 		t.Error("ci.yml must not duplicate `make test-web build-web` now that ci-fast runs them")
 	}
-	if !strings.Contains(ciYML, "GITHUB_STEP_SUMMARY") || !strings.Contains(ciYML, "actions/upload-artifact@v7") || !strings.Contains(ciYML, ".work/tmp/coverage.out") {
+	if !strings.Contains(ciYML, "GITHUB_STEP_SUMMARY") || !strings.Contains(ciYML, ".work/tmp/coverage.out") {
 		t.Error("expected ci.yml to publish coverage summary and upload .work/tmp/coverage.out artifact")
 	}
 }
@@ -502,7 +509,7 @@ func TestRenderProjectLocalesDefaultPTBRAndHybrid(t *testing.T) {
 			for _, required := range []string{
 				"Code, comments, CLI, Makefile, commits:** `en`",
 				"Living documentation (`docs/`):** `" + tc.wantDocsLang + "`",
-				"Specifications & plans (if used):** `" + tc.wantSpecsLang + "`",
+				"Specifications & plans:** `" + tc.wantSpecsLang + "`",
 			} {
 				if !strings.Contains(agents, required) {
 					t.Errorf("AGENTS.md missing explicit language rule %q:\n%s", required, agents)
@@ -1017,7 +1024,7 @@ func sortedKeys(m map[string]bool) []string {
 	return keys
 }
 
-func TestStarterHasNoWorkflowDependencies(t *testing.T) {
+func TestStarterWorkflowOwnership(t *testing.T) {
 	for _, stack := range []string{spec.StackGo, spec.StackTypeScript} {
 		for _, lang := range []string{"en", "pt-BR"} {
 			files, err := templates.RenderProject(spec.ProjectConfig{Name: "sample", Stack: stack, DocsLang: lang, SpecsLang: lang})
@@ -1025,12 +1032,69 @@ func TestStarterHasNoWorkflowDependencies(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, file := range files {
-				for _, phrase := range []string{"sator update", "sator init", "faber init", "faber-", ".faber.json", ".agents/skills/", ".claude/skills/", "specs/README.md"} {
-					if strings.Contains(file.Path, phrase) || strings.Contains(string(file.Content), phrase) {
-						t.Errorf("%s/%s %s depends on %q", stack, lang, file.Path, phrase)
+				if file.Path == ".faber.json" || strings.HasPrefix(file.Path, ".agents/") ||
+					strings.HasPrefix(file.Path, "specs/") || strings.HasPrefix(file.Path, ".claude/") {
+					t.Errorf("Sator template owns workflow file %s", file.Path)
+				}
+				text := string(file.Content)
+				if file.Path == "AGENTS.md" || file.Path == "README.md" {
+					if !strings.Contains(text, "faber check") || !strings.Contains(text, "specs/README.md") {
+						t.Errorf("%s/%s %s omits the installed workflow", stack, lang, file.Path)
+					}
+				} else if !strings.HasSuffix(file.Path, ".md") && strings.Contains(strings.ToLower(text), "faber") {
+					t.Errorf("%s/%s %s depends on Faber outside the workflow guides", stack, lang, file.Path)
+				}
+				for _, phrase := range []string{"sator update", "sator init", ".claude/skills/", "Golden Path", "Agent-First"} {
+					if strings.Contains(text, phrase) {
+						t.Errorf("%s/%s %s contains retired phrase %q", stack, lang, file.Path, phrase)
 					}
 				}
 			}
+		}
+	}
+}
+
+func TestStarterADRFormatAndTypeScriptHardening(t *testing.T) {
+	for _, stack := range []string{spec.StackGo, spec.StackTypeScript} {
+		for _, tc := range []struct {
+			lang      string
+			wantTitle string
+		}{
+			{"en", map[string]string{spec.StackGo: "Initial Architecture and Enforced Guardrails", spec.StackTypeScript: "Standalone HTTP service"}[stack]},
+			{"pt-BR", map[string]string{spec.StackGo: "Arquitetura Inicial e Guardrails Verificados", spec.StackTypeScript: "Serviço HTTP independente"}[stack]}, //nolint:misspell // Portuguese ADR title.
+		} {
+			t.Run(stack+"/"+tc.lang, func(t *testing.T) {
+				files, err := templates.RenderProject(spec.ProjectConfig{Name: "sample", Stack: stack, DocsLang: tc.lang, SpecsLang: tc.lang})
+				if err != nil {
+					t.Fatal(err)
+				}
+				byPath := map[string]string{}
+				for _, f := range files {
+					byPath[f.Path] = string(f.Content)
+				}
+				adrIndex := byPath["docs/architecture/adr/README.md"]
+				adr0001 := byPath["docs/architecture/adr/0001-initial-architecture.md"]
+				wantRow := "[" + tc.wantTitle + "](0001-initial-architecture.md)"
+				wantH1 := "# ADR 0001 — " + tc.wantTitle
+				if !strings.Contains(adrIndex, wantRow) {
+					t.Errorf("catalog missing %q:\n%s", wantRow, adrIndex)
+				}
+				if !strings.Contains(adr0001, wantH1) {
+					t.Errorf("ADR 0001 missing %q:\n%s", wantH1, adr0001)
+				}
+				if stack == spec.StackTypeScript {
+					if tc.lang == "pt-BR" && !strings.Contains(byPath["AGENTS.md"], "# Diretrizes do Repositório: sample") {
+						t.Errorf("TypeScript AGENTS.md not localized for pt-BR:\n%s", byPath["AGENTS.md"])
+					}
+					ciYML := byPath[".github/workflows/ci.yml"]
+					if !strings.Contains(ciYML, "concurrency:") || !strings.Contains(ciYML, "timeout-minutes:") {
+						t.Errorf("TypeScript ci.yml missing concurrency or timeout-minutes:\n%s", ciYML)
+					}
+					if strings.Contains(byPath["docs/README.md"], `class="learning-paths"`) {
+						t.Errorf("TypeScript docs/README.md should not rely on unstyled Docsify HTML:\n%s", byPath["docs/README.md"])
+					}
+				}
+			})
 		}
 	}
 }

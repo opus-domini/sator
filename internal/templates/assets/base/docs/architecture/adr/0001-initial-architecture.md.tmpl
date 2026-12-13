@@ -1,5 +1,5 @@
 [[if .DocsIsPTBR -]]
-# ADR 0001: Arquitetura Inicial e Guardrails Golden Path
+# ADR 0001 — Arquitetura Inicial e Guardrails Verificados
 
 - **Status:** Aceita
 - **Data:** [[.Date]]
@@ -10,7 +10,7 @@ Projetos Go mantidos por times com apoio de agentes de IA degradam rapidamente q
 
 ## 2. Decisão
 
-Adotar a estrutura Golden Path gerada pelo `sator`, combinando:
+Adotar a estrutura Go inicial gerada pelo `sator`, combinando:
 
 - toolchain pinada em `mise.toml` alinhada ao CI;
 - fronteiras de pacotes impostas mecanicamente via `depguard` em `.golangci.yml`;
@@ -32,7 +32,7 @@ Adotar a estrutura Golden Path gerada pelo `sator`, combinando:
 
 Voltar ao [Índice de ADRs](./)
 [[else -]]
-# ADR 0001: Initial Architecture & Golden Path Guardrails
+# ADR 0001 — Initial Architecture and Enforced Guardrails
 
 - **Status:** Accepted
 - **Date:** [[.Date]]
@@ -43,7 +43,7 @@ Go repositories maintained by teams alongside AI agents decay rapidly when layer
 
 ## 2. Decision
 
-Adopt the Go Golden Path layout scaffolded by `sator`, combining:
+Adopt the initial Go layout scaffolded by `sator`, combining:
 
 - pinned toolchain versions in `mise.toml` aligned with CI;
 - package boundaries mechanically enforced via `depguard` in `.golangci.yml`;

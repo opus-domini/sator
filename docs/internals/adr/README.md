@@ -1,7 +1,10 @@
 # Architecture decisions
 
-These decisions explain the design of Sator itself. Each generated project keeps its own decision records.
+These records explain choices that constrain how Sator generates and verifies projects. Each generated project keeps its own decision catalog.
 
 | ID | Decision | Status | Date | Relationships |
 | --- | --- | --- | --- | --- |
-| 0001 | [Hand off every generated file to the project](0001-starter-ownership.md) | Accepted | 2026-12-13 | — |
+| 0001 | [Hand off every generated file to the project](0001-starter-ownership.md) | Accepted | 2026-12-13 | Foundation |
+| 0002 | [Initialize Faber in every scaffold](0002-require-faber.md) | Accepted | 2026-12-13 | Extends [0001](0001-starter-ownership.md) |
+| 0003 | [Confined atomic writes for generated trees](0003-confined-filesystem-writes.md) | Accepted | 2026-12-13 | Foundation |
+| 0004 | [Opinionated stdlib-first stacks over generic templates](0004-opinionated-starter-stacks.md) | Accepted | 2026-12-13 | Extends [0001](0001-starter-ownership.md) |

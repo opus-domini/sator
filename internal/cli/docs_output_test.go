@@ -1,0 +1,340 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/opus-domini/sator/internal/scaffold"
+	"github.com/opus-domini/sator/internal/spec"
+)
+
+var (
+	docExamplePath = regexp.MustCompile(`/(?:home/you|path/to)/[a-z0-9-]+`)
+)
+
+func runCLIForDoc(t *testing.T, wantCode int, args ...string) (stdout, stderr string) {
+	t.Helper()
+	var out, errBuf bytes.Buffer
+	got := execute(t.Context(), strings.NewReader(""), &out, &errBuf, args, defaultDeps())
+	if got != wantCode {
+		t.Fatalf("sator %v exited %d, want %d\nstdout:\n%s\nstderr:\n%s", args, got, wantCode, out.String(), errBuf.String())
+	}
+	return out.String(), errBuf.String()
+}
+
+func normalizeDocOutput(text, project string) []string {
+	text = strings.ReplaceAll(text, project, "<target>")
+	text = docExamplePath.ReplaceAllString(text, "<target>")
+	return strings.Split(strings.TrimRight(text, "\n"), "\n")
+}
+
+// extractFencedAfter returns the text inside the first fenced code block whose
+// body contains marker (or begins with marker). When marker starts with "$ ",
+// only lines following the command line are returned until the closing fence.
+func extractFencedAfter(t *testing.T, repo, page, marker string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(repo, page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+	fenced := false
+	for i, line := range lines {
+		if strings.HasPrefix(line, "```") {
+			fenced = !fenced
+			continue
+		}
+		if !fenced || line != marker {
+			continue
+		}
+		start := i
+		if strings.HasPrefix(marker, "$ ") {
+			start++
+		}
+		var out []string
+		for _, next := range lines[start:] {
+			if strings.HasPrefix(next, "```") || strings.HasPrefix(next, "$ ") {
+				break
+			}
+			out = append(out, next)
+		}
+		return strings.TrimRight(strings.Join(out, "\n"), "\n")
+	}
+	t.Fatalf("%s has no fenced block matching %q", page, marker)
+	return ""
+}
+
+// extractJSONBlockAfter returns the first ```json fenced block appearing after
+// the given needle string in page.
+func extractJSONBlockAfter(t *testing.T, repo, page, needle string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(repo, page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := strings.ReplaceAll(string(data), "\r\n", "\n")
+	_, after, ok := strings.Cut(content, needle)
+	if !ok {
+		t.Fatalf("%s missing marker %q", page, needle)
+	}
+	_, block, ok := strings.Cut(after, "```json\n")
+	if !ok {
+		t.Fatalf("%s has no json block after %q", page, needle)
+	}
+	body, _, ok := strings.Cut(block, "\n```")
+	if !ok {
+		t.Fatalf("%s has unterminated json block after %q", page, needle)
+	}
+	return body
+}
+
+func assertTextMatchesDoc(t *testing.T, page, marker, got, project string, excerpt bool, repo string) {
+	t.Helper()
+	wantRaw := extractFencedAfter(t, repo, page, marker)
+	wantLines := normalizeDocOutput(wantRaw, project)
+	gotLines := normalizeDocOutput(got, project)
+
+	rest := gotLines
+	for _, line := range wantLines {
+		idx := slices.Index(rest, line)
+		if idx < 0 {
+			t.Errorf("%s (%s) documents line %q which real output does not print.\nwant:\n%s\ngot:\n%s",
+				page, marker, line, strings.Join(wantLines, "\n"), strings.Join(gotLines, "\n"))
+			return
+		}
+		rest = rest[idx+1:]
+	}
+	if !excerpt && len(wantLines) != len(gotLines) {
+		t.Errorf("%s (%s) documents %d of %d lines.\nwant:\n%s\ngot:\n%s",
+			page, marker, len(wantLines), len(gotLines), strings.Join(wantLines, "\n"), strings.Join(gotLines, "\n"))
+	}
+}
+
+func normalizeJSONPaths(v any, project string) any {
+	switch val := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(val))
+		for k, item := range val {
+			out[k] = normalizeJSONPaths(item, project)
+		}
+		return out
+	case []any:
+		out := make([]any, len(val))
+		for i, item := range val {
+			out[i] = normalizeJSONPaths(item, project)
+		}
+		return out
+	case string:
+		s := strings.ReplaceAll(val, project, "<target>")
+		return docExamplePath.ReplaceAllString(s, "<target>")
+	default:
+		return val
+	}
+}
+
+func assertJSONSubset(t *testing.T, label, docJSON, actualJSON, project string) {
+	t.Helper()
+	var docVal, actualVal map[string]any
+	if err := json.Unmarshal([]byte(docJSON), &docVal); err != nil {
+		t.Fatalf("%s: invalid documented JSON: %v\n%s", label, err, docJSON)
+	}
+	if err := json.Unmarshal([]byte(actualJSON), &actualVal); err != nil {
+		t.Fatalf("%s: invalid actual JSON: %v\n%s", label, err, actualJSON)
+	}
+	docNorm := normalizeJSONPaths(docVal, project).(map[string]any)
+	actualNorm := normalizeJSONPaths(actualVal, project).(map[string]any)
+	compareJSONMaps(t, label, "", docNorm, actualNorm)
+}
+
+func compareJSONMaps(t *testing.T, label, prefix string, docMap, actualMap map[string]any) {
+	t.Helper()
+	for k, want := range docMap {
+		field := k
+		if prefix != "" {
+			field = prefix + "." + k
+		}
+		got, ok := actualMap[k]
+		if !ok {
+			t.Errorf("%s: documented key %q absent from actual JSON", label, field)
+			continue
+		}
+		switch w := want.(type) {
+		case map[string]any:
+			g, ok := got.(map[string]any)
+			if !ok {
+				t.Errorf("%s: key %q = %T, want object", label, field, got)
+				continue
+			}
+			compareJSONMaps(t, label, field, w, g)
+		case []any:
+			g, ok := got.([]any)
+			if !ok {
+				t.Errorf("%s: key %q = %T, want array", label, field, got)
+				continue
+			}
+			if k == "files" {
+				assertOrderedSubsequence(t, label, field, w, g)
+			} else if !reflect.DeepEqual(w, g) {
+				t.Errorf("%s: key %q mismatch:\n  doc: %v\n  got: %v", label, field, w, g)
+			}
+		default:
+			if !reflect.DeepEqual(w, got) {
+				t.Errorf("%s: key %q mismatch:\n  doc: %#v\n  got: %#v", label, field, w, got)
+			}
+		}
+	}
+}
+
+func assertOrderedSubsequence(t *testing.T, label, field string, want, got []any) {
+	t.Helper()
+	pos := 0
+	for _, item := range want {
+		found := false
+		for pos < len(got) {
+			if reflect.DeepEqual(got[pos], item) {
+				found = true
+				pos++
+				break
+			}
+			pos++
+		}
+		if !found {
+			t.Errorf("%s: documented %s entry %#v not found in order in actual output %v", label, field, item, got)
+			return
+		}
+	}
+}
+
+// TestDocumentedWorkflow verifies that CLI outputs, JSON contracts, and linter
+// failures quoted in README.md and docs/ match real sator execution.
+func TestDocumentedWorkflow(t *testing.T) {
+	repo, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	work, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(work)
+	ordersDir := filepath.Join(work, "orders")
+
+	// Clear env overrides so documented defaults match deterministically.
+	for _, key := range []string{"SATOR_MODULE_PREFIX", "SATOR_AUTHOR", "SATOR_LANG", "SATOR_DOCS_LANG", "SATOR_SPECS_LANG"} {
+		t.Setenv(key, "")
+	}
+
+	t.Run("dry-run text output", func(t *testing.T) {
+		got, stderr := runCLIForDoc(t, exitOK, "new", "orders", "--api", "--storage", "--dry-run")
+		if stderr != "" {
+			t.Fatalf("unexpected stderr: %q", stderr)
+		}
+		assertTextMatchesDoc(t, "README.md", "$ sator new orders --api --storage --dry-run", got, ordersDir, true, repo)
+		assertTextMatchesDoc(t, "docs/getting-started/quickstart.md", "$ sator new orders --api --storage --dry-run", got, ordersDir, false, repo)
+	})
+
+	t.Run("dry-run JSON with Faber ready", func(t *testing.T) {
+		got, stderr := runCLIForDoc(t, exitOK, "new", "orders", "--api", "--storage", "--dry-run", "--json")
+		if stderr != "" {
+			t.Fatalf("unexpected stderr: %q", stderr)
+		}
+		assertJSONSubset(t, "docs/getting-started/quickstart.md (dry-run JSON)",
+			extractJSONBlockAfter(t, repo, "docs/getting-started/quickstart.md", "sator new orders --api --storage --dry-run --json"),
+			got, ordersDir)
+		assertJSONSubset(t, "docs/reference/cli.md (dry-run ready JSON)",
+			extractJSONBlockAfter(t, repo, "docs/reference/cli.md", `When Faber is installed and compatible`),
+			got, ordersDir)
+	})
+
+	t.Run("dry-run JSON and real write error without Faber", func(t *testing.T) {
+		t.Setenv("PATH", t.TempDir())
+
+		dryOut, dryErr := runCLIForDoc(t, exitOK, "new", "orders", "--api", "--storage", "--dry-run", "--json")
+		if dryErr != "" {
+			t.Fatalf("unexpected stderr: %q", dryErr)
+		}
+		assertJSONSubset(t, "docs/reference/cli.md (dry-run missing Faber JSON)",
+			extractJSONBlockAfter(t, repo, "docs/reference/cli.md", `When Faber is missing or older than schema 3`),
+			dryOut, ordersDir)
+
+		failOut, failErr := runCLIForDoc(t, exitGeneric, "new", "orders", "--api", "--storage", "--json")
+		if failErr != "" {
+			t.Fatalf("unexpected stderr on --json failure: %q", failErr)
+		}
+		assertJSONSubset(t, "docs/reference/cli.md (error envelope JSON)",
+			extractJSONBlockAfter(t, repo, "docs/reference/cli.md", "### Error envelope"),
+			failOut, ordersDir)
+	})
+
+	t.Run("version JSON contract", func(t *testing.T) {
+		got, stderr := runCLIForDoc(t, exitOK, "version", "--json")
+		if stderr != "" {
+			t.Fatalf("unexpected stderr: %q", stderr)
+		}
+		docBlock := extractJSONBlockAfter(t, repo, "docs/reference/cli.md", "`sator version --json` prints build metadata:")
+		var docObj, gotObj map[string]any
+		if err := json.Unmarshal([]byte(docBlock), &docObj); err != nil {
+			t.Fatalf("invalid version JSON in docs/reference/cli.md: %v", err)
+		}
+		if err := json.Unmarshal([]byte(got), &gotObj); err != nil {
+			t.Fatalf("invalid actual version JSON: %v", err)
+		}
+		for _, required := range []string{"version", "go_version"} {
+			if _, ok := docObj[required]; !ok {
+				t.Errorf("docs/reference/cli.md version JSON missing key %q", required)
+			}
+			if _, ok := gotObj[required]; !ok {
+				t.Errorf("actual version JSON missing key %q", required)
+			}
+		}
+		for k := range docObj {
+			if k != "version" && k != "commit" && k != "go_version" {
+				t.Errorf("docs/reference/cli.md version JSON has undocumented/stale key %q", k)
+			}
+		}
+		if gotObj["go_version"] != docObj["go_version"] {
+			t.Errorf("docs/reference/cli.md go_version = %v, actual = %v", docObj["go_version"], gotObj["go_version"])
+		}
+	})
+
+	t.Run("documented depguard failure output", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("skipping generated golangci-lint check in -short mode")
+		}
+		if _, err := exec.LookPath("golangci-lint"); err != nil {
+			t.Skip("golangci-lint not installed")
+		}
+		dir := filepath.Join(t.TempDir(), "orders")
+		cfg := spec.Default("orders")
+		cfg.API, cfg.Storage, cfg.GitInit = true, spec.StorageSQLite, false
+		if _, err := scaffold.Generate(t.Context(), cfg, scaffold.Options{TargetDir: dir}); err != nil {
+			t.Fatal(err)
+		}
+		leak := "package health\n\nimport \"net/http\"\n\n// Method is a deliberate transport dependency.\nconst Method = http.MethodGet\n"
+		if err := os.WriteFile(filepath.Join(dir, "internal", "health", "leak.go"), []byte(leak), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		tidy := exec.CommandContext(t.Context(), "go", "mod", "tidy")
+		tidy.Dir = dir
+		if out, err := tidy.CombinedOutput(); err != nil {
+			t.Fatalf("go mod tidy: %v\n%s", err, out)
+		}
+		lint := exec.CommandContext(t.Context(), "golangci-lint", "run", "./internal/health/...")
+		lint.Dir = dir
+		out, err := lint.CombinedOutput()
+		if err == nil {
+			t.Fatal("golangci-lint unexpectedly passed on deliberate depguard violation")
+		}
+		got := string(out)
+		assertTextMatchesDoc(t, "README.md", "$ make lint", got, dir, false, repo)
+		assertTextMatchesDoc(t, "docs/README.md", "$ make lint", got, dir, false, repo)
+	})
+}

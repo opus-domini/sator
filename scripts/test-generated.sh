@@ -19,19 +19,25 @@ awk '
 ' docs/guides/verification.md > "$work/break-link.sh"
 test -s "$work/break-link.sh"
 cd "$work"
+# Give projects using --git-init=false a parent Git root outside Sator's .work/ ignore rule.
+git init -q -b main
 
 check_project() {
 	local name="$1"
 	shift
 	"$binary" new "$name" --git-init=false "$@"
+	test ! -e "$name/.git"
+	faber -C "$name" check
+	faber -C "$name" adr check 0001
 	make -C "$name" tidy ci-fast
 }
 
-# A clean install, source tests and the compiled service work without Go or
-# cloud tooling. A Git root keeps the outer .work/ ignore rule out of Oxlint.
+# After scaffolding, the native service checks need neither generator on PATH.
 "$binary" new pulse --stack typescript
 (
 	cd pulse
+	faber check
+	faber adr check 0001
 	mkdir -p "$work/tools" "$work/home"
 	for tool in node npm git sh make; do
 		ln -s "$(command -v "$tool")" "$work/tools/$tool"

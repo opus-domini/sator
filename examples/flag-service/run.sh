@@ -10,7 +10,7 @@ if [[ "$mode" == test ]]; then
 	trap 'rm -rf "$work"' EXIT
 fi
 app="$work/flag-service"
-"$binary" new flag-service --dir "$app" --module example.com/flag-service --git-init=false --cli --api --storage
+"$binary" new flag-service --dir "$app" --module example.com/flag-service --cli --api --storage
 cp -R "$example/_app/internal/." "$app/internal/"
 cd "$app"
 
@@ -34,7 +34,7 @@ awk '
 	/^```yaml$/ { copying=1; next }
 	/^```$/ { copying=0 }
 	copying { print "        " $0 }
-' "$example/../../docs/application/architecture.md" > "$work/rule.yml"
+' "$example/../../docs/stacks/go-architecture.md" > "$work/rule.yml"
 grep -q '^        flags-boundary:$' "$work/rule.yml"
 awk 'NR==FNR { rule = rule $0 ORS; next }
 	/^        pkg-no-internal:$/ { printf "%s", rule; inserted++ }

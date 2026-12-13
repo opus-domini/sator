@@ -5,21 +5,21 @@
 
 ## 1. Context
 
-Teams want a repeatable first build. Once they own an application, they change dependencies, package boundaries and CI at their own pace. A Go project and a TypeScript service also need different ways to enforce the same rule.
+Teams want a repeatable first build. Once they own an application, they change dependencies, package boundaries and CI at their own pace. A Go project and a TypeScript service also need different native checks to enforce the same architectural rules.
 
 ## 2. Decision
 
-Sator generates a starter once. Native tests, lint rules and build commands live in the generated repository. They must run independently of Sator and Faber.
+Sator generates a starter once and keeps no manifest in the generated project. Native tests, lint rules and build commands live in the generated repository and run independently of both Sator and Faber.
 
-`--with-faber` explicitly delegates the engineering workflow to the installed Faber CLI after generation. Sator checks for a compatible executable before writing. If adoption fails later, the team can retry it inside the new directory.
+The initial release let the caller opt into Faber. [ADR 0002](0002-require-faber.md) replaces that choice and requires Faber during real generation. The ownership and native-build decisions here still apply.
 
 ## 3. Alternatives considered
 
-- Keeping an update manifest in every application would force Sator to reconcile future templates with local edits. A template change would then need a migration policy across both stacks.
+- Keeping an update manifest in every application would force Sator to reconcile future templates with local edits across both stacks.
 - Bundling workflow files into every starter would couple engineering practices to template releases and leave two tools responsible for the same files.
 
 ## 4. Consequences
 
-An application can build, test and ship after the generator has been removed. Improvements to a starter reach new projects. Existing teams review and apply relevant fixes themselves. A second generation with `--force` can replace local work.
+An application builds, tests and ships even after Sator is uninstalled. Improvements to a starter reach new projects; existing teams review and adopt relevant fixes at their own pace. A second generation with `--force` can overwrite matching local paths.
 
-[Compare the starters](../../application/stacks.md) · [ADR Index](./)
+[Explore the Go stack](../../stacks/go.md) · [ADR Index](./)

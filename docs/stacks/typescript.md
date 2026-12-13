@@ -1,0 +1,129 @@
+# TypeScript service (preview)
+
+**Preview** · Generate a standalone Node.js 26 HTTP service with zero runtime npm dependencies, strictest TypeScript 7 checks, Oxlint import boundaries and a compiled-process smoke test.
+
+```bash
+sator new pulse --stack typescript --dry-run --json
+```
+
+The standalone TypeScript stack always includes HTTP and rejects Go-only options (`--module`, `--go-version`, `--cli`, `--api`, `--storage`, `--web`, `--daemon`, `--omarchy`). If you want a React UI served by a Go backend instead, use [`--web` on the Go stack](go.md). Every project also initializes the [Faber workflow](../guides/day-two.md).
+
+## Create and verify in 60 seconds
+
+Have [Sator and Faber](../getting-started/installation.md), Git, Node.js 26, npm, Make and curl ready. Review `mise.toml` and run `mise install` if you use mise.
+
+<div class="guide-pair">
+
+<div>
+
+```bash
+sator new pulse --stack typescript
+cd pulse
+npm ci
+make ci-full
+```
+
+`make ci-fast` runs type checking, Oxlint, unit/HTTP tests, docs navigation checks and the `tsc` build. `make ci-full` adds `test-build/service.test.mjs`, which spawns the compiled `dist/main.js` on `PORT=0`, curls `/livez`, `/readyz` and `/api/v1/status`, sends `SIGTERM` and verifies clean shutdown.
+
+</div>
+
+```mermaid
+flowchart TB
+  accTitle: Build and verify the compiled service
+  accDescr: npm ci installs pinned dev tools. make ci-fast runs type checks, Oxlint, unit tests, docs checks and compiles src/main.ts to dist/main.js. make ci-full boots dist/main.js on a free port and tests real traffic and SIGTERM shutdown.
+  I("<b>npm ci</b><br/>Install 3 locked dev tools"):::entry
+  F("<b>make ci-fast</b><br/>Types · Oxlint · Tests · Docs"):::action
+  B("<b>tsc build</b><br/>src/main.ts → dist/main.js"):::action
+  P("<b>make ci-full</b><br/>Boot dist/main.js · SIGTERM"):::proof
+  I --> F --> B --> P
+  classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc,stroke-width:1.5px
+  classDef action fill:#302d60,stroke:#a6a1ff,color:#f8fafc,stroke-width:1.5px
+  classDef proof fill:#10433f,stroke:#3dd9ae,color:#f8fafc,stroke-width:1.5px
+```
+
+</div>
+
+Start the compiled service with `npm start` and query it from another terminal:
+
+```bash
+curl -i http://127.0.0.1:8080/api/v1/status
+```
+
+Expect `HTTP/1.1 200 OK`, `cache-control: no-store`, `content-type: application/json`, and a body like:
+
+```json
+{"service":"pulse","status":"ok","timestamp":"2026-12-13T12:00:00.000Z"}
+```
+
+If port `8080` is busy, run `PORT=9090 npm start`. Stop with Ctrl+C.
+
+## Generated layout
+
+```text
+pulse/                             Standalone Node.js service
+├── src/
+│   ├── main.ts                    Validates HOST/PORT, binds socket, handles SIGINT/SIGTERM
+│   ├── http/server.ts             node:http router (/livez, /readyz, /api/v1/status)
+│   └── health/status.ts           Pure decision function with explicit Date input
+├── test/health.test.ts            Domain and in-process HTTP contract tests
+├── test-build/service.test.mjs    Spawns compiled dist/main.js on PORT=0 and tests shutdown
+├── scripts/
+│   ├── test-nonempty.mjs          Fails on zero matched or skipped node:test cases
+│   └── docs-check.mjs             Checks docs/_sidebar.md and rejects symlink traversal
+├── docs/                          Quickstart, architecture and ADR 0001
+├── tsconfig.json                  Strict ES2024 + NodeNext + erasableSyntaxOnly
+├── tsconfig.build.json            Emits dist/ from src/
+├── .oxlintrc.json                 Enforces domain import isolation
+├── package.json & package-lock.json  0 runtime deps, 3 exact-pinned dev tools
+└── mise.toml & Makefile           Pinned Node 26 + uniform ci-fast/ci-full targets
+```
+
+## Why zero runtime dependencies?
+
+| Choice | What Sator pins | Why it matters |
+|---|---|---|
+| `node:http` & `node:test` | Built into Node.js `>=26.0.0` | Zero runtime supply-chain footprint, no framework upgrade churn, and native subtests without Jest/Vitest shims. |
+| 3 exact-pinned dev tools | `@types/node` `26.6.6`, `oxlint` `1.89.0`, `typescript` `7.0.2` + `package-lock.json` | Reproducible `npm ci` installs with fast type checking and millisecond linting. |
+| Strict `tsconfig.json` | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `rewriteRelativeImportExtensions`, `noEmitOnError` | Eliminates hidden runtime transforms, catches unchecked indexing and lets Node 26 execute `.ts` directly in development while `tsc` rewrites relative `.ts` imports to `.js` for `dist/`. |
+| `scripts/test-nonempty.mjs` | Runs `node:test` with `isolation: 'none'` | Rejects empty filters and skipped tests instead of reporting a misleading green pass. |
+
+## Execution paths
+
+| Task | Command | What runs |
+|---|---|---|
+| Edit with live reload | `make dev` | `node --watch src/main.ts` (native erasable TypeScript execution) |
+| Check types and imports | `make typecheck lint` | `tsc --noEmit` and `oxlint` |
+| Run one named test | `npm test -- 'unready'` | Filtered `node:test` run guarded against zero matches |
+| Compile and start | `make run` | `tsc -p tsconfig.build.json` then `node dist/main.js` |
+| Run mainline checks | `make ci-full` | Fast checks plus `test-build/service.test.mjs` |
+
+Both `make dev` and `npm start` read `HOST` (default `127.0.0.1`) and `PORT` (default `8080`, validated as an integer `0..65535`). Set `PORT=0` to bind an OS-assigned free port and read the listening URL from stdout.
+
+## Architecture and shutdown contract
+
+**Can a service be alive while it cannot accept traffic?** Yes. `src/main.ts` owns process readiness and passes `() => ready` to `createService`. `src/http/server.ts` passes the current readiness flag, service name and `new Date()` into `status(...)`, keeping domain logic free of clocks and sockets.
+
+```mermaid
+flowchart LR
+  accTitle: TypeScript module boundaries
+  accDescr: src/main.ts binds the server and supplies readiness. src/http/server.ts routes requests and calls status in src/health/status.ts, which has no Node or HTTP imports.
+  A("<b>src/main.ts</b><br/>HOST/PORT · SIGINT/SIGTERM"):::entry -->|createService| B("<b>src/http/server.ts</b><br/>Route · cache-control: no-store"):::http
+  B -->|status| C("<b>src/health/status.ts</b><br/>Pure decision · UTC ISO"):::domain
+  classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc,stroke-width:1.5px
+  classDef http fill:#302d60,stroke:#a6a1ff,color:#f8fafc,stroke-width:1.5px
+  classDef domain fill:#10433f,stroke:#3dd9ae,color:#f8fafc,stroke-width:1.5px
+```
+
+| Path | Ready (`200`) | Unready (`503`) | Notes |
+|---|---|---|---|
+| `GET`/`HEAD` `/livez` | `200` empty | `200` empty | Confirms the event loop responds; `cache-control: no-store` |
+| `GET`/`HEAD` `/readyz` | `200` empty | `503` empty | Reflects `isReady()`; `cache-control: no-store` |
+| `GET`/`HEAD` `/api/v1/status` | `200` `status: "ok"` | `503` `status: "unavailable"` | JSON report with UTC timestamp; `cache-control: no-store` |
+
+Unknown paths return `404`. Unsupported methods on known paths return `405` with `allow: GET, HEAD`. On `SIGINT` or `SIGTERM`, `src/main.ts` sets `ready = false` immediately and calls `server.close()` so new readiness probes report `503` while active connections drain. Exercise the unready branch directly with `npm test -- 'unready'`.
+
+### Enforced import boundaries
+
+`.oxlintrc.json` turns `"correctness": "error"` on across `src`, `test` and `test-build`, and restricts `src/health/**/*.ts` with `no-restricted-imports` (`^[^.]|^[.][.]/|/[.][.]/`). That blocks packages, Node built-ins (`node:http`, `node:sqlite`) and parent-directory climbs inside `src/health/` while allowing sibling imports such as `./format.ts`. Add one override per new domain directory as the service grows.
+
+**Next:** [Build your first feature](../guides/first-feature.md) · [Prove checks fail](../guides/verification.md) · [Day-2 ownership](../guides/day-two.md)

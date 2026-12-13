@@ -16,26 +16,32 @@ type versionOutput struct {
 }
 
 func newVersionCmd() *cobra.Command {
-	var asJSON bool
-	cmd := &cobra.Command{
-		Use:     "version",
-		Short:   "Print Sator build information",
+	return &cobra.Command{
+		Use:   "version",
+		Short: "Print Sator build information",
+		Long: "Print the Sator release version, commit, and Go toolchain.\n" +
+			"Pass --json for machine-readable build metadata.\n\n" +
+			"EXIT CODES:\n" +
+			"  0   Version printed\n" +
+			"  64  Unexpected arguments or flags",
 		Example: "  sator version\n  sator version --json",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if asJSON {
-				return writeJSON(cmd.OutOrStdout(), versionOutput{
-					Version:   sator.Version(),
-					Commit:    sator.Commit(),
-					GoVersion: runtime.Version(),
-				})
-			}
-			_, err := fmt.Fprintf(cmd.OutOrStdout(), "sator version %s\n", versionText())
-			return err
+			return printVersion(cmd)
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Emit version metadata as JSON")
-	return cmd
+}
+
+func printVersion(cmd *cobra.Command) error {
+	if asJSON(cmd) {
+		return writeJSON(cmd.OutOrStdout(), versionOutput{
+			Version:   sator.Version(),
+			Commit:    sator.Commit(),
+			GoVersion: runtime.Version(),
+		})
+	}
+	_, err := fmt.Fprintf(cmd.OutOrStdout(), "sator version %s\n", versionText())
+	return err
 }
 
 func versionText() string {

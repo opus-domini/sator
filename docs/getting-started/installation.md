@@ -1,28 +1,62 @@
 # Install Sator
 
-The release contains a single executable for Linux and macOS on amd64 and arm64. You can preview either starter before installing its application toolchain.
+Sator and [Faber](https://opus-domini.github.io/faber/#/getting-started/installation) are static binaries for Linux and macOS on `amd64` and `arm64`. You can install Sator alone to preview project plans with `--dry-run`; writing a project requires Faber (schema 3 or newer) on your `PATH`.
 
-## Install from a release
+## Install the latest releases
 
 ```bash
+curl -fsSL https://raw.githubusercontent.com/opus-domini/faber/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/opus-domini/sator/main/install.sh | bash
+```
+
+Each installer downloads the [release archive](https://github.com/opus-domini/sator/releases) for your platform, checks its SHA-256 digest, and writes the binary to `~/.local/bin`. Both scripts **never use `sudo`** and **never edit your shell profile** (`.bashrc` or `.zshrc`). Requirements: Bash, `curl` (or authenticated `gh`), `tar`, `awk`, and `sha256sum` or `shasum`.
+
+Prefer to inspect scripts before running them? Download both first:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/opus-domini/faber/main/install.sh -o install-faber.sh
 curl -fsSL https://raw.githubusercontent.com/opus-domini/sator/main/install.sh -o install-sator.sh
+less install-faber.sh install-sator.sh
+bash install-faber.sh --release
 bash install-sator.sh --release
+```
+
+| Option | Effect |
+|---|---|
+| `--version vX.Y.Z` | Pin a specific release tag instead of the latest release. |
+| `--install-dir DIR` | Install to another directory instead of `~/.local/bin`. |
+| `--no-completion` | Skip installing shell completion files. |
+| `--from-source` | Build from a local Git checkout instead of downloading a release. |
+
+When piping to `bash`, pass options after `-s --`, such as `... | bash -s -- --version vX.Y.Z`.
+
+## Check the installation
+
+```bash
+faber version --json
 sator version --json
 ```
 
-Inspect the script before running it. The installer checks the archive against the published SHA-256 digest and writes to `~/.local/bin` by default. If your shell cannot find Sator, run `export PATH="$HOME/.local/bin:$PATH"`. The script leaves shell startup files alone.
+If either command is not found, add `~/.local/bin` to your `PATH`:
 
-To pin a release, run `bash install-sator.sh --version v0.0.1`. Use `--install-dir` to choose another directory or `--no-completion` to skip shell integration.
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
 
-[Go quickstart](quickstart.md) · [TypeScript quickstart](typescript.md) · [CLI reference](../reference/cli.md)
+Preview commands (`sator new ... --dry-run`) run even before Faber is installed and report `"faber_ready": false` with an install hint. Real generation verifies `faber -C . version --json` (schema 3 or newer) before writing files and runs `faber init` automatically.
+
+## Shell completion
+
+The installer configures completion automatically for `bash`, `zsh`, and `fish`. For `zsh`, ensure `~/.local/share/zsh/site-functions` is on your `fpath` before `compinit`. To print a completion script manually, run `sator completion bash`, `sator completion zsh`, or `sator completion fish`.
 
 ## Verify the signature
 
-For an independent check, use GitHub CLI and Cosign before extracting a [release](https://github.com/opus-domini/sator/releases). In an empty directory, download the archive for your machine and its verification files. This example uses Linux on amd64.
+Every release publishes a checksum list signed with keyless Sigstore (Cosign) and an SPDX software bill of materials per archive. To authenticate the checksum list independently before extracting (Linux `amd64` shown):
 
 ```bash
 set -e
-version=0.0.1
+tag=$(gh release view --repo opus-domini/sator --json tagName --jq .tagName)
+version=${tag#v}
 archive="sator-$version-linux-amd64.tar.gz"
 sums="sator-$version-checksums.txt"
 gh release download "v$version" --repo opus-domini/sator \
@@ -36,32 +70,19 @@ tar -xzf "$archive" sator
 ./sator version --json
 ```
 
-On macOS select `darwin` and your architecture in the archive name. Replace `sha256sum -c -` with `shasum -a 256 -c -`. Stop if either verification fails. [How releases are built](../internals/releasing.md).
+On macOS, substitute `darwin` and your architecture (`arm64` or `amd64`) in `archive`, and use `shasum -a 256 -c -`. Stop immediately if either verification fails. See [Releasing and verification](../internals/releasing.md).
 
 ## Build from source
 
-Clone the repository and use the Go version in `go.mod`.
+Clone Sator and build with the Go version pinned in `go.mod`:
 
 ```bash
 git clone https://github.com/opus-domini/sator.git
 cd sator
 make build
-./bin/sator new orders --api --dry-run --json
+./bin/sator new orders --api --storage --dry-run --json
 ```
 
-Run `make install` to install just the binary, or `./install.sh --from-source` to include shell completions.
+Run `make install` to copy `bin/sator` to `~/.local/bin`, or `./install.sh --from-source` to install the binary and shell completions together.
 
-## Optional workflow
-
-Install [Faber](https://github.com/opus-domini/faber) if you want to add its engineering workflow. Sator checks `faber -C . version --json` and requires schema 3 or newer. From the parent directory, run
-
-```bash
-sator new orders --api --with-faber
-cd orders
-faber check
-faber spec new expire-stale-reservations --compact
-```
-
-If adoption fails after generation, enter the created directory and run the retry command Sator printed. Your starter is already on disk.
-
-For a local Docsify site, run `faber docs init` and `faber docs serve` from the application root. The native documentation check runs directly against the Markdown files.
+**Next:** [Your first project](quickstart.md) · [Go scaffolds and options](../stacks/go.md) · [TypeScript service (preview)](../stacks/typescript.md)

@@ -4,7 +4,7 @@
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/images/logo-light.svg" />
     <img src="docs/assets/images/logo.svg" alt="Sator" width="320" />
   </picture>
-  <p><strong>Generate a project you can build, test and own from the first commit.</strong></p>
+  <p><strong>One-shot Go and TypeScript scaffolds with enforced boundaries, mutation-tested checks, and zero lock-in.</strong></p>
   <p>
     <a href="https://github.com/opus-domini/sator/actions/workflows/ci.yml"><img src="https://github.com/opus-domini/sator/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <a href="https://github.com/opus-domini/sator/releases"><img src="https://img.shields.io/github/v/release/opus-domini/sator" alt="Latest release"></a>
@@ -12,50 +12,129 @@
   </p>
   <p>
     <a href="https://opus-domini.github.io/sator/"><strong>Documentation</strong></a> ·
-    <a href="https://opus-domini.github.io/sator/#/application/stacks">Compare starters</a> ·
+    <a href="https://opus-domini.github.io/sator/#/getting-started/comparison">Compare approaches</a> ·
     <a href="https://opus-domini.github.io/sator/#/reference/cli">CLI reference</a>
   </p>
 </div>
 
-Sator is a CLI for starting applications. Pick a stack, preview the files and generate a repository with its own build, tests, import rules, GitHub Actions and Markdown guides. Your team owns the result. Sator can leave your toolchain after generation.
+Sator is a single Go binary that generates runnable Go projects (stdlib `net/http`, Cobra CLI, SQLite/PostgreSQL/MySQL/MariaDB, embedded Vite + React UI, systemd daemon, or Omarchy plugin) and zero-dependency TypeScript services (preview).
+
+Sator sows Day 0 once and exits. [Faber](https://opus-domini.github.io/faber/) is initialized alongside your code so engineers and AI agents share plain-Markdown specs, plans, and reviews on Day 2+. Your generated application builds, tests, and ships with neither CLI.
+
+## Why
+
+An LLM can scaffold a repository in ten seconds. What breaks on commit one is the structure.
+
+| What breaks first | What Sator puts in the repository |
+|---|---|
+| **Package boundaries.** Domain logic imports `net/http` or a SQL driver by commit three. | `depguard` rules in `.golangci.yml` (Go) and `no-restricted-imports` in `.oxlintrc.json` (TypeScript) reject boundary leaks during `make lint`. |
+| **False-green tests.** A renamed test filter matches zero tests and exits `0`. | `scripts/go-test-nonempty.sh` and `scripts/test-nonempty.mjs` fail whenever no matching test passes or a test is skipped. |
+| **Leaky health checks.** A database outage fails liveness, or `/status` exposes connection strings. | Separate `/livez` (no DB call), `/readyz` (`503` on ping failure), and error-redacted `/api/v1/status` backed by mutation-tested handlers. |
+| **Template-replay lock-in.** Generator updates fight local edits across repositories. | One-shot generation with no update manifest and zero generator dependency in build, test, or CI. |
+
+## What you get
+
+Preview any scaffold before writing files—even before installing Faber:
+
+```console
+$ sator new orders --api --storage --dry-run
+Planned (dry-run) orders (go)
+  Module:       example.com/orders
+  Target:       /home/you/orders
+  Language:     en
+  Capabilities: base, api, storage:sqlite
+  Sator files:  29
+  Workflow:     faber init
+```
+
+```text
+orders/
+├── cmd/orders/main.go                    # Entrypoint wiring store, clock, and graceful shutdown
+├── internal/health/{health,storage}.go   # Transport-free domain report and narrow Pinger port
+├── internal/api/{server,dto}.go          # Stdlib net/http: /livez, /readyz, /api/v1/status
+├── internal/storage/sqlite/store.go      # Pure-Go modernc.org/sqlite adapter + live-DB test hook
+├── internal/contract/docs_test.go        # Rejects broken sidebar links and orphaned docs pages
+├── scripts/go-test-nonempty.sh           # Fails CI if a test filter selects zero passing tests
+├── .golangci.yml                         # 23 linters + depguard rules protecting package layers
+├── .github/workflows/ci.yml              # SHA-pinned GitHub Actions for ci-fast and vuln scan
+├── docs/architecture/adr/                # Initial ADR ready for faber adr check
+├── mise.toml & Makefile                  # Pinned tool versions, ci-fast, ci-full, docs-check
+└── AGENTS.md                             # Repository rules for humans and coding agents
+```
+
+Those import boundaries have teeth. Drop `import "net/http"` into `internal/health/leak.go` and run `make lint`:
+
+```console
+$ make lint
+internal/health/leak.go:3:8: import 'net/http' is not allowed from list 'health-boundary': HTTP belongs in the transport package (depguard)
+import "net/http"
+       ^
+1 issues:
+* depguard: 1
+```
+
+### Composable scaffolds
+
+Run `sator new` in an interactive terminal for the guided wizard, or pass a project name and flags directly:
+
+| Starting point | Command | What it adds |
+|---|---|---|
+| Go base | `sator new demo` | Health domain, 23 linters (`depguard`), docs check, CI, `mise.toml` |
+| Go CLI | `sator new ledger --cli` | Grouped Cobra commands, JSON output, shell completions |
+| Go HTTP + SQL | `sator new orders --api --storage` | Stdlib `net/http` probes + SQLite (`--storage postgres\|mysql\|mariadb` supported) |
+| Go + React UI | `sator new portal --web` | Single Go binary serving an embedded Vite + React + TS SPA (implies `--api`) |
+| Go daemon / plugin | `--daemon`, `--omarchy` | Signal-handled lifecycle + systemd user unit; Omarchy bar plugin (implies `--cli`) |
+| TypeScript · preview | `sator new pulse --stack typescript` | Standalone Node.js HTTP service, 0 runtime deps, Oxlint, compiled-process test |
+
+Need bilingual team documentation? Pass `--docs-lang` and `--specs-lang` (or `--lang pt-BR`) to localize guides and specifications while keeping code, CLI output, and commits in English.
 
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/opus-domini/sator/main/install.sh | bash -s -- --release
+curl -fsSL https://raw.githubusercontent.com/opus-domini/faber/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/opus-domini/sator/main/install.sh | bash
 ```
 
-Available for Linux and macOS on amd64 and arm64. The installer checks the archive digest and writes to `~/.local/bin`. [Inspect the script](install.sh), [verify the signature](docs/getting-started/installation.md#verify-the-signature) or [build from source](docs/getting-started/installation.md#build-from-source).
+Static binaries for Linux and macOS (`amd64` and `arm64`). Each installer checks the release SHA-256 digest, installs to `~/.local/bin`, **never uses `sudo`**, and **never edits shell profiles**. [Inspect the script](install.sh) or [verify the Sigstore signature](https://opus-domini.github.io/sator/#/getting-started/installation?id=verify-the-signature).
 
-## Choose a starter
+Want to inspect a plan before installing Faber? Install Sator alone and run `sator new orders --api --storage --dry-run --json`—previews run without Faber and report `"faber_ready": false` with an install hint. Writing a project requires Faber on `PATH`.
 
-| Start with | Command | What you get |
+## How Sator and Faber fit together
+
+| Owner | Scope | Lifecycle |
 |---|---|---|
-| Go CLI | `sator new ledger --cli` | Cobra commands and shell completions |
-| [Go service](docs/getting-started/quickstart.md) | `sator new orders --api --storage` | HTTP, SQLite and separate liveness and readiness probes |
-| Go with a web UI | `sator new portal --web` | One Go binary serving a React and Vite application |
-| [TypeScript service](docs/getting-started/typescript.md) · preview | `sator new pulse --stack typescript` | Node.js HTTP server, import checks and a compiled service test |
+| **Sator** | Application source, tests, linter boundaries, `Makefile`, CI, starter docs | Runs once at `sator new`, then exits |
+| **[Faber](https://opus-domini.github.io/faber/)** | `.agents/skills/`, `specs/`, `.work/`, `.faber.json` | Initialized by `sator new`; maintained via `faber update` |
+| **Your team** | Every application file, dependency, migration, and Day-2 change | Builds, tests, and ships with native Go or Node.js tools alone |
 
-Prefer a guided setup? Run `sator new` in a terminal. For automation, preview the exact file list with `sator new orders --api --storage --dry-run --json`.
+## What Sator does not do
 
-## Make the first change
+- **No `sator update` or template replay.** After generation, your team owns every file and never reconciles upstream template diffs.
+- **No runtime or CI lock-in.** Generated repositories pass `make ci-fast` and `make ci-full` with neither Sator nor Faber on `PATH`.
+- **No framework, ORM, or cloud lock-in.** Go starters use stdlib `net/http` and direct SQL drivers; TypeScript ships zero runtime npm dependencies.
+- **No replacing Day-2 engineering judgment.** Sator sets the first boundary and check; your team adds new domains, migrations, and rules as requirements evolve.
 
-Start in a parent directory with the [Go prerequisites](docs/getting-started/quickstart.md). The project includes the tool versions in `mise.toml`.
+## Built to be verified
 
-```bash
-sator new flag-service --cli --api --storage
-cd flag-service
-make tidy
-make ci-fast
-make run
-```
+Sator tests its own starters the way it expects generated teams to test theirs: all 64 Go capability combinations are parsed with `go/parser` and verified 1-to-1 against their generated Mermaid architecture diagrams, generated health endpoints are validated against 7 deliberate code mutations, filesystem writes are confined with Go's `os.Root` and reject symlinks, and generated TypeScript apps are tested inside a clean `env -i` environment with neither CLI on `PATH`. See [How Sator works](https://opus-domini.github.io/sator/#/internals/architecture).
 
-In another terminal, run `curl -i http://127.0.0.1:8080/readyz`. Expect HTTP 200 once SQLite is ready.
+## Documentation
 
-[Build a feature](docs/guides/first-feature.md) to see how one expiry rule serves both a CLI and an HTTP endpoint. [Prove the checks work](docs/guides/verification.md) by breaking a link or running a test filter that matches nothing.
+| I want to | Start here |
+|---|---|
+| Decide whether Sator fits my team | [Why Sator?](https://opus-domini.github.io/sator/#/getting-started/why) · [Compare approaches](https://opus-domini.github.io/sator/#/getting-started/comparison) |
+| Install and run a project in 60 seconds | [Install Sator](https://opus-domini.github.io/sator/#/getting-started/installation) · [Your first project](https://opus-domini.github.io/sator/#/getting-started/quickstart) |
+| Explore Go options, architecture, and SQL recipes | [Go scaffolds](https://opus-domini.github.io/sator/#/stacks/go) · [Architecture](https://opus-domini.github.io/sator/#/stacks/go-architecture) · [Recipes](https://opus-domini.github.io/sator/#/stacks/go-recipes) |
+| Try the zero-dependency TypeScript starter | [TypeScript service (preview)](https://opus-domini.github.io/sator/#/stacks/typescript) |
+| Add a feature or prove checks catch regressions | [Build your first feature](https://opus-domini.github.io/sator/#/guides/first-feature) · [Prove your checks fail](https://opus-domini.github.io/sator/#/guides/verification) |
+| Evolve a generated repo or recover `faber init` | [Day-2 ownership and Faber](https://opus-domini.github.io/sator/#/guides/day-two) |
+| Automate generation or read JSON contracts | [CLI and JSON reference](https://opus-domini.github.io/sator/#/reference/cli) |
+| Inspect Sator internals, proofs, and release signing | [How Sator works](https://opus-domini.github.io/sator/#/internals/architecture) · [Releasing](https://opus-domini.github.io/sator/#/internals/releasing) · [ADRs](https://opus-domini.github.io/sator/#/internals/adr/) |
 
-## Working with agents
+## Contributing
 
-`sator new orders --api --with-faber` adds the optional [Faber workflow](https://github.com/opus-domini/faber) using your installed Faber CLI. You can also run `faber init` later. The generated build and tests run independently of both tools.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, review release notes in [CHANGELOG.md](CHANGELOG.md), and report vulnerabilities privately via [SECURITY.md](SECURITY.md).
 
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+## License
+
+[MIT](LICENSE)

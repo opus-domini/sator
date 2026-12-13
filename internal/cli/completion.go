@@ -13,10 +13,11 @@ func newCompletionCmd() *cobra.Command {
 		Use:   "completion [bash|zsh|fish]",
 		Short: "Generate shell completion scripts",
 		Long: "Emit shell completion scripts to stdout for bash, zsh, or fish.\n" +
-			"Run ./install.sh to install the binary and XDG completion files automatically.\n\n" +
+			"The release installer writes XDG completion files automatically, or you can\n" +
+			"redirect stdout to your shell's completion directory.\n\n" +
 			"EXIT CODES:\n" +
 			"  0   Completion script emitted to stdout\n" +
-			"  64  Missing or unsupported shell argument",
+			"  64  Missing or unsupported shell argument (or --json)",
 		Example:   "  sator completion bash\n  sator completion zsh\n  sator completion fish",
 		ValidArgs: []string{"bash", "zsh", "fish"},
 		Args: func(cmd *cobra.Command, args []string) error {

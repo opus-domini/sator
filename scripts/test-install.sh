@@ -13,6 +13,7 @@ unset VERSION REPO INSTALL_DIR INSTALL_COMPLETION
   cd "$work"
   source/sator new orders --api --dry-run --json > preview.json
   grep -q '"dry_run": true' preview.json
+  grep -q '"workflow": "faber"' preview.json
   test ! -e orders
 )
 
