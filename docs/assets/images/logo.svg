@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 32" role="img" aria-labelledby="title description">
+  <title id="title">Sator</title>
+  <desc id="description">Two green leaves emerge from an open blue box beside the geometric Sator wordmark.</desc>
+  <g transform="translate(-1 0)">
+    <path fill="#62EDB0" d="M2 2h7l6 6v7H8L2 9ZM30 2h-7l-6 6v7h7l6-6Z"/>
+    <path fill="#24C8F2" d="M2 14l12 8v9L2 23ZM30 14l-12 8v9l12-8Z"/>
+  </g>
+  <g fill="#E6E6E6" fill-rule="evenodd" transform="translate(42 6)">
+    <path d="M0 0h17v4H4v4h13v12H0v-4h13v-4H0Z"/>
+    <path d="M20 20V0h17v20h-4v-8h-9v8Zm4-16v4h9V4Z"/>
+    <path d="M40 0h17v4h-6.5v16h-4V4H40Z"/>
+    <path d="M60 0h17v20H60Zm4 4v12h9V4Z"/>
+    <path d="M80 20V0h17v12h-4l4 8h-4.5l-4-8H84v8Zm4-16v4h9V4Z"/>
+  </g>
+</svg>
