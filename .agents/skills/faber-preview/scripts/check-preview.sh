@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # Guardrail verifying that an HTML preview lives under .work/tmp/previews/,
-# carries the non-authoritative banner marker, and works 100% offline over file://.
+# carries the non-authoritative banner marker, names its source record, and works
+# 100% offline over file://.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -38,6 +39,10 @@ contains() {
 }
 if ! contains 'data-faber-preview="non-authoritative"'; then
   echo "FAIL: missing required banner marker data-faber-preview=\"non-authoritative\": $abs" >&2
+  exit 1
+fi
+if contains 'specs/[{]YYYY-MM[}]/[{]DD[}]-[{]slug[}]'; then
+  echo "FAIL: the banner still shows the placeholder source. Name the record this preview comes from: $abs" >&2
   exit 1
 fi
 remote="[[:space:]]*=[[:space:]]*[\"']?[[:space:]]*(https?:)?//"

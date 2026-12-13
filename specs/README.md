@@ -20,11 +20,9 @@ specs/{YYYY-MM}/{DD}-{initiative-slug}/
 
 ## Recover the session
 
-Use `faber version --json` to confirm the installed commands. Skills require the matching CLI. Report a missing capability before writing. Use `faber status` to list initiatives and `faber status <id> --json` to inspect one. Check the actual working tree and the authorized scope before acting. A dated ID can start with research alone. Both research and spec creation reuse an existing unique slug. Supply a full ID if dates conflict. Reserve `--date` for a deliberate date choice.
+Run `faber status` to list the initiatives and `faber status <id>` to see where one stands. `faber <command> --help` explains every command. Check the actual working tree and the authorized scope before acting.
 
-Each record supports `new`, `list`, `show` and `check`. Capture the ID printed by `new` or use `kind`, `id` and `path` from `--json`. Use `--dry-run` to preview a write.
-
-Markdown is authoritative. Keep generated markers and numbered headings. Preserve stable ID prefixes, track, review fields and verdict tokens in every language. Write the surrounding text in `project.specs_lang`. A check validates structure only. Read historical files directly and leave their format intact.
+Markdown is authoritative. Keep generated markers and numbered headings. Preserve stable ID prefixes, track, review fields and verdict tokens in every language. A check validates structure only. Read historical files directly and leave their format intact.
 
 ## Rules
 
@@ -33,7 +31,7 @@ Markdown is authoritative. Keep generated markers and numbered headings. Preserv
 3. **Text and versionable diagrams only (no binary media or HTML previews):** `specs/` accepts text only (Markdown, Mermaid, contract snippets). Binary media and HTML previews (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.webm`, `.mp4`, `.pdf`, `.html`, `.htm`) are forbidden under `specs/` and blocked by `specs-no-binaries` in `faber check`. Durable documentation images live in `docs/assets/<topic>/`, and disposable visual previews live in `.work/tmp/previews/<slug>/<view>.html` (never linked from `specs/`; accepted visual decisions must be written back into `spec.md` or `plan.md`).
 4. **No secrets or sensitive data:** everything in `specs/` enters Git history; never include tokens, passwords, private internal URLs, or customer payloads.
 5. **Local workspace:** Keep references in `.work/refs/`. Only `.work/tmp/` is disposable. The entire workspace is gitignored. Run `faber init` on a fresh checkout to prepare local directories. Preserve the local cleanup marker. Never include personal notes in skill inputs or versioned records.
-6. **Language:** write the records in the language configured in the project instructions, when present, and `.faber.json` (`project.specs_lang`; default `en`).
+6. **Language:** a new draft names its language in its header line. Write the record in it, and keep an existing record in the language it already uses.
 7. **Continuity without rewriting history:** future conventions do not relocate past initiatives; all new work follows this contract.
 
 ## Skills
@@ -46,5 +44,5 @@ This `README.md` defines **where records live and how they are organized**. The 
 - [`faber-implement`](../.agents/skills/faber-implement/SKILL.md) -> milestone execution and `plan.md` updates
 - [`faber-review`](../.agents/skills/faber-review/SKILL.md) -> `review.md`
 - [`faber-docs`](../.agents/skills/faber-docs/SKILL.md) -> living documentation and the project’s architecture decision catalog
-- [`faber-preview`](../.agents/skills/faber-preview/SKILL.md) -> *(optional, read-only)* disposable offline HTML preview in `.work/tmp/previews/` before a scope or design approval (accepted decisions are written back to Markdown)
-- [`faber-challenge`](../.agents/skills/faber-challenge/SKILL.md) -> *(optional, read-only)* bounded adversarial review of a hard-to-reverse decision before implementation, summarized in the existing `specs/` record or ADR
+- [`faber-preview`](../.agents/skills/faber-preview/SKILL.md) -> *(optional)* disposable HTML preview in `.work/tmp/previews/`
+- [`faber-challenge`](../.agents/skills/faber-challenge/SKILL.md) -> *(optional)* adversarial review of a decision, summarized in its record

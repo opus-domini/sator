@@ -9,18 +9,18 @@ Act as an independent technical reviewer (ideally in a fresh session/context) to
 
 ## What this skill may write
 
-This skill writes **exclusively** to `specs/{YYYY-MM}/{DD}-{slug}/review.md`. It is strictly read-only across the rest of the repository: never edit product code, tests, `docs/`, `plan.md`, `.faber.json`, commits, or branches.
+This skill writes **exclusively** to the review record that `faber review new` creates. It is strictly read-only across the rest of the repository: never edit product code, tests, `docs/`, `plan.md`, commits, or branches.
 
 ## Ground rules
 
 When invoking this skill:
 
-- read `AGENTS.md` and `.faber.json` when present, `spec.md`, `plan.md`, and the full branch diff (`git diff <base>...HEAD` or specified range);
-- write in the language configured in the project instructions or `.faber.json` (`project.specs_lang` for `specs/`, `project.docs_lang` for `docs/`; default `en`);
+- read the project instructions, `spec.md`, `plan.md`, and the full branch diff (`git diff <base>...HEAD` or specified range);
+- write in the language of the record: a new draft names it in its header line;
 - for uncommitted work, include the relevant tracked and new files and identify the working diff explicitly. Never require a commit solely to perform a review;
 - inspect real source code and tests; never trust checkboxes in `plan.md` at face value;
 - record the starting status and scoped diff. Inspect the commands in the plan and their definitions before running them. Builds can rewrite assets, install dependencies or change lockfiles;
-- isolate verification if a command may affect reviewed files or if unrelated changes are present. Create a detached sibling via `git worktree add --detach ../.worktrees/<repo>/review-<slug> <head>`. Reproduce the scoped changes there, including staged and unstaged content, deletions, new files and modes. Compare the reproduced diff and file contents with the intended scope before testing. A clean HEAD alone cannot verify uncommitted changes;
+- isolate verification if a command may affect reviewed files or if unrelated changes are present. Create a detached worktree as a sibling of the repository at `../.worktrees/<repo>/review-<slug>`, resolved from the repository root. Reproduce the scoped changes there, including staged and unstaged content, deletions, new files and modes. Compare the reproduced diff and file contents with the intended scope before testing. A clean HEAD alone cannot verify uncommitted changes;
 - run the project fast checks only where it can preserve the original checkout. Check the original status and diff again before writing the report. Remove only the disposable worktree you created after inspecting its changes. If the scope cannot be reproduced safely, record the verification gap and withhold approval for any affected criterion. Never discard a contributor's files.
 
 ## What to audit
@@ -55,7 +55,7 @@ A new evaluation starts as `PENDING`. Replace it with one of the three verdicts 
 
 ## Record the independent decision
 
-Use `faber review list` to locate prior audits. Inspect `faber status <id> --json`. For the first audit use `faber review new <id>`. Complete its numbered sections and the Phase, Revision and Verdict lines. Identify the actual diff, commands and outcomes. Keep section headings and the stable tokens in the generated template, even when writing in another language.
+Use `faber review list` to locate prior audits. Inspect `faber status <id>`. For the first audit use `faber review new <id>`. Complete its numbered sections and the Phase, Revision and Verdict lines. Identify the actual diff, commands and outcomes. Keep section headings and the stable tokens in the generated template, even when writing in another language.
 
 - Assess specification, boundaries, correctness, security, test quality and documentation separately. Include source locations, impact, proof and remedy for each issue.
 - Supply one top-level result per criterion, for example `- AC-01: PASS — command and observed result`. Use PASS, FAIL, MISSING or DEFERRED. Name the later phase and completion condition for each deferral. A gap in the current phase prevents approval.

@@ -9,21 +9,20 @@ Turn external or internal references into an evidence-based comparative analysis
 
 This skill is **read-only** over product code. It does not edit source code, does not edit `docs/`, and does not produce an implementation plan.
 
-Before storing anything under `.work/`, confirm that Git ignores it, and stop if it does not. `.work/notes/` belongs to the person: never read it as input or write to it.
+Before the first write under `.work/`, run `faber check` and stop if `work-gitignored` fails. `.work/notes/` belongs to the person: never read it as input or write to it.
 
 ## Ground rules
 
 When invoking this skill:
 
-- read `AGENTS.md` and `.faber.json` when present, and `specs/README.md` completely;
-- write in the language configured in the project instructions or `.faber.json` (`project.specs_lang` for `specs/`, `project.docs_lang` for `docs/`; default `en`);
+- read the project instructions and `specs/README.md`;
+- write in the language of the record: a new draft names it in its header line;
 - work only with references supplied by the user or searches explicitly authorized by the user;
 - separate external facts, local repository facts, trade-offs, and recommendations clearly;
-- store cloned reference repositories and local source summaries exclusively under `.work/refs/` (always gitignored and preserved by workspace cleanup);
+- store cloned reference repositories and local source summaries exclusively under `.work/refs/` (preserved by workspace cleanup);
 - place disposable analysis scripts or temporary outputs exclusively under `.work/tmp/` (cleaned by workspace cleanup);
-- save the report as plain text and Mermaid only in `specs/{YYYY-MM}/{DD}-{slug}/research.md` (no binary media or HTML previews);
+- write only the file `faber research new` creates, as plain text and Mermaid;
 - when competing designs for a hard-to-reverse decision remain contested before you write section 7 (recommendations), optionally invoke `faber-challenge` and copy its decision summary into sections 5 and 7;
-- never commit `.work/`;
 - do not modify source code, `docs/`, commits, or branches.
 
 ## Keep references in `.work/refs/`
@@ -46,4 +45,4 @@ Use `faber research list` to find reports. Use `faber research new <slug>` to st
 
 ## Handoff
 
-Complete the generated sections in the configured language. Run `faber research check <id>` to verify the outline and reference IDs. Evaluate source quality separately. Return the ID, path, strongest contrary evidence, recommendation and remaining uncertainties. A recommendation does not approve scope or design.
+Complete the generated sections. Run `faber research check <id>` to verify the outline and reference IDs. Evaluate source quality separately. Return the ID, path, strongest contrary evidence, recommendation and remaining uncertainties. A recommendation does not approve scope or design.
