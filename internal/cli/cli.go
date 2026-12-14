@@ -190,6 +190,8 @@ func errorCodeAndHint(err error, cmd *cobra.Command) (code, hint string) {
 		return errCodeOperational, "Install or upgrade Faber (schema 3+) from " + scaffold.FaberInstallURL
 	case errors.Is(err, scaffold.ErrFaberInit):
 		return errCodeOperational, "Resolve the reported error, enter the project directory, run the printed faber init command, then verify with `faber check`"
+	case errors.Is(err, scaffold.ErrTargetAdopted):
+		return errCodeOperational, "Choose another --dir: sator new creates a project once, and this one already exists"
 	case errors.Is(err, scaffold.ErrTargetNotEmpty):
 		return errCodeOperational, "Choose an empty --dir or pass --force to overwrite"
 	case errors.Is(err, scaffold.ErrTargetNotDir):

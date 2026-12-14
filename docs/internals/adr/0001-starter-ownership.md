@@ -20,6 +20,6 @@ The initial release let the caller opt into Faber. [ADR 0002](0002-require-faber
 
 ## 4. Consequences
 
-An application builds, tests and ships even after Sator is uninstalled. Improvements to a starter reach new projects; existing teams review and adopt relevant fixes at their own pace. A second generation with `--force` can overwrite matching local paths.
+An application builds, tests and ships even after Sator is uninstalled. Improvements to a starter reach new projects; existing teams review and adopt relevant fixes at their own pace. Sator refuses a directory that already uses Faber, so a project is never generated a second time in place. In a directory that is not a project yet, `--force` can overwrite matching local paths.
 
 [Explore the Go stack](../../stacks/go.md) · [ADR Index](./)

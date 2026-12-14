@@ -28,6 +28,7 @@ var (
 	ErrFaberIncompatible = errors.New("incompatible faber installation")
 	ErrFaberInit         = errors.New("faber initialization failed")
 	ErrTargetNotEmpty    = errors.New("target directory is not empty")
+	ErrTargetAdopted     = errors.New("target directory already uses Faber")
 	ErrTargetNotDir      = errors.New("target path is not a directory")
 	ErrCrossStack        = errors.New("target directory belongs to another stack")
 )
@@ -174,6 +175,12 @@ func ensureTargetReady(targetDir, stack string, force bool) error {
 	}
 	if !info.IsDir() {
 		return fmt.Errorf("%w: target path %s exists and is not a directory", ErrTargetNotDir, targetDir)
+	}
+	// A project is generated once: Faber adopts it at the end of that run.
+	if _, err := os.Lstat(filepath.Join(targetDir, ".faber.json")); err == nil {
+		return fmt.Errorf("%w: %s holds .faber.json", ErrTargetAdopted, targetDir)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("stat %s: %w", filepath.Join(targetDir, ".faber.json"), err)
 	}
 	if force {
 		marker := "package.json"

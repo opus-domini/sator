@@ -97,6 +97,7 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Confined writes reject ancestor and leaf symlinks and write atomically via `os.Root` | `TestSymlinkAndDirectoryDefenses`, `TestWriteFileAtomicAndReadRegularNoSymlink` and `FuzzCleanRel` (`internal/safefs`) |
 | `--dry-run` writes nothing to disk and non-empty targets fail without `--force` | `TestGenerateDryRunDoesNotWriteDisk` and `TestGenerateRefusesNonEmptyDirectoryWithoutForce` (`internal/scaffold`) |
 | `--force` restores executable bits and blocks symlink targets | `TestGenerateForceRestoresExecutableBitAndBlocksSymlink` (`internal/scaffold`) |
+| A directory that already uses Faber is refused before any write, with or without `--force` | `TestGenerateRefusesAdoptedTarget` (`internal/scaffold`) |
 | Real generation runs `faber init` and reports an actionable retry command on initialization failure | `TestFaberInEveryProject` and `TestFaberInitializationFailure` (`internal/scaffold`) |
 | Project names, modules, Go version floors, storage engines and BCP-47 tags are validated and fuzzed | `TestProjectConfigValidationErrors`, `TestProjectConfigStorageEngines`, `TestLanguageNormalizationValidationAndPTBRHelpers` and `FuzzValidate` (`internal/spec`) |
 | `--web` enables `--api` and `--omarchy` enables `--cli` automatically | `TestProjectConfigNormalizeWebEnablesAPI` (`internal/spec`) |

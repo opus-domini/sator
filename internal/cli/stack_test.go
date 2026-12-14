@@ -79,8 +79,22 @@ func TestStackSelection(t *testing.T) {
 	if !strings.Contains(string(stackRead(t, dir, "docs/README.md")), "Executar o serviço") || !strings.Contains(string(stackRead(t, dir, "AGENTS.md")), "`pt-BR`") {
 		t.Fatal("missing localized portal or agent contract")
 	}
-	stackCLI(t, exitGeneric, nil, "new", "service", "--dir", dir, "--force")
+	var again cliErrorEnvelope
+	stackCLI(t, exitGeneric, &again, "new", "service", "--dir", dir, "--force")
+	if !strings.Contains(again.Error.Message, "already uses Faber") || !strings.Contains(again.Error.Hint, "--dir") {
+		t.Fatalf("second generation over a project: %+v", again)
+	}
 	expectAbsent(t, filepath.Join(dir, "go.mod"))
+	foreign := t.TempDir()
+	if err := os.WriteFile(filepath.Join(foreign, "package.json"), []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var cross cliErrorEnvelope
+	stackCLI(t, exitGeneric, &cross, "new", "service", "--dir", foreign, "--force")
+	if !strings.Contains(cross.Error.Message, "another stack") {
+		t.Fatalf("Go over another stack: %+v", cross)
+	}
+	expectAbsent(t, filepath.Join(foreign, "go.mod"))
 	var goWeb scaffold.Result
 	stackCLI(t, exitOK, &goWeb, "new", "portal", "--web", "--dir", dir+"-go", "--dry-run")
 	if goWeb.Project.Stack != spec.StackGo || !goWeb.Project.API || !slices.Contains(goWeb.Files, "web/package.json") || !slices.Contains(goWeb.Files, "go.mod") {
