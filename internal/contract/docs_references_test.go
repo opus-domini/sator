@@ -18,7 +18,7 @@ import (
 	"unicode"
 )
 
-// Docs links follow Docsify 4.13.1 as configured in docs/index.html
+// Docs links follow Docsify 4.13.1 as configured in docs/assets/faber/portal.js
 // (relativePath: true, homepage README.md); the four root Markdown files
 // follow GitHub's rendering.
 
@@ -265,21 +265,24 @@ func (c *docsChecker) checkSidebarSections(name, src string) {
 	}
 }
 
-// docsifyPins are the docs/index.html settings that resolveDocsifyRef and
+// portalLoader holds the Docsify version and the routing mode of the site.
+const portalLoader = "docs/assets/faber/portal.js"
+
+// docsifyPins are the loader settings that resolveDocsifyRef and
 // docsifyHeadingIDs port.
 var docsifyPins = []string{"/docsify@4.13.1/", "relativePath: true"}
 
-// checkDocsifyPins fails when docs/index.html stops loading the Docsify
-// version and routing mode this file ports.
+// checkDocsifyPins fails when the loader stops loading the Docsify version
+// and routing mode this file ports.
 func (c *docsChecker) checkDocsifyPins() {
-	raw, err := fs.ReadFile(c.repo, "docs/index.html")
+	raw, err := fs.ReadFile(c.repo, portalLoader)
 	if err != nil {
-		c.problemf("docs/index.html: %v", err)
+		c.problemf("%s: %v", portalLoader, err)
 		return
 	}
 	for _, pin := range docsifyPins {
 		if !strings.Contains(string(raw), pin) {
-			c.problemf("docs/index.html: %q not found; TestDocsReferences ports Docsify 4.13.1 with relativePath: true, so re-verify resolveDocsifyRef and docsifyHeadingIDs (TestDocsReferencesHeadingIDs) against the new configuration, then update docsifyPins", pin)
+			c.problemf(portalLoader+": %q not found; TestDocsReferences ports Docsify 4.13.1 with relativePath: true, so re-verify resolveDocsifyRef and docsifyHeadingIDs (TestDocsReferencesHeadingIDs) against the new configuration, then update docsifyPins", pin)
 		}
 	}
 }

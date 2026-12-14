@@ -100,7 +100,7 @@ func docsReferencesFixture() map[string]string {
 			"Portal: https://opus-domini.github.io/sator/#/guides/setup?id=setup and [repo](https://github.com/opus-domini/sator/blob/main/CONTRIBUTING.md#tracks--checks).",
 			"External: [Go](https://go.dev) and [mail](mailto:dev@example.com).",
 		}, "\n"),
-		"docs/index.html": "<script>window.$docsify = { relativePath: true };</script>\n<script src=\"https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/docsify.min.js\"></script>\n",
+		"docs/assets/faber/portal.js": "const DOCSIFY = { src: 'https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/docsify.min.js' };\nconst settings = { relativePath: true };\n",
 		"docs/_sidebar.md": strings.Join([]string{
 			"- Get started",
 			"  - [Home](/)",
@@ -275,13 +275,13 @@ func TestDocsReferencesDetectsBreakage(t *testing.T) {
 		},
 		{
 			name: "Docsify configuration drift",
-			file: "docs/index.html",
+			file: "docs/assets/faber/portal.js",
 			edit: func(s string) string {
 				return strings.NewReplacer("relativePath: true", "relativePath: false", "docsify@4.13.1/lib", "docsify@5.0.0/dist").Replace(s)
 			},
 			want: []string{
-				`docs/index.html: "/docsify@4.13.1/" not found`,
-				`docs/index.html: "relativePath: true" not found`,
+				`docs/assets/faber/portal.js: "/docsify@4.13.1/" not found`,
+				`docs/assets/faber/portal.js: "relativePath: true" not found`,
 			},
 		},
 		{
