@@ -26,7 +26,7 @@ flowchart LR
 
 During `sator new`, Sator verifies Faber compatibility, writes your application files, initializes Git (unless `--git-init=false`), and runs `faber init` passing through your `--docs-lang` and `--specs-lang` selections.
 
-Once generation finishes, Sator's job is done. Inside your new repository, verify the workflow and open a specification when you start your first real change:
+Once generation finishes, Sator's job is done. Inside your new repository, verify the workflow and open a spec when you start your first real change:
 
 ```bash
 faber check

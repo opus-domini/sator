@@ -90,7 +90,7 @@ func newNewCmd(stdinIsTTY, stdoutIsTTY func() bool) *cobra.Command {
 	cmd.Flags().StringVar(&f.goVersion, "go-version", spec.DefaultGoVersion, "Go pin for go.mod and mise.toml (minimum 1.25, or 1.26 with SQLite)")
 	cmd.Flags().StringVar(&f.lang, "lang", "", "Default BCP-47 language for docs and specs (overrides env vars, defaults to en)")
 	cmd.Flags().StringVar(&f.docsLang, "docs-lang", "", "BCP-47 language for living docs/ (overrides --lang and $SATOR_DOCS_LANG)")
-	cmd.Flags().StringVar(&f.specsLang, "specs-lang", "", "BCP-47 language for specifications (overrides --lang and $SATOR_SPECS_LANG)")
+	cmd.Flags().StringVar(&f.specsLang, "specs-lang", "", "BCP-47 language for specs (overrides --lang and $SATOR_SPECS_LANG)")
 	cmd.Flags().BoolVar(&f.cliCap, "cli", false, "Include grouped Cobra CLI layer")
 	cmd.Flags().BoolVar(&f.apiCap, "api", false, "Include net/http API with /livez, /readyz and /api/v1/status")
 	cmd.Flags().StringVar(&f.storage, "storage", string(spec.StorageNone), "Storage adapter: sqlite, postgres, mysql, mariadb, or none (bare --storage defaults to sqlite)")

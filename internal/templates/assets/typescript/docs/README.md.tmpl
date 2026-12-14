@@ -33,7 +33,7 @@ To browse these guides as a local Docsify site, run `faber docs init` once and t
 flowchart LR
   accTitle: [[if .DocsIsPTBR]]Da decisão à revisão[[else]]From decision to review[[end]]
   accDescr: [[if .DocsIsPTBR]]Uma pessoa aprova o escopo e o plano. A equipe implementa, testa e revisa a mudança.[[else]]A person approves scope and design. The team implements, verifies and reviews the change.[[end]]
-  S("<b>[[if .DocsIsPTBR]]Acordar o escopo[[else]]Agree on scope[[end]]</b><br/>spec.md"):::start
+  S("<b>[[if .DocsIsPTBR]]Acordar o escopo[[else]]Agree on scope[[end]]</b><br/>requirements.md"):::start
   P("<b>[[if .DocsIsPTBR]]Aprovar o plano[[else]]Approve the plan[[end]]</b><br/>plan.md"):::gate
   I("<b>[[if .DocsIsPTBR]]Implementar e testar[[else]]Implement and test[[end]]</b><br/>make ci-fast"):::work
   R("<b>[[if .DocsIsPTBR]]Revisar o resultado[[else]]Review the result[[end]]</b><br/>review.md"):::proof

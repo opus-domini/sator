@@ -30,7 +30,7 @@ Sator uses the Faber workflow itself. Match process depth to the risk of the cha
 | Change | What to do |
 |---|---|
 | Small, local fix or copy tweak | Branch, change, `make ci-fast`, pull request. |
-| Feature, CLI flag or starter behavior change | Write `spec.md`, `plan.md`, implementation and `review.md` under `specs/` (using `faber-*` skills or by hand). |
+| Feature, CLI flag or starter behavior change | Write `requirements.md`, `plan.md`, implementation and `review.md` under `specs/` (using `faber-*` skills or by hand). |
 | New stack or hard-to-reverse contract | Same as above, plus a decision record under `docs/internals/adr/`. |
 
 ## Find the right change

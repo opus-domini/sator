@@ -509,7 +509,7 @@ func TestRenderProjectLocalesDefaultPTBRAndHybrid(t *testing.T) {
 			for _, required := range []string{
 				"Code, comments, CLI, Makefile, commits:** `en`",
 				"Living documentation (`docs/`):** `" + tc.wantDocsLang + "`",
-				"Specifications & plans:** `" + tc.wantSpecsLang + "`",
+				"Specs (`specs/`):** `" + tc.wantSpecsLang + "`",
 			} {
 				if !strings.Contains(agents, required) {
 					t.Errorf("AGENTS.md missing explicit language rule %q:\n%s", required, agents)
