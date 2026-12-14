@@ -6,7 +6,7 @@
 
 - **Code, comments, CLI, Makefile, commits:** `en`
 - **Living documentation (`docs/`):** `en`
-- **Specifications & plans (`specs/`):** `en`
+- **Specs (`specs/`):** `en`
 - **Generated application files (`internal/templates/assets/`):** keep code, CLI copy, Makefile targets and commits in English; localize generated `docs/` and `AGENTS.md` according to the selected `--docs-lang` / `--specs-lang` (`pt-BR` and `pt` supported).
 - **Canonical Faber skills (`.agents/skills/`):** single-source English instructions; keep Faber-managed files outside `internal/templates/assets/`.
 
@@ -54,11 +54,11 @@ Always use `Makefile` targets so local checks match CI identically:
 
 ## SDLC Workflow & Proportionality
 
-Canonical skills live in `.agents/skills/` (`faber-specify`, `faber-research`, `faber-plan`, `faber-implement`, `faber-review`, `faber-docs`, optional `faber-preview` and `faber-challenge`):
+Canonical skills live in `.agents/skills/` (`faber-requirements`, `faber-research`, `faber-plan`, `faber-implement`, `faber-review`, `faber-docs`, optional `faber-preview` and `faber-challenge`):
 
 - **Fast track** (small localized bugfix or copy tweak): branch -> implementation + `make ci-fast` -> PR.
-- **Standard track** (feature, CLI flag or starter behavior change): `faber-specify` -> *(human gate)* -> `faber-plan` -> *(human gate)* -> `faber-implement` -> `faber-review` -> `faber-docs` -> PR.
-- **Architectural track** (new stack, cross-cutting boundary or hard-to-reverse contract): standard track with Full Format `spec.md` plus an ADR under `docs/internals/adr/`.
+- **Standard track** (feature, CLI flag or starter behavior change): `faber-requirements` -> *(human gate)* -> `faber-plan` -> *(human gate)* -> `faber-implement` -> `faber-review` -> `faber-docs` -> PR.
+- **Architectural track** (new stack, cross-cutting boundary or hard-to-reverse contract): standard track with Full Format `requirements.md` plus an ADR under `docs/internals/adr/`.
 
 ## Non-Negotiable Quality, Zone, and Evidence Rules
 

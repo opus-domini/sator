@@ -56,7 +56,7 @@ sator new [name] [flags]
 | `--go-version <ver>` | `1.27.5` | Go toolchain pin for `go.mod` and `mise.toml`. Go stack only. |
 | `--lang <tag>` | `$SATOR_LANG` or `en` | Default BCP-47 language for both `docs/` and `specs/`. |
 | `--docs-lang <tag>` | Resolved via [Languages](#languages) | BCP-47 language for living documentation (`docs/`). |
-| `--specs-lang <tag>` | Resolved via [Languages](#languages) | BCP-47 language for Faber initiative records (`specs/`). |
+| `--specs-lang <tag>` | Resolved via [Languages](#languages) | BCP-47 language for Faber specs (`specs/`). |
 
 ### Go capability flags
 
@@ -102,9 +102,9 @@ TypeScript already includes HTTP and rejects all Go-only flags (`--module`, `--g
 
 ## Languages
 
-Code, comments, CLI copy, Makefile targets and commits stay in English (`en`). Documentation (`docs/`) and initiative specifications (`specs/`) resolve independently from the first source that has a value, matching Faber's precedence:
+Code, comments, CLI copy, Makefile targets and commits stay in English (`en`). Documentation (`docs/`) and specs (`specs/`) resolve independently from the first source that has a value, matching Faber's precedence:
 
-| Order | Documentation (`docs_lang`) | Initiative records (`specs_lang`) |
+| Order | Documentation (`docs_lang`) | Specs (`specs_lang`) |
 |---|---|---|
 | 1 | `--docs-lang` | `--specs-lang` |
 | 2 | `--lang` | `--lang` |
@@ -254,7 +254,7 @@ Failures with `--json` print a single object on stdout with `ok: false` and leav
 | `SATOR_AUTHOR` | Default `--author` value. |
 | `SATOR_LANG` | Fallback BCP-47 language for both docs and specs. |
 | `SATOR_DOCS_LANG` | Fallback BCP-47 language for living documentation (`docs/`). |
-| `SATOR_SPECS_LANG` | Fallback BCP-47 language for initiative specifications (`specs/`). |
+| `SATOR_SPECS_LANG` | Fallback BCP-47 language for specs (`specs/`). |
 | `SATOR_NON_INTERACTIVE` | Set to `1`, `true`, `yes` or `on` to disable automatic wizard prompts. |
 | `CI` | Any truthy value disables automatic wizard prompts. |
 

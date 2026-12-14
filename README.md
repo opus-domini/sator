@@ -86,7 +86,7 @@ Run `sator new` in an interactive terminal for the guided wizard, or pass a proj
 | Go daemon / plugin | `--daemon`, `--omarchy` | Signal-handled lifecycle + systemd user unit; Omarchy bar plugin (implies `--cli`) |
 | TypeScript · preview | `sator new pulse --stack typescript` | Standalone Node.js HTTP service, 0 runtime deps, Oxlint, compiled-process test |
 
-Need bilingual team documentation? Pass `--docs-lang` and `--specs-lang` (or `--lang pt-BR`) to localize guides and specifications while keeping code, CLI output, and commits in English.
+Need bilingual team documentation? Pass `--docs-lang` and `--specs-lang` (or `--lang pt-BR`) to localize guides and specs while keeping code, CLI output, and commits in English.
 
 ## Install
 
