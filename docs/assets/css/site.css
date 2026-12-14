@@ -1,0 +1,5 @@
+/* The colors of this site. The theme of the portal declares the variables. */
+:root {
+  --accent: #34d399;
+  --accent-hover: #6ee7b7;
+}

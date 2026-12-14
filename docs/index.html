@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+<!-- This file belongs to the team: Faber creates it once and never rewrites it.
+     The files under assets/faber/ belong to Faber: `faber update` replaces them. -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -16,13 +18,10 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://opus-domini.github.io/sator/assets/images/og-image.png">
   <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400..700&display=swap">
-  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/faber/theme.css">
+  <link rel="stylesheet" href="assets/css/site.css">
 </head>
 <body>
-  <button type="button" class="skip-content">Skip to content</button>
   <noscript>
     <p class="noscript-message">This site renders its pages with JavaScript. The same pages are Markdown files in the <a href="https://github.com/opus-domini/sator/tree/main/docs">docs folder on GitHub</a>.</p>
   </noscript>
@@ -31,43 +30,9 @@
     window.$docsify = {
       name: 'Sator',
       logo: './assets/images/logo.svg',
-      repo: 'https://github.com/opus-domini/sator',
-      homepage: 'README.md',
-      loadSidebar: true,
-      alias: {
-        '/.*/_sidebar.md': '/_sidebar.md'
-      },
-      subMaxLevel: 2,
-      auto2top: true,
-      topMargin: 56,
-      relativePath: true,
-      requestHeaders: { 'Cache-Control': 'no-cache' },
-      search: {
-        namespace: 'sator',
-        paths: 'auto',
-        depth: 3,
-        placeholder: 'Search documentation',
-        noData: 'No results found'
-      },
-      copyCode: {
-        buttonText: 'Copy',
-        errorText: 'Error',
-        successText: 'Copied'
-      }
+      repo: 'https://github.com/opus-domini/sator'
     };
   </script>
-  <script src="assets/js/mermaid.js"></script>
-  <script src="assets/js/sidebar.js"></script>
-  <script src="assets/js/copy-code.js"></script>
-  <script src="assets/js/zoom-image.js"></script>
-  <script src="assets/js/search.js"></script>
-  <script src="assets/js/adr.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/docsify.min.js" integrity="sha384-KaHhgnx/OTLoJ4J33SSJsF4x1pk4I7q3s5ZOfIDHJYl6IG7Oyn2vNDsHiWJe46fD" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-bash.min.js" integrity="sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-go.min.js" integrity="sha384-YxCco6ByOY5rJ3jD18514fa8w5so07zigIyV6tZa3CWSE5vYrbDSuFkZ5zOknnZ6" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-json.min.js" integrity="sha384-RhrmFFMb0ZCHImjFMpR/UE3VEtIVTCtNrtKQqXCzqXZNJala02N3UbVhi+qzw3CY" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-toml.min.js" integrity="sha384-Uh6n44GRSQeQSMIIfAjlbqojWR7F5KALTHNsspuLDrNCsXpDPRdZbJ5A42AP/cA4" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-typescript.min.js" integrity="sha384-PeOqKNW/piETaCg8rqKFy+Pm6KEk7e36/5YZE5XO/OaFdO+/Aw3O8qZ9qDPKVUgx" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-yaml.min.js" integrity="sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8" crossorigin="anonymous"></script>
+  <script src="assets/faber/portal.js"></script>
 </body>
 </html>
