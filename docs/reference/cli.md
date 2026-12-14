@@ -18,7 +18,7 @@ Every command prints its own help with `--help`. This page documents all command
 | Exit code | Meaning |
 |---|---|
 | `0` | Command succeeded (including `--dry-run` previews). |
-| `1` | Operational failure: missing or incompatible Faber on a real write, `faber init` failure, non-empty target without `--force`, cross-stack `--force` conflict, aborted wizard or I/O error. |
+| `1` | Operational failure: missing or incompatible Faber on a real write, `faber init` failure, target that already uses Faber, non-empty target without `--force`, cross-stack `--force` conflict, aborted wizard or I/O error. |
 | `64` | Invalid usage: unknown command, invalid flag, bad project name, invalid module path, unsupported storage engine, Go version below floor, incompatible flag combination or invalid language tag. |
 
 ## Commands
@@ -41,9 +41,9 @@ sator new [name] [flags]
 | Flag | Default | Effect |
 |---|---|---|
 | `--stack <name>` | `go` | Project stack: `go` or `typescript` (preview, standalone Node.js HTTP service). |
-| `--dir <path>` | `./<name>` | Target directory. Rejected if non-empty unless `--force` is passed. |
+| `--dir <path>` | `./<name>` | Target directory. Rejected if non-empty unless `--force` is passed, and always rejected when it already uses Faber (holds `.faber.json`): a project is generated once. |
 | `--git-init` | `true` | Run `git init -b main` when `.git` does not already exist. Pass `--git-init=false` to skip. |
-| `--force` | `false` | Allow overwriting matching paths in a non-empty directory. Never overwrites across stacks (blocks Go over `package.json` and TypeScript over `go.mod`). |
+| `--force` | `false` | Allow overwriting matching paths in a non-empty directory that is not a project yet. Never overwrites across stacks (blocks Go over `package.json` and TypeScript over `go.mod`) and never writes into a directory that already uses Faber. |
 | `--dry-run` | `false` | Validate inputs, compute planned files and soft-probe Faber without touching disk. |
 
 ### Metadata and language flags

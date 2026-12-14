@@ -19,7 +19,7 @@ Six `depguard` rules in `.golangci.yml` enforce the package boundaries below on 
 - `internal/safefs/`: confined file I/O using `os.OpenRoot`, ancestor/leaf symlink rejection and atomic temp-file rename. **Stdlib leaf package.**
 - `internal/spec/`: pure domain config, defaults, naming/module/Go-version/storage/BCP-47 validation. **Leaf package** (never imports `cli`, `safefs`, `templates`, `scaffold` or `cobra`).
 - `internal/templates/`: embedded Go and TypeScript starter templates (`[[ ]]` delimiters, `missingkey=error`, `go/format.Source`, 64-combo AST-vs-Mermaid verification). Never imports `cli`, `scaffold` or `cobra`.
-- `internal/scaffold/`: target readiness, cross-stack `--force` refusal, confined writes, optional `git init` and Faber compatibility probe / `faber init` handoff. Never imports `cli` or `cobra`.
+- `internal/scaffold/`: target readiness, refusal of a target that already uses Faber, cross-stack `--force` refusal, confined writes, optional `git init` and Faber compatibility probe / `faber init` handoff. Never imports `cli` or `cobra`.
 - `internal/cli/`: Cobra command tree, persistent `--json`, TTY wizard on stderr, human/JSON formatting and exit codes (`0`, `1`, `64`).
 - `internal/contract/`: repository-wide Docsify `docs/_sidebar.md` integrity (`TestDocsSidebar`) and link/anchor/test-citation/claims-table verification (`TestDocsReferences`).
 

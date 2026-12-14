@@ -1,8 +1,10 @@
 package scaffold_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -71,6 +73,41 @@ func TestGenerateRefusesNonEmptyDirectoryWithoutForce(t *testing.T) {
 	}
 }
 
+func TestGenerateRefusesAdoptedTarget(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "once")
+	cfg := spec.Default("once")
+	cfg.GitInit = false
+	if _, err := scaffold.Generate(t.Context(), cfg, scaffold.Options{TargetDir: target}); err != nil {
+		t.Fatalf("first generation: %v", err)
+	}
+
+	edited := []byte("edited by the team\n")
+	readme := filepath.Join(target, "README.md")
+	if err := os.WriteFile(readme, edited, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := os.ReadFile(filepath.Join(target, ".faber.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, opts := range map[string]scaffold.Options{
+		"plain":   {TargetDir: target},
+		"force":   {TargetDir: target, Force: true},
+		"dry run": {TargetDir: target, Force: true, DryRun: true},
+	} {
+		if _, err := scaffold.Generate(t.Context(), cfg, opts); !errors.Is(err, scaffold.ErrTargetAdopted) {
+			t.Fatalf("%s: got %v, want ErrTargetAdopted", name, err)
+		}
+	}
+	if got, err := os.ReadFile(readme); err != nil || !bytes.Equal(got, edited) {
+		t.Fatalf("a refused generation rewrote README.md: %v %q", err, got)
+	}
+	if got, err := os.ReadFile(filepath.Join(target, ".faber.json")); err != nil || !bytes.Equal(got, manifest) {
+		t.Fatalf("a refused generation changed .faber.json: %v", err)
+	}
+}
+
 func TestGenerateRejectsInvalidConfig(t *testing.T) {
 	cfg := spec.ProjectConfig{Name: "../bad"}
 	if _, err := scaffold.Generate(context.Background(), cfg, scaffold.Options{TargetDir: t.TempDir()}); err == nil {
@@ -107,15 +144,12 @@ func TestGenerateForceRestoresExecutableBitAndBlocksSymlink(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("untouched"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	symlinkTarget := filepath.Join(target, "AGENTS.md")
-	if err := os.Remove(symlinkTarget); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(outside, symlinkTarget); err != nil {
+	symlinkTarget := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(symlinkTarget, "AGENTS.md")); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := scaffold.Generate(context.Background(), cfg, scaffold.Options{TargetDir: target, Force: true}); err == nil {
+	if _, err := scaffold.Generate(context.Background(), cfg, scaffold.Options{TargetDir: symlinkTarget, Force: true}); err == nil {
 		t.Fatal("expected Generate to reject overwriting symlink")
 	}
 	got, err := os.ReadFile(outside)
