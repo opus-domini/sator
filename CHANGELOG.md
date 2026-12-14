@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.3](https://github.com/opus-domini/sator/compare/v0.0.2...v0.0.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **scaffold:** refuse a target that already uses Faber ([#10](https://github.com/opus-domini/sator/issues/10)) ([839de9f](https://github.com/opus-domini/sator/commit/839de9fbff0de9dbf4350d1e684637af66e7784e))
+* **templates:** use the words of Faber 0.2.0 in generated projects ([#12](https://github.com/opus-domini/sator/issues/12)) ([09a4914](https://github.com/opus-domini/sator/commit/09a491452041ea100bf8fad5b9aa829219f183e6))
+
 ## [0.0.2](https://github.com/opus-domini/sator/compare/v0.0.1...v0.0.2) (2026-12-13)
 
 Every scaffold now initializes the [Faber engineering workflow](https://opus-domini.github.io/faber/) automatically while `--dry-run` previews run without Faber on `PATH`.
