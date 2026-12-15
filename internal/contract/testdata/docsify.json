@@ -1,0 +1,288 @@
+{
+  "headings": [
+    {
+      "name": "code spans lose their punctuation",
+      "headings": ["ADR 0002: `.faber.json` Manifest and Safe Evolution (`faber update`)"],
+      "docsify": ["adr-0002-faberjson-manifest-and-safe-evolution-faber-update"],
+      "github": ["adr-0002-faberjson-manifest-and-safe-evolution-faber-update"]
+    },
+    {
+      "name": "leading digit gets an underscore in Docsify only",
+      "headings": ["3. Adopt an Existing Repository"],
+      "docsify": ["_3-adopt-an-existing-repository"],
+      "github": ["3-adopt-an-existing-repository"]
+    },
+    {
+      "name": "leading digit before a hyphen",
+      "headings": ["3-Way SHA-256 Decision Tree"],
+      "docsify": ["_3-way-sha-256-decision-tree"],
+      "github": ["3-way-sha-256-decision-tree"]
+    },
+    {
+      "name": "path in a code span",
+      "headings": ["Why `internal/cli/style.go` (Zero-Dep ANSI) over a TUI Framework"],
+      "docsify": ["why-internalclistylego-zero-dep-ansi-over-a-tui-framework"],
+      "github": ["why-internalclistylego-zero-dep-ansi-over-a-tui-framework"]
+    },
+    {
+      "name": "a hyphen after a space leaves two hyphens",
+      "headings": ["5. Using `faber -C path`, Running `faber check`, and `NO_COLOR`"],
+      "docsify": ["_5-using-faber--c-path-running-faber-check-and-no_color"],
+      "github": ["5-using-faber--c-path-running-faber-check-and-no_color"]
+    },
+    {
+      "name": "an em dash between two words leaves two hyphens",
+      "headings": ["ADR 0009 — The portal has two owners"],
+      "docsify": ["adr-0009--the-portal-has-two-owners"],
+      "github": ["adr-0009--the-portal-has-two-owners"]
+    },
+    {
+      "name": "each space becomes a hyphen",
+      "headings": ["Two  Spaces and\tOne Tab"],
+      "docsify": ["two--spaces-and-one-tab"]
+    },
+    {
+      "name": "dotted section number",
+      "headings": ["2.1 Unified Local Workspace (`.work/`) and 3-Bucket Artifact Policy"],
+      "docsify": ["_21-unified-local-workspace-work-and-3-bucket-artifact-policy"],
+      "github": ["21-unified-local-workspace-work-and-3-bucket-artifact-policy"]
+    },
+    {
+      "name": "underscore and equals sign inside a code span",
+      "headings": ["3. Manifest Records `SHA` Digests and `schema_version = 3`"],
+      "docsify": ["_3-manifest-records-sha-digests-and-schema_version--3"],
+      "github": ["3-manifest-records-sha-digests-and-schema_version--3"]
+    },
+    {
+      "name": "hash sign in text",
+      "headings": ["1. Reading `faber check` or Record Checks for Rule #1"],
+      "docsify": ["_1-reading-faber-check-or-record-checks-for-rule-1"],
+      "github": ["1-reading-faber-check-or-record-checks-for-rule-1"]
+    },
+    {
+      "name": "asterisk in a code span",
+      "headings": ["Run Focused Tests and Every Native `Fuzz*` Target"],
+      "docsify": ["run-focused-tests-and-every-native-fuzz-target"],
+      "github": ["run-focused-tests-and-every-native-fuzz-target"]
+    },
+    {
+      "name": "ampersand goes away",
+      "headings": ["Workflow & Proportionality Tracks"],
+      "docsify": ["workflow--proportionality-tracks"],
+      "github": ["workflow--proportionality-tracks"]
+    },
+    {
+      "name": "parenthesized count",
+      "headings": ["Widgets (3 Rules)"],
+      "docsify": ["widgets-3-rules"],
+      "github": ["widgets-3-rules"]
+    },
+    {
+      "name": "angle brackets in a code span are read as a tag",
+      "headings": ["`specs/<slug>` Layout"],
+      "docsify": ["specs-layout"],
+      "github": ["specsslug-layout"]
+    },
+    {
+      "name": "raw HTML tag is stripped",
+      "headings": ["Use <version> Here"],
+      "docsify": ["use--here"],
+      "github": ["use--here"]
+    },
+    {
+      "name": "two signs far apart are read as one tag",
+      "headings": ["When a < b and c > d"],
+      "docsify": ["when-a--d"]
+    },
+    {
+      "name": "an address in angle brackets is read as a tag",
+      "headings": ["Visit <https://example.com> Now"],
+      "docsify": ["visit--now"]
+    },
+    {
+      "name": "quotes go away",
+      "headings": ["Faber's \"Quoted\" CLI"],
+      "docsify": ["fabers-quoted-cli"],
+      "github": ["fabers-quoted-cli"]
+    },
+    {
+      "name": "an entity keeps its name",
+      "headings": ["Already &amp; Encoded"],
+      "docsify": ["already-amp-encoded"],
+      "github": ["already--encoded"]
+    },
+    {
+      "name": "intraword underscores are text",
+      "headings": ["snake_case_name Setting"],
+      "docsify": ["snake_case_name-setting"],
+      "github": ["snake_case_name-setting"]
+    },
+    {
+      "name": "underscores of emphasis stay and asterisks go",
+      "headings": ["_Emphasis_ and __Strong__ and **Bold** Words"],
+      "docsify": ["_emphasis_-and-__strong__-and-bold-words"],
+      "github": ["emphasis-and-strong-and-bold-words"]
+    },
+    {
+      "name": "an escaped character loses its backslash",
+      "headings": ["Stars \\*Kept\\* Here"],
+      "docsify": ["stars-kept-here"]
+    },
+    {
+      "name": "link keeps its label",
+      "headings": ["See [CLI Commands](/reference/cli.md) Now"],
+      "docsify": ["see-cli-commands-now"],
+      "github": ["see-cli-commands-now"]
+    },
+    {
+      "name": "an image keeps its text",
+      "headings": ["The ![Faber logo](assets/logo.png) Mark"],
+      "docsify": ["the-faber-logo-mark"]
+    },
+    {
+      "name": "a link by reference keeps both names",
+      "headings": ["See [CLI][commands] Now"],
+      "docsify": ["see-clicommands-now"]
+    },
+    {
+      "name": "Docsify id option",
+      "headings": ["Custom Anchor :id=my-anchor", "Twice the Same :id=one-id :id=one-id"],
+      "docsify": ["my-anchor", "one-id"]
+    },
+    {
+      "name": "id options that leave no single value give no id",
+      "headings": ["No Value :id", "Two Values :id=first :id=second", "A Value and None :id=first :id"],
+      "docsify": ["", "", ""]
+    },
+    {
+      "name": "an ignore marker stays in the id",
+      "headings": ["Ignored Sub-Headings {docsify-ignore}", "Ignored in a Comment <!-- {docsify-ignore} -->"],
+      "docsify": ["ignored-sub-headings-docsify-ignore", "ignored-in-a-comment-"]
+    },
+    {
+      "name": "closing hashes and a hash inside a word",
+      "headings": ["Closing Hashes ##", "C# Notes"],
+      "docsify": ["closing-hashes", "c-notes"],
+      "github": ["closing-hashes", "c-notes"]
+    },
+    {
+      "name": "Unicode punctuation and case",
+      "headings": ["Em—Dash “Quotes”", "Ünïcödé Heading", "2024 Roadmap"],
+      "docsify": ["emdash-quotes", "Ünïcödé-heading", "_2024-roadmap"],
+      "github": ["emdash-quotes", "ünïcödé-heading", "2024-roadmap"]
+    },
+    {
+      "name": "duplicate counters differ",
+      "headings": ["Setup", "Setup", "Setup-1", "Setup"],
+      "docsify": ["setup", "setup-1", "setup-1", "setup-2"],
+      "github": ["setup", "setup-1", "setup-1-1", "setup-2"]
+    }
+  ],
+  "links": [
+    {
+      "name": "a page beside this one",
+      "page": "guides/setup.md",
+      "link": "[text](other.md)",
+      "href": "#/guides/other",
+      "file": "guides/other.md"
+    },
+    {
+      "name": "a page beside this one, with a dot",
+      "page": "guides/setup.md",
+      "link": "[text](./other.md)",
+      "href": "#/guides/other",
+      "file": "guides/other.md"
+    },
+    {
+      "name": "a page one directory up",
+      "page": "guides/setup.md",
+      "link": "[text](../reference/cli.md)",
+      "href": "#/reference/cli",
+      "file": "reference/cli.md"
+    },
+    {
+      "name": "a page from the root of the site",
+      "page": "guides/setup.md",
+      "link": "[text](/reference/cli.md)",
+      "href": "#/reference/cli",
+      "file": "reference/cli.md"
+    },
+    {
+      "name": "a page without its extension",
+      "page": "guides/setup.md",
+      "link": "[text](/reference/cli)",
+      "href": "#/reference/cli",
+      "file": "reference/cli.md"
+    },
+    {
+      "name": "a heading after a hash sign",
+      "page": "guides/setup.md",
+      "link": "[text](/reference/cli.md#the-flags)",
+      "href": "#/reference/cli?id=the-flags",
+      "file": "reference/cli.md",
+      "anchor": "the-flags"
+    },
+    {
+      "name": "a heading as the id of the route",
+      "page": "guides/setup.md",
+      "link": "[text](/reference/cli?id=the-flags)",
+      "href": "#/reference/cli?id=the-flags",
+      "file": "reference/cli.md",
+      "anchor": "the-flags"
+    },
+    {
+      "name": "a heading of this page",
+      "page": "guides/setup.md",
+      "link": "[text](#the-steps)",
+      "href": "#/guides/setup?id=the-steps",
+      "file": "guides/setup.md",
+      "anchor": "the-steps"
+    },
+    {
+      "name": "a directory opens its README",
+      "page": "guides/setup.md",
+      "link": "[text](/internals/adr/)",
+      "href": "#/internals/adr/",
+      "file": "internals/adr/README.md"
+    },
+    {
+      "name": "the README of a directory by its name",
+      "page": "guides/setup.md",
+      "link": "[text](/internals/adr/README.md)",
+      "href": "#/internals/adr/README",
+      "file": "internals/adr/README.md"
+    },
+    {
+      "name": "the home page",
+      "page": "guides/setup.md",
+      "link": "[text](/)",
+      "href": "#/",
+      "file": "README.md"
+    },
+    {
+      "name": "a page from the home page",
+      "page": "README.md",
+      "link": "[text](guides/setup.md)",
+      "href": "#/guides/setup",
+      "file": "guides/setup.md"
+    },
+    {
+      "name": "an image beside the page",
+      "page": "guides/setup.md",
+      "link": "![text](assets/shot.png)",
+      "file": "guides/assets/shot.png"
+    },
+    {
+      "name": "an image one directory up",
+      "page": "guides/setup.md",
+      "link": "![text](../assets/shot.png)",
+      "file": "assets/shot.png"
+    },
+    {
+      "name": "an image with a leading slash is still beside the page",
+      "page": "guides/setup.md",
+      "link": "![text](/assets/shot.png)",
+      "file": "guides/assets/shot.png"
+    }
+  ]
+}
