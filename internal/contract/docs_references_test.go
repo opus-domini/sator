@@ -18,9 +18,9 @@ import (
 	"unicode"
 )
 
-// Docs links follow Docsify 4.13.1 as configured in docs/assets/faber/portal.js
-// (relativePath: true, homepage README.md); the four root Markdown files
-// follow GitHub's rendering.
+// Docs links follow the Docsify that docsifyPins names, as the portal loader
+// configures it (relativePath: true, homepage README.md); the four root
+// Markdown files follow GitHub's rendering.
 
 const (
 	portalURL     = "https://opus-domini.github.io/sator"
@@ -79,7 +79,7 @@ type mdDoc struct {
 type mdHeading struct {
 	line  int
 	level int
-	text  string // raw inline Markdown after the '#' marks
+	text  string // the inline Markdown after the '#' marks, as the file writes it
 }
 
 type mdRef struct {
@@ -172,6 +172,11 @@ func checkDocsReferences(repo fs.FS) (docsReferenceReport, error) {
 		doc, readErr := c.doc(p)
 		if readErr != nil {
 			return c.report, readErr
+		}
+		for _, h := range doc.headings {
+			if r, found := docsifyUnported(h.text); found {
+				c.problemf("%s:%d: the heading has %q, whose place in an anchor depends on Unicode tables that this check does not carry; write the heading without it so its id can be checked", p, h.line, r)
+			}
 		}
 		anyRoute := p == "docs/_sidebar.md" || p == "docs/_404.md"
 		for _, ref := range doc.refs {
@@ -269,8 +274,10 @@ func (c *docsChecker) checkSidebarSections(name, src string) {
 const portalLoader = "docs/assets/faber/portal.js"
 
 // docsifyPins are the loader settings that resolveDocsifyRef and
-// docsifyHeadingIDs port.
-var docsifyPins = []string{"/docsify@4.13.1/", "relativePath: true"}
+// docsifyHeadingIDs port. testdata/docsify.json holds the cases that Faber's
+// portal check compiles with that Docsify, so the pin moves together with the
+// file of the Faber release that moves the portal.
+var docsifyPins = []string{"/docsify@5.1.0/", "relativePath: true"}
 
 // checkDocsifyPins fails when the loader stops loading the Docsify version
 // and routing mode this file ports.
@@ -282,7 +289,7 @@ func (c *docsChecker) checkDocsifyPins() {
 	}
 	for _, pin := range docsifyPins {
 		if !strings.Contains(string(raw), pin) {
-			c.problemf(portalLoader+": %q not found; TestDocsReferences ports Docsify 4.13.1 with relativePath: true, so re-verify resolveDocsifyRef and docsifyHeadingIDs (TestDocsReferencesHeadingIDs) against the new configuration, then update docsifyPins", pin)
+			c.problemf(portalLoader+": %q not found; TestDocsReferences ports the Docsify of docsifyPins with relativePath: true, so copy testdata/docsify.json from the Faber release that moved the portal, bring resolveDocsifyRef and docsifyHeadingIDs to its cases, then update docsifyPins", pin)
 		}
 	}
 }
@@ -347,8 +354,8 @@ func (c *docsChecker) verify(doc *mdDoc, ref mdRef, target refTarget, resolveErr
 }
 
 // resolveDocsifyRef resolves a reference in docs/<pageRel> the way Docsify
-// 4.13.1 does with relativePath: true. Pages rendered on any route
-// (_sidebar.md, _404.md) must not depend on the current route.
+// does with relativePath: true. Pages rendered on any route (_sidebar.md,
+// _404.md) must not depend on the current route.
 func resolveDocsifyRef(pageRel string, anyRoute bool, ref mdRef) (refTarget, error) {
 	dest := ref.dest
 	// Docsify treats any href containing ':' or '//' as absolute and leaves it uncompiled.
@@ -774,7 +781,9 @@ func (doc *mdDoc) headingIDs(flavor slugFlavor) map[string]bool {
 // code spans outside fenced code blocks (``` or ~~~, at any indentation, so
 // fences inside list items count), HTML comments, and inline code.
 func parseMarkdown(name, src string) *mdDoc {
-	src = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\t", "    ").Replace(src)
+	src = strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(src)
+	written := strings.Split(src, "\n")
+	src = strings.ReplaceAll(src, "\t", "    ")
 	doc := &mdDoc{path: name}
 	starts := []int{0}
 	for i := range len(src) {
@@ -789,7 +798,7 @@ func parseMarkdown(name, src string) *mdDoc {
 	block := blankFencedCode(src)
 	inline := blankInlineCodeAndComments(block, lineAt, doc)
 	doc.lines = strings.Split(string(block), "\n")
-	doc.scanHeadings()
+	doc.scanHeadings(written)
 	doc.scanRefs(inline, lineAt)
 	return doc
 }
@@ -910,11 +919,18 @@ func codeSpanContent(s string) string {
 }
 
 // scanHeadings collects ATX headings and rejects setext headings, whose ids
-// the checker does not compute.
-func (doc *mdDoc) scanHeadings() {
+// the checker does not compute. A line is a heading by what is left of it
+// outside code and comments, and the text of the heading is what the file
+// writes in that line, with its tabs and its comments: Docsify makes the id
+// from that text.
+func (doc *mdDoc) scanHeadings(written []string) {
 	prev := ""
 	for i, line := range doc.lines {
 		if m := atxHeadingRe.FindStringSubmatch(line); m != nil {
+			if m = atxHeadingRe.FindStringSubmatch(written[i]); m == nil {
+				prev = line
+				continue
+			}
 			text := strings.TrimFunc(m[2], jsIsSpace)
 			if strings.HasSuffix(text, "#") {
 				if trimmed := strings.TrimRight(text, "#"); trimmed == "" || strings.HasSuffix(trimmed, " ") {
@@ -1166,68 +1182,82 @@ var (
 	htmlEntityRe     = regexp.MustCompile(`^&#?\w+;`)
 	stripTagsRe      = regexp.MustCompile(`<[^>]+>`)
 	docsifyConfigRe  = regexp.MustCompile(`(?:^|\s):([\w-]+:?)=?([\w%-]+)?`)
-	dashRunRe        = regexp.MustCompile(`-+`)
+	inlineLinkRe     = regexp.MustCompile(`\[([^\]]+)\]\([^)]+\)`)
 )
 
-// docsifyHeadingIDs ports Docsify 4.13.1: marked renders the heading's inline
-// Markdown to HTML, Docsify's heading renderer removes ":key=value" options and
-// {docsify-ignore} markers, and slugify derives the id with a per-page counter.
+// docsifyHeadingIDs ports the heading renderer of Docsify: the id comes from
+// the heading as the file writes it, marks included, unless the heading names
+// one with an ":id=value" option, and slugify derives it with a per-page
+// counter.
 func docsifyHeadingIDs(headings []mdHeading) []string {
 	seen := map[string]int{}
 	ids := make([]string, len(headings))
 	for i, h := range headings {
 		source, ok := docsifyHeadingSource(h.text)
 		if !ok {
-			continue // slugify(true) returns "" without counting
+			continue // slugify returns "" for what is no string, without counting
 		}
 		ids[i] = docsifySlugify(source, seen)
 	}
 	return ids
 }
 
-// docsifyHeadingSource ports getAndRemoveConfig and the ignore-marker removal
-// in Docsify's heading renderer. ok is false for ":id" with no value.
+// docsifyHeadingSource is the text that the heading renderer gives slugify.
+// Docsify looks for ":id" options in the HTML that marked renders, as
+// getAndRemoveConfig does: one value, even when repeated, is the text. ok is
+// false when the options leave no single value, which is an ":id" without a
+// value or two values that differ.
 func docsifyHeadingSource(text string) (string, bool) {
-	str := renderInlineHTML(text)
-	if str != "" && (str[0] == '\'' || str[0] == '"') {
-		str = str[1:]
-	}
-	if str != "" && (str[len(str)-1] == '\'' || str[len(str)-1] == '"') {
-		str = str[:len(str)-1]
-	}
-	id, hasID := "", false
-	var b strings.Builder
-	last := 0
-	for _, m := range docsifyConfigRe.FindAllStringSubmatchIndex(str, -1) {
-		key := str[m[2]:m[3]]
-		if strings.Contains(key, ":") {
+	const (
+		unset = iota
+		value
+		none
+	)
+	state, id := unset, ""
+	rendered := renderInlineHTML(text)
+	for _, m := range docsifyConfigRe.FindAllStringSubmatchIndex(rendered, -1) {
+		if rendered[m[2]:m[3]] != "id" {
 			continue
 		}
-		if key == "id" {
-			hasID = true
-			if m[4] >= 0 {
-				id = strings.ReplaceAll(str[m[4]:m[5]], "&quot;", "")
-			}
+		switch {
+		case m[4] < 0:
+			state = none
+		case state == unset:
+			state, id = value, rendered[m[4]:m[5]]
+		case state != value || rendered[m[4]:m[5]] != id:
+			state = none
 		}
-		b.WriteString(str[last:m[0]])
-		last = m[1]
 	}
-	b.WriteString(str[last:])
-	str = strings.TrimFunc(b.String(), jsIsSpace)
-	for _, marker := range []string{"<!-- {docsify-ignore} -->", "{docsify-ignore}", "<!-- {docsify-ignore-all} -->", "{docsify-ignore-all}"} {
-		str = strings.Replace(str, marker, "", 1)
+	switch state {
+	case value:
+		return id, true
+	case none:
+		return "", false
 	}
-	if hasID {
-		return id, id != ""
-	}
-	return str, true
+	return text, true
 }
 
-// docsifySlugify ports slugify from Docsify 4.13.1, including its duplicate
-// counter: a repeated slug gets -1, -2, ..., and the suffixed slug is not
-// itself recorded.
+// docsifyUnported returns the first character of a heading that keeps
+// docsifySlugify from giving its id. Docsify normalizes the text and removes
+// emoji by Unicode tables that this check does not carry, so the port answers
+// for ASCII, for the Latin letters with their accents and for the punctuation
+// that Docsify removes.
+func docsifyUnported(text string) (rune, bool) {
+	for _, r := range text {
+		if r > unicode.MaxASCII && !docsifyPunct(r) && (r < 0x00C0 || r > 0x024F || r == '×' || r == '÷') {
+			return r, true
+		}
+	}
+	return 0, false
+}
+
+// docsifySlugify ports slugify from Docsify, including its duplicate counter:
+// a repeated slug gets -1, -2, ..., and the suffixed slug is not itself
+// recorded. A link keeps its label, a tag goes away, each space becomes a
+// hyphen and a run of hyphens stays as it is.
 func docsifySlugify(s string, seen map[string]int) string {
 	s = strings.TrimFunc(s, jsIsSpace)
+	s = inlineLinkRe.ReplaceAllString(s, "$1")
 	s = strings.Map(func(r rune) rune {
 		if r >= 'A' && r <= 'Z' {
 			return r + ('a' - 'A')
@@ -1244,7 +1274,6 @@ func docsifySlugify(s string, seen map[string]int) string {
 		}
 		return r
 	}, s)
-	s = dashRunRe.ReplaceAllString(s, "-")
 	if s != "" && s[0] >= '0' && s[0] <= '9' {
 		s = "_" + s
 	}
@@ -1301,8 +1330,12 @@ func githubHeadingIDs(headings []mdHeading) []string {
 	return ids
 }
 
-// renderInlineHTML renders heading text the way marked (bundled in Docsify
-// 4.13.1) does, to the extent that changes the resulting slug.
+// renderInlineHTML renders heading text the way marked, which Docsify
+// bundles, does, to the extent that changes GitHub's slug or the options that
+// Docsify reads in a heading: code spans and
+// text are HTML-escaped, raw HTML passes through, links keep their rendered
+// label, images and '_' emphasis delimiters vanish. '*' emphasis is left as
+// text because GitHub's slug and the options Docsify reads do not depend on it.
 func renderInlineHTML(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); {

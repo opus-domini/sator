@@ -1,78 +1,113 @@
 package contract_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// TestDocsReferencesHeadingIDs pins both Docsify 4.13.1 and GitHub heading sluggers.
-func TestDocsReferencesHeadingIDs(t *testing.T) {
-	cases := []struct {
-		name     string
-		headings []string
-		docsify  []string
-		github   []string
-	}{
-		{
-			name:     "code spans lose their punctuation",
-			headings: []string{"ADR 0003: Confined Writes (`os.OpenRoot`)"},
-			docsify:  []string{"adr-0003-confined-writes-osopenroot"},
-			github:   []string{"adr-0003-confined-writes-osopenroot"},
-		},
-		{
-			name:     "leading digit gets an underscore in Docsify only",
-			headings: []string{"1. Context"},
-			docsify:  []string{"_1-context"},
-			github:   []string{"1-context"},
-		},
-		{
-			name:     "ampersand becomes amp in Docsify",
-			headings: []string{"Reference & Inside Sator"},
-			docsify:  []string{"reference-amp-inside-sator"},
-			github:   []string{"reference--inside-sator"},
-		},
-		{
-			name:     "Docsify collapses hyphen runs and GitHub does not",
-			headings: []string{"Using `sator new --dry-run`"},
-			docsify:  []string{"using-sator-new-dry-run"},
-			github:   []string{"using-sator-new---dry-run"},
-		},
-		{
-			name:     "intraword underscores are text",
-			headings: []string{"faber_ready Field"},
-			docsify:  []string{"faber_ready-field"},
-			github:   []string{"faber_ready-field"},
-		},
-		{
-			name:     "Docsify id option and ignore marker",
-			headings: []string{"Custom Anchor :id=my-anchor", "Ignored Heading {docsify-ignore}"},
-			docsify:  []string{"my-anchor", "ignored-heading"},
-			github:   []string{"custom-anchor-idmy-anchor", "ignored-heading-docsify-ignore"},
-		},
-		{
-			name:     "duplicate counters differ",
-			headings: []string{"Setup", "Setup", "Setup-1", "Setup"},
-			docsify:  []string{"setup", "setup-1", "setup-1", "setup-2"},
-			github:   []string{"setup", "setup-1", "setup-1-1", "setup-2"},
-		},
+// docsifyCases are the edge cases of the two ports. testdata/docsify.json is
+// the file of Faber 0.4.0, whose portal check compiles each case with the
+// Docsify that the loader names and compares what it gives with the file.
+type docsifyCases struct {
+	Headings []struct {
+		Name     string   `json:"name"`
+		Headings []string `json:"headings"`
+		Docsify  []string `json:"docsify"`
+		GitHub   []string `json:"github"` // absent when the case is about Docsify alone
+	} `json:"headings"`
+	Links []struct {
+		Name   string `json:"name"`
+		Page   string `json:"page"`
+		Link   string `json:"link"`
+		Href   string `json:"href"` // what Docsify writes for a link, absent for an image
+		File   string `json:"file"`
+		Anchor string `json:"anchor"`
+	} `json:"links"`
+}
+
+func readDocsifyCases(t *testing.T) docsifyCases {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/docsify.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
+	var cases docsifyCases
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&cases); err != nil {
+		t.Fatalf("testdata/docsify.json: %v", err)
+	}
+	if len(cases.Headings) == 0 || len(cases.Links) == 0 {
+		t.Fatalf("testdata/docsify.json has %d heading cases and %d link cases", len(cases.Headings), len(cases.Links))
+	}
+	return cases
+}
+
+// TestDocsReferencesHeadingIDs pins both slug functions. The Docsify column is
+// what the portal check reads in a browser.
+func TestDocsReferencesHeadingIDs(t *testing.T) {
+	for _, tc := range readDocsifyCases(t).Headings {
+		t.Run(tc.Name, func(t *testing.T) {
 			src := ""
-			for _, h := range tc.headings {
+			for _, h := range tc.Headings {
 				src += "## " + h + "\n\n"
 			}
 			doc := parseMarkdown("case.md", src)
-			if len(doc.headings) != len(tc.headings) {
-				t.Fatalf("parsed %d headings, want %d", len(doc.headings), len(tc.headings))
+			if len(doc.headings) != len(tc.Headings) {
+				t.Fatalf("parsed %d headings, want %d", len(doc.headings), len(tc.Headings))
 			}
-			if got := docsifyHeadingIDs(doc.headings); !slices.Equal(got, tc.docsify) {
-				t.Errorf("Docsify ids = %q, want %q", got, tc.docsify)
+			for _, h := range doc.headings {
+				if r, found := docsifyUnported(h.text); found {
+					t.Fatalf("the port does not answer for %q in %q", r, h.text)
+				}
 			}
-			if got := githubHeadingIDs(doc.headings); !slices.Equal(got, tc.github) {
-				t.Errorf("GitHub ids = %q, want %q", got, tc.github)
+			if got := docsifyHeadingIDs(doc.headings); !slices.Equal(got, tc.Docsify) {
+				t.Errorf("Docsify ids = %q, want %q", got, tc.Docsify)
+			}
+			if tc.GitHub == nil {
+				return
+			}
+			if got := githubHeadingIDs(doc.headings); !slices.Equal(got, tc.GitHub) {
+				t.Errorf("GitHub ids = %q, want %q", got, tc.GitHub)
+			}
+		})
+	}
+}
+
+// TestDocsReferencesLinkTargets pins the file and the heading that a link or
+// an image of a page reaches, and that the address Docsify writes for the
+// link reaches the same ones.
+func TestDocsReferencesLinkTargets(t *testing.T) {
+	for _, tc := range readDocsifyCases(t).Links {
+		t.Run(tc.Name, func(t *testing.T) {
+			doc := parseMarkdown("docs/"+tc.Page, tc.Link+"\n")
+			if len(doc.refs) != 1 || len(doc.problems) != 0 {
+				t.Fatalf("parsed %d references with problems %q, want one reference", len(doc.refs), doc.problems)
+			}
+			want := refTarget{file: "docs/" + tc.File, anchor: tc.Anchor}
+			if doc.refs[0].kind == refLink {
+				want.flavor = docsifySlugs
+			}
+			got, err := resolveDocsifyRef(tc.Page, false, doc.refs[0])
+			if err != nil || got != want {
+				t.Errorf("%s on %s reaches %+v (%v), want %+v", tc.Link, tc.Page, got, err, want)
+			}
+			if (tc.Href == "") != (doc.refs[0].kind == refImage) {
+				t.Fatalf("a link names the address Docsify writes for it and an image names none: %q", tc.Href)
+			}
+			if tc.Href == "" {
+				return
+			}
+			route, found := strings.CutPrefix(tc.Href, "#")
+			if !found {
+				t.Fatalf("the address %q does not start with #", tc.Href)
+			}
+			if got, err := resolveDocsifyRoute(route); err != nil || got != want {
+				t.Errorf("the address %s reaches %+v (%v), want %+v", tc.Href, got, err, want)
 			}
 		})
 	}
@@ -100,7 +135,7 @@ func docsReferencesFixture() map[string]string {
 			"Portal: https://opus-domini.github.io/sator/#/guides/setup?id=setup and [repo](https://github.com/opus-domini/sator/blob/main/CONTRIBUTING.md#tracks--checks).",
 			"External: [Go](https://go.dev) and [mail](mailto:dev@example.com).",
 		}, "\n"),
-		"docs/assets/faber/portal.js": "const DOCSIFY = { src: 'https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/docsify.min.js' };\nconst settings = { relativePath: true };\n",
+		"docs/assets/faber/portal.js": "const DOCSIFY = { src: 'https://cdn.jsdelivr.net/npm/docsify@5.1.0/dist/docsify.min.js' };\nconst settings = { relativePath: true };\n",
 		"docs/_sidebar.md": strings.Join([]string{
 			"- Get started",
 			"  - [Home](/)",
@@ -277,10 +312,10 @@ func TestDocsReferencesDetectsBreakage(t *testing.T) {
 			name: "Docsify configuration drift",
 			file: "docs/assets/faber/portal.js",
 			edit: func(s string) string {
-				return strings.NewReplacer("relativePath: true", "relativePath: false", "docsify@4.13.1/lib", "docsify@5.0.0/dist").Replace(s)
+				return strings.NewReplacer("relativePath: true", "relativePath: false", "docsify@5.1.0/", "docsify@5.2.0/").Replace(s)
 			},
 			want: []string{
-				`docs/assets/faber/portal.js: "/docsify@4.13.1/" not found`,
+				`docs/assets/faber/portal.js: "/docsify@5.1.0/" not found`,
 				`docs/assets/faber/portal.js: "relativePath: true" not found`,
 			},
 		},
@@ -289,6 +324,30 @@ func TestDocsReferencesDetectsBreakage(t *testing.T) {
 			file: "docs/guides/setup.md",
 			edit: func(s string) string { return s + "\n\nUnderlined\n---\n" },
 			want: []string{"setext heading underline"},
+		},
+		{
+			name: "a line that is a heading only once its comment is blanked",
+			file: "docs/guides/setup.md",
+			edit: func(s string) string { return s + "\n\n#<!-- note -->Tight\n\n[tight](#tight)\n" },
+			want: []string{`docs/guides/setup.md has no heading with Docsify id "tight"`},
+		},
+		{
+			name: "a comment in a heading leaves a hyphen at the end of its id",
+			file: "docs/guides/setup.md",
+			edit: func(s string) string {
+				return s + "\n\n## Quiet <!-- {docsify-ignore} -->\n\n[quiet](#quiet)\n"
+			},
+			want: []string{`docs/guides/setup.md has no heading with Docsify id "quiet"`},
+		},
+		{
+			name: "a heading with a character the port does not answer for",
+			file: "docs/guides/setup.md",
+			edit: func(s string) string { return s + "\n\n## Launch 🚀 Day\n\n## From A → B\n\n## Café com Ação\n" },
+			want: []string{
+				`docs/guides/setup.md:`,
+				`the heading has '🚀', whose place in an anchor depends on Unicode tables`,
+				`the heading has '→', whose place in an anchor depends on Unicode tables`,
+			},
 		},
 	}
 	for _, tc := range cases {
