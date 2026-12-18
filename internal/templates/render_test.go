@@ -188,14 +188,15 @@ func TestRenderProjectFullCapabilities(t *testing.T) {
 	}
 
 	ciYML := string(byPath[".github/workflows/ci.yml"].Content)
-	for _, pinned := range []string{
-		"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-		"actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
-		"actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
-		"actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+	for _, action := range []string{
+		"actions/checkout",
+		"actions/setup-go",
+		"actions/setup-node",
+		"actions/upload-artifact",
 	} {
-		if !strings.Contains(ciYML, pinned) {
-			t.Errorf("expected SHA-pinned action %s in ci.yml", pinned)
+		re := regexp.MustCompile(regexp.QuoteMeta(action) + `@[0-9a-f]{40} # v\d+\.\d+\.\d+`)
+		if !re.MatchString(ciYML) {
+			t.Errorf("expected SHA-pinned %s with exact version comment in ci.yml", action)
 		}
 	}
 	if strings.Contains(ciYML, "make test-web build-web") {
@@ -1047,7 +1048,7 @@ func TestStarterWorkflowOwnership(t *testing.T) {
 				if stack == spec.StackTypeScript && file.Path == "docs/README.md" && !strings.Contains(text, "requirements.md") {
 					t.Errorf("%s/%s %s omits the requirements record", stack, lang, file.Path)
 				}
-				for _, phrase := range []string{"sator update", "sator init", ".claude/skills/", "Golden Path", "Agent-First"} {
+				for _, phrase := range []string{"sator update", "sator init", ".claude/skills/", "Golden Path", "Agent-First", "faber-implement", "faber-specify", "spec.md"} {
 					if strings.Contains(text, phrase) {
 						t.Errorf("%s/%s %s contains retired phrase %q", stack, lang, file.Path, phrase)
 					}
@@ -1085,7 +1086,13 @@ func TestStarterADRFormatAndTypeScriptHardening(t *testing.T) {
 				if !strings.Contains(adr0001, wantH1) {
 					t.Errorf("ADR 0001 missing %q:\n%s", wantH1, adr0001)
 				}
+				if !strings.Contains(byPath["docs/README.md"], "faber docs init") || !strings.Contains(byPath["docs/README.md"], "faber docs check") {
+					t.Errorf("%s/%s docs/README.md missing portal setup tip:\n%s", stack, tc.lang, byPath["docs/README.md"])
+				}
 				if stack == spec.StackTypeScript {
+					if !strings.Contains(byPath["docs/README.md"], "execution.md") {
+						t.Errorf("TypeScript docs/README.md missing execution.md workflow step:\n%s", byPath["docs/README.md"])
+					}
 					if tc.lang == "pt-BR" && !strings.Contains(byPath["AGENTS.md"], "# Diretrizes do Repositório: sample") {
 						t.Errorf("TypeScript AGENTS.md not localized for pt-BR:\n%s", byPath["AGENTS.md"])
 					}

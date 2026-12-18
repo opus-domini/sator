@@ -33,9 +33,16 @@ archives:
     formats:
       - tar.gz
     # install.sh downloads sator-<version>-<os>-<arch>.tar.gz and extracts the
-    # sator binary from the archive root; LICENSE/README/CHANGELOG ride along
-    # (GoReleaser default) and are harmless to the installer.
+    # sator binary from the archive root; the files below ride along and are
+    # harmless to the installer. THIRD_PARTY_NOTICES holds the license files of
+    # the Go standard library and of every module the binary links
+    # (TestNoticesCoverWhatTheBinaryLinks keeps it whole).
     name_template: "sator-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    files:
+      - LICENSE
+      - THIRD_PARTY_NOTICES
+      - README.md
+      - CHANGELOG.md
 
 checksum:
   name_template: "sator-{{ .Version }}-checksums.txt"

@@ -1,0 +1,49 @@
+name: Portal
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "scripts/test-portal.sh"
+      - "scripts/test-comparison.sh"
+      - "Makefile"
+      - ".github/workflows/portal.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "scripts/test-portal.sh"
+      - "scripts/test-comparison.sh"
+      - "Makefile"
+      - ".github/workflows/portal.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Node installs agent-browser. The Makefile pins it, and TestCopiesOfAVersionAgree
+# keeps this copy equal.
+env:
+  NODE_VERSION: 26.14.0
+
+concurrency:
+  group: portal-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  portal:
+    name: Docs portal in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: make install-agent-browser
+      - run: agent-browser install
+      - name: Verify diagrams, ADRs and comparisons in Chrome
+        run: make test-portal

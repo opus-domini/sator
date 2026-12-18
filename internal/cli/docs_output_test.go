@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -186,6 +187,16 @@ func compareJSONMaps(t *testing.T, label, prefix string, docMap, actualMap map[s
 				t.Errorf("%s: key %q mismatch:\n  doc: %v\n  got: %v", label, field, w, g)
 			}
 		default:
+			if k == "go_version" {
+				if want != "X.Y.Z" {
+					t.Errorf("%s: key %q must use placeholder \"X.Y.Z\", got %#v", label, field, want)
+					continue
+				}
+				if got != spec.DefaultGoVersion {
+					t.Errorf("%s: actual key %q = %#v, want %#v", label, field, got, spec.DefaultGoVersion)
+				}
+				continue
+			}
 			if !reflect.DeepEqual(w, got) {
 				t.Errorf("%s: key %q mismatch:\n  doc: %#v\n  got: %#v", label, field, w, got)
 			}
@@ -300,8 +311,76 @@ func TestDocumentedWorkflow(t *testing.T) {
 				t.Errorf("docs/reference/cli.md version JSON has undocumented/stale key %q", k)
 			}
 		}
-		if gotObj["go_version"] != docObj["go_version"] {
-			t.Errorf("docs/reference/cli.md go_version = %v, actual = %v", docObj["go_version"], gotObj["go_version"])
+		if docObj["version"] != "X.Y.Z" {
+			t.Errorf("docs/reference/cli.md version = %v, want placeholder \"X.Y.Z\"", docObj["version"])
+		}
+		if docObj["go_version"] != "goX.Y.Z" {
+			t.Errorf("docs/reference/cli.md go_version = %v, want placeholder \"goX.Y.Z\"", docObj["go_version"])
+		}
+		if gotObj["go_version"] != runtime.Version() {
+			t.Errorf("actual version JSON go_version = %v, want %v", gotObj["go_version"], runtime.Version())
+		}
+	})
+
+	t.Run("adopted and cross-stack error envelopes", func(t *testing.T) {
+		adopted := filepath.Join(t.TempDir(), "existing")
+		if err := os.MkdirAll(adopted, 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(adopted, ".faber.json"), []byte("{}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, errOut := runCLIForDoc(t, exitGeneric, "new", "existing", "--dir", adopted, "--force", "--json")
+		if errOut != "" {
+			t.Fatalf("unexpected stderr on adopted error: %q", errOut)
+		}
+		var env cliErrorEnvelope
+		if err := json.Unmarshal([]byte(out), &env); err != nil {
+			t.Fatalf("invalid adopted JSON error: %v\n%s", err, out)
+		}
+		if env.OK || env.Error.Code != errCodeOperational || env.Error.ExitCode != exitGeneric ||
+			!strings.Contains(env.Error.Message, "already uses Faber") || !strings.Contains(env.Error.Hint, "--dir") {
+			t.Fatalf("unexpected ErrTargetAdopted envelope: %+v", env)
+		}
+
+		foreignGo := filepath.Join(t.TempDir(), "foreign-go")
+		if err := os.MkdirAll(foreignGo, 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(foreignGo, "package.json"), []byte("{}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, errOut = runCLIForDoc(t, exitGeneric, "new", "service", "--dir", foreignGo, "--force", "--json")
+		if errOut != "" {
+			t.Fatalf("unexpected stderr on cross-stack Go error: %q", errOut)
+		}
+		env = cliErrorEnvelope{}
+		if err := json.Unmarshal([]byte(out), &env); err != nil {
+			t.Fatalf("invalid cross-stack Go JSON error: %v\n%s", err, out)
+		}
+		if env.OK || env.Error.Code != errCodeOperational || env.Error.ExitCode != exitGeneric ||
+			!strings.Contains(env.Error.Message, "another stack") || env.Error.Hint == "" {
+			t.Fatalf("unexpected ErrCrossStack (go) envelope: %+v", env)
+		}
+
+		foreignTS := filepath.Join(t.TempDir(), "foreign-ts")
+		if err := os.MkdirAll(foreignTS, 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(foreignTS, "go.mod"), []byte("module example.com/foreign\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, errOut = runCLIForDoc(t, exitGeneric, "new", "pulse", "--stack", "typescript", "--dir", foreignTS, "--force", "--json")
+		if errOut != "" {
+			t.Fatalf("unexpected stderr on cross-stack TS error: %q", errOut)
+		}
+		env = cliErrorEnvelope{}
+		if err := json.Unmarshal([]byte(out), &env); err != nil {
+			t.Fatalf("invalid cross-stack TS JSON error: %v\n%s", err, out)
+		}
+		if env.OK || env.Error.Code != errCodeOperational || env.Error.ExitCode != exitGeneric ||
+			!strings.Contains(env.Error.Message, "another stack") || env.Error.Hint == "" {
+			t.Fatalf("unexpected ErrCrossStack (ts) envelope: %+v", env)
 		}
 	})
 

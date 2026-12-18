@@ -32,68 +32,94 @@ linters:
     - whitespace
   settings:
     depguard:
+      # Every rule is a strict allow-list: an import that is not listed fails
+      # make lint, so a new dependency is always an explicit edit to this file.
+      # Each package lists itself for its external _test package.
       rules:
-        pkg-no-internal:
-          files:
-            - "**/pkg/sator/**"
-          deny:
-            - pkg: github.com/opus-domini/sator/internal
-              desc: public pkg/sator must stay dependency-free and never import internal packages
-        safefs-is-leaf:
-          files:
-            - "!$test"
-            - "**/internal/safefs/**"
-          deny:
-            - pkg: github.com/opus-domini/sator/internal
-              desc: internal/safefs is a stdlib leaf package and must not import internal packages
-            - pkg: github.com/spf13/cobra
-              desc: internal/safefs must not depend on CLI frameworks
-        spec-is-leaf:
-          files:
-            - "**/internal/spec/**"
-          deny:
-            - pkg: github.com/opus-domini/sator/internal/cli
-              desc: internal/spec is a leaf domain package and must not import internal/cli
-            - pkg: github.com/opus-domini/sator/internal/safefs
-              desc: internal/spec is a leaf domain package and must not import internal/safefs
-            - pkg: github.com/opus-domini/sator/internal/templates
-              desc: internal/spec is a leaf domain package and must not import internal/templates
-            - pkg: github.com/opus-domini/sator/internal/scaffold
-              desc: internal/spec is a leaf domain package and must not import internal/scaffold
-            - pkg: github.com/spf13/cobra
-              desc: internal/spec must not depend on CLI frameworks
-        templates-isolation:
-          files:
-            - "**/internal/templates/**"
-          deny:
-            - pkg: github.com/opus-domini/sator/internal/cli
-              desc: internal/templates must not import internal/cli
-            - pkg: github.com/opus-domini/sator/internal/scaffold
-              desc: internal/templates must not import internal/scaffold
-            - pkg: github.com/spf13/cobra
-              desc: internal/templates must not depend on cobra
-        cmd-layer:
+        # cmd/sator only delegates directly to internal/cli.
+        entrypoint:
+          list-mode: strict
           files:
             - "**/cmd/sator/**"
-          deny:
-            - pkg: github.com/opus-domini/sator/internal/spec
-              desc: cmd/sator is a thin entrypoint and must delegate through internal/cli
-            - pkg: github.com/opus-domini/sator/internal/safefs
-              desc: cmd/sator is a thin entrypoint and must delegate through internal/cli
-            - pkg: github.com/opus-domini/sator/internal/templates
-              desc: cmd/sator is a thin entrypoint and must delegate through internal/cli
-            - pkg: github.com/opus-domini/sator/internal/scaffold
-              desc: cmd/sator is a thin entrypoint and must delegate through internal/cli
-            - pkg: github.com/spf13/cobra
-              desc: cmd/sator is a thin entrypoint and must delegate through internal/cli
-        core-no-cli:
+          allow:
+            - $gostd
+            - github.com/opus-domini/sator/internal/cli
+        # pkg/sator is the public contract: standard library only.
+        public-contract:
+          list-mode: strict
+          files:
+            - "**/pkg/sator/**"
+          allow:
+            - $gostd
+            - github.com/opus-domini/sator/pkg/sator
+        # internal/safefs is a standard-library leaf.
+        safefs:
+          list-mode: strict
+          files:
+            - "**/internal/safefs/**"
+          allow:
+            - $gostd
+            - github.com/opus-domini/sator/internal/safefs
+        # internal/spec validates project config and depends only on pkg/sator and x/mod/module.
+        spec:
+          list-mode: strict
+          files:
+            - "**/internal/spec/**"
+          allow:
+            - $gostd
+            - golang.org/x/mod/module
+            - github.com/opus-domini/sator/pkg/sator
+            - github.com/opus-domini/sator/internal/spec
+        # internal/templates embeds and renders starter files from spec.ProjectConfig.
+        templates:
+          list-mode: strict
+          files:
+            - "**/internal/templates/**"
+          allow:
+            - $gostd
+            - github.com/opus-domini/sator/internal/spec
+            - github.com/opus-domini/sator/internal/templates
+        # internal/scaffold orchestrates target checks, confined writes, Git and Faber handoff.
+        scaffold:
+          list-mode: strict
           files:
             - "**/internal/scaffold/**"
-          deny:
-            - pkg: github.com/opus-domini/sator/internal/cli
-              desc: core use-case packages must not depend on internal/cli
-            - pkg: github.com/spf13/cobra
-              desc: core use-case packages must not depend on cobra
+          allow:
+            - $gostd
+            - github.com/opus-domini/sator/internal/safefs
+            - github.com/opus-domini/sator/internal/spec
+            - github.com/opus-domini/sator/internal/templates
+            - github.com/opus-domini/sator/internal/scaffold
+        # internal/cli is the only package that knows Cobra.
+        cli:
+          list-mode: strict
+          files:
+            - "**/internal/cli/**"
+          allow:
+            - $gostd
+            - github.com/spf13/cobra
+            - github.com/spf13/pflag
+            - github.com/opus-domini/sator/internal/scaffold
+            - github.com/opus-domini/sator/internal/spec
+            - github.com/opus-domini/sator/pkg/sator
+            - github.com/opus-domini/sator/internal/cli
+        # internal/contract verifies repository docs and sidebar invariants.
+        contract:
+          list-mode: strict
+          files:
+            - "**/internal/contract/**"
+          allow:
+            - $gostd
+            - github.com/opus-domini/sator/internal/contract
+        # internal/versions is offline repository tooling; no product package imports it.
+        versions:
+          list-mode: strict
+          files:
+            - "**/internal/versions/**"
+          allow:
+            - $gostd
+            - golang.org/x/mod/modfile
+            - github.com/opus-domini/sator/internal/versions
     gocyclo:
       min-complexity: 15
     goconst:
