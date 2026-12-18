@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.4](https://github.com/opus-domini/sator/compare/v0.0.3...v0.0.4) (2026-12-18)
+
+
+### Features
+
+* align Faber 0.5.0 workflow, add offline version checks, notices and portal verification ([#20](https://github.com/opus-domini/sator/issues/20)) ([18ffcf5](https://github.com/opus-domini/sator/commit/18ffcf537f65de3397e022421caaf8723e747cca))
+
 ## [0.0.3](https://github.com/opus-domini/sator/compare/v0.0.2...v0.0.3) (2026-12-14)
 
 Hardens target safety so an already-adopted repository can never be overwritten in place, and aligns generated starter terminology with Faber's `spec` and `requirements.md` model.
