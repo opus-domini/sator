@@ -3,3 +3,10 @@
   --accent: #34d399;
   --accent-hover: #6ee7b7;
 }
+
+@media print {
+  :root {
+    --accent: #047857;
+    --accent-hover: #047857;
+  }
+}

@@ -7,11 +7,11 @@
 ```mermaid
 flowchart LR
   accTitle: One-shot handoff from Sator to your team and Faber
-  accDescr: Sator validates Faber and writes application files once, then faber init installs and verifies workflow files. On Day 2 and beyond, the team owns all application code independently while Faber maintains workflow skills and records.
+  accDescr: Sator checks Faber and writes the application once. Then faber init installs the shared workflow. The team owns the code and spec records. Faber maintains the skills.
   S("<b>sator new</b><br/>Generate app once"):::entry --> A("<b>Application files</b><br/>Owned by your team"):::core
   S --> F("<b>faber init</b><br/>Skills · specs/ · .faber.json"):::action
   A --> N("<b>Native build & CI</b><br/>No Sator or Faber needed"):::core
-  F --> U("<b>Day-2 workflow</b><br/>faber spec · plan · review · update"):::action
+  F --> U("<b>Day-2 workflow</b><br/>Requirements · Plan<br/>Execution · Review"):::action
   classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc,stroke-width:1.5px
   classDef action fill:#302d60,stroke:#a6a1ff,color:#f8fafc,stroke-width:1.5px
   classDef core fill:#10433f,stroke:#3dd9ae,color:#f8fafc,stroke-width:1.5px
@@ -19,31 +19,36 @@ flowchart LR
 
 | Path | Owner | How it evolves |
 |---|---|---|
-| `cmd/`, `internal/`, `pkg/`, `src/`, `test/`, `web/`, `Makefile`, `.golangci.yml`, `.oxlintrc.json`, `.github/workflows/ci.yml`, `docs/` | **Your team** | Edit freely. Native builds, linters, tests, and CI never call Sator or Faber. |
-| `.agents/skills/faber-*/`, `specs/README.md`, `.work/`, `.faber.json` | **[Faber](https://opus-domini.github.io/faber/)** | Installed during `sator new` with your language flags; maintained via `faber update` and checked via `faber check`. |
+| `cmd/`, `internal/`, `pkg/`, `src/`, `test/`, `web/`, `Makefile`, `.golangci.yml`, `.oxlintrc.json`, `.github/workflows/ci.yml`, generated Markdown pages | **Your team** | Edit freely. Native builds, linters, tests, and CI never call Sator or Faber. |
+| Dated records under `specs/` | **Your team** | Keep requirements, optional research, the plan, execution evidence and reviews in Markdown. |
+| `.agents/skills/faber-*/`, `specs/README.md`, `.faber.json` | **[Faber](https://opus-domini.github.io/faber/)** | Sator runs `faber init` with your language flags. Use `faber update` to refresh managed files and `faber check` to verify them. |
 
 ## How Sator hands off to Faber
 
 During `sator new`, Sator verifies Faber compatibility, writes your application files, initializes Git (unless `--git-init=false`), and runs `faber init` passing through your `--docs-lang` and `--specs-lang` selections.
 
-Once generation finishes, Sator's job is done. Inside your new repository, verify the workflow and open a spec when you start your first real change:
+Inside your new repository, verify the workflow and start a spec for your first change.
 
 ```bash
 faber check
 faber spec new add-flag-expiry --compact
+faber ui add-flag-expiry
 ```
 
-To turn the generated `docs/` Markdown guides into a local Docsify site, run `faber docs init` once and preview with `faber docs serve`. For everything past the handoff—proportionality tracks, plans, evidence recording, and adversarial review—follow the [Faber tutorial](https://opus-domini.github.io/faber/#/getting-started/quickstart).
+Open the address printed by `faber ui` to read the draft. Edit `requirements.md` in the spec directory. After the team approves the plan, record progress in `execution.md`. The [Faber tutorial](https://opus-domini.github.io/faber/#/getting-started/quickstart) covers the steps from requirements to review.
+
+To preview the generated Markdown guides as a local Docsify site, run `faber docs init` once, then `faber docs check` and `faber docs serve`. Your team keeps the pages, sidebar and `docs/index.html`. Faber manages only `docs/assets/faber/` in the portal.
 
 ## Day-2 escape hatches
 
-Because there is no update manifest or hidden framework layer ([ADR 0001](../internals/adr/0001-starter-ownership.md)), every common Day-2 evolution stays straightforward:
+Sator keeps no application update manifest. [ADR 0001](../internals/adr/0001-starter-ownership.md) explains why your team can make these changes independently.
 
 - **Add SPA client-side routing and lock web dependencies (`--web`):** Generated `internal/ui` serves embedded Vite assets with `http.FileServerFS`. When you add client-side routes (such as React Router or TanStack Router), wrap the file server to fall back to `index.html` for unknown non-`/api/` paths that do not match an asset file. `web/package.json` pins exact direct versions; run `make web-install` once and commit the generated `web/package-lock.json` so CI switches automatically to locked `npm ci` installs.
 - **Add SQL migrations and driver tuning (`--storage`):** Generated adapters keep defaults minimal and safe (SQLite sets `SetMaxOpenConns(1)` and `PRAGMA busy_timeout = 5000`; PostgreSQL uses `pgxpool`; MySQL/MariaDB configure connection pool bounds). Add `PRAGMA journal_mode = WAL`, `PRAGMA foreign_keys = ON`, or your migration tool (`goose`, `golang-migrate`, `atlas`) directly inside `internal/storage/<engine>/`.
 - **Swap HTTP routing or add middleware:** Go uses stdlib `net/http` `ServeMux` inside `internal/api/`. Introducing middleware, structured logging (`log/slog`), or another router touches only `internal/api/`, leaving `internal/health` and other domain packages untouched.
 - **Cherry-pick improvements from a newer Sator release:** Generate a fresh comparison project in a temporary directory (`sator new scratch --api --storage --dir /tmp/scratch --git-init=false`) and copy only the patterns you want. Sator never regenerates a project in place: `sator new` refuses a directory that already uses Faber, with or without `--force`.
-- **Remove a capability or remove Faber:** Each Go capability lives in its own directory (`internal/cli`, `internal/api`, `internal/storage`, `internal/ui`, `internal/daemon`, `internal/omarchy`); delete the directory, its wiring in `cmd/<name>`, and its `Makefile` targets. If a team later decides to drop Faber, remove `.agents/skills/faber-*`, `.faber.json`, `.work/`, and `specs/`—`make ci-fast` and `make ci-full` keep passing unchanged.
+- **Remove a Go capability** by deleting its directory (`internal/cli`, `internal/api`, `internal/storage`, `internal/ui`, `internal/daemon` or `internal/omarchy`), its wiring in `cmd/<name>` and its `Makefile` targets.
+- **Stop using Faber** while keeping your records in `specs/` and local files in `.work/`. If you enabled the portal, run `faber docs eject` to keep the site under team ownership. You can then remove the Faber skills, `specs/README.md` and `.faber.json` without changing native CI.
 
 ## Recover from an incomplete scaffold
 
