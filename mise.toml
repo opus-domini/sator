@@ -1,7 +1,8 @@
 [tools]
+# Copies for mise. go.mod names the Go version and the Makefile the tools and Node,
+# and TestCopiesOfAVersionAgree fails when a copy differs.
 go = "1.27.5"
-node = "26.14.0" # TypeScript and embedded web verification in make test-generated
-
-# Keep in sync with the Makefile defaults.
+node = "26.14.0"                                  # NODE_VERSION
 golangci-lint = "2.15.0"                          # GOLANGCI_LINT_VERSION
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0" # GOVULNCHECK_VERSION
+"npm:agent-browser" = "0.45.1"                    # AGENT_BROWSER_VERSION

@@ -1,8 +1,10 @@
-export GOTOOLCHAIN := go1.27.5
+# go.mod names the Go version, and the toolchain follows it.
+export GOTOOLCHAIN := go$(shell sed -n 's/^go //p' go.mod)
 GOCMD         ?= go
 GOLANGCI_LINT ?= golangci-lint
 GOVULNCHECK   ?= govulncheck
 GORELEASER    ?= goreleaser
+AGENT_BROWSER ?= agent-browser
 FABER         ?= faber
 
 APP      := sator
@@ -28,9 +30,12 @@ COVERAGE_PKGS    ?=
 COVERAGE_MIN     ?= 75
 FUZZ_TIME        ?= 15s
 
-# Pinned local tool versions. Keep in sync with mise.toml.
+# The versions of the tools and of Node are written here. mise.toml and the
+# workflows repeat them, and TestCopiesOfAVersionAgree fails when a copy differs.
+NODE_VERSION          ?= 26.14.0
 GOLANGCI_LINT_VERSION ?= v2.15.0
 GOVULNCHECK_VERSION   ?= v1.10.0
+AGENT_BROWSER_VERSION ?= 0.45.1
 GOVULNCHECK_DB        ?= https://vuln.go.dev
 
 .DEFAULT_GOAL := help
@@ -59,6 +64,11 @@ test: check-go ## Run Go tests with race detection and shuffle
 .PHONY: test-short
 test-short: check-go ## Run fast Go tests (-short) with race detection and shuffle
 	$(GOCMD) test -short -race -shuffle=on $(PKG_LIST)
+
+.PHONY: test-portal
+test-portal: check-agent-browser ## Check diagrams, ADRs and comparisons in a browser with agent-browser
+	./scripts/test-portal.sh
+	./scripts/test-comparison.sh
 
 .PHONY: test-generated
 test-generated: build ## Run first-build gates for Go, embedded web and standalone TypeScript starters
@@ -130,6 +140,20 @@ vet: check-go ## Run go vet
 lint: check-go check-lint ## Run golangci-lint (including depguard boundaries)
 	$(GOLANGCI_LINT) run $(PKG_LIST)
 
+.PHONY: install-golangci-lint
+install-golangci-lint: check-go ## Install golangci-lint at the pinned version
+	$(GOCMD) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+
+.PHONY: install-govulncheck
+install-govulncheck: check-go ## Install govulncheck at the pinned version
+	$(GOCMD) install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+
+.PHONY: install-agent-browser
+install-agent-browser: ## Install agent-browser at the pinned version (needs npm)
+	@command -v npm >/dev/null 2>&1 || { echo "error: npm is not installed (required for make install-agent-browser)"; exit 1; }
+	@# The package needs no install script: its launcher finds the native binary on the first run.
+	npm install --global --ignore-scripts agent-browser@$(AGENT_BROWSER_VERSION)
+
 .PHONY: tidy
 tidy: check-go ## Tidy go.mod and go.sum
 	$(GOCMD) mod tidy
@@ -142,10 +166,11 @@ tidy-check: check-go ## Verify go.mod and go.sum are tidy
 fix: fmt tidy ## Auto-format Go code and tidy module dependencies
 
 .PHONY: docs-check
-docs-check: check-go ## Validate sidebar, links, anchors, proof tables and documented CLI output
+docs-check: check-go ## Validate sidebar, links, anchors, proof tables, documented CLI output and prose pins
 	GOCMD="$(GOCMD)" ./scripts/go-test-nonempty.sh TestDocsSidebar -count=1 -run '^TestDocsSidebar$$' ./internal/contract
 	GOCMD="$(GOCMD)" ./scripts/go-test-nonempty.sh TestDocsReferences -count=1 -run '^TestDocsReferences$$' ./internal/contract
 	GOCMD="$(GOCMD)" ./scripts/go-test-nonempty.sh TestDocumentedWorkflow -count=1 -run '^TestDocumentedWorkflow$$' ./internal/cli
+	GOCMD="$(GOCMD)" ./scripts/go-test-nonempty.sh TestDocsNameNoPinnedVersion -count=1 -run '^TestDocsNameNoPinnedVersion$$' ./internal/versions
 
 .PHONY: self-check
 self-check: check-faber ## Audit this repository's Faber workflow and docs navigation
@@ -188,6 +213,20 @@ release-snapshot: check-goreleaser ## Build local archives, SBOMs and checksums 
 
 # --- Maintenance -----------------------------------------------
 
+.PHONY: skills-link
+skills-link: ## Link canonical .agents/skills/* into .claude/skills/ for Claude Code
+	@mkdir -p .claude/skills
+	@for link in .claude/skills/*; do \
+	  if [ -L "$$link" ] && [ ! -e "$$link" ]; then rm "$$link"; fi; \
+	done
+	@for dir in .agents/skills/*/; do \
+	  [ -d "$$dir" ] || continue; \
+	  name=$$(basename "$$dir"); \
+	  if [ ! -e ".claude/skills/$$name" ] && [ ! -L ".claude/skills/$$name" ]; then \
+	    ln -s "../../.agents/skills/$$name" ".claude/skills/$$name"; \
+	  fi; \
+	done
+
 .PHONY: clean
 clean: ## Remove build, temp, and coverage artifacts (preserves .work/refs/ and .work/notes/)
 	$(GOCMD) clean
@@ -212,16 +251,35 @@ help: ## Show available targets
 	@echo
 
 # Internal dependency checks
-.PHONY: check-go check-lint check-govulncheck check-goreleaser check-faber
+.PHONY: check-go check-lint check-govulncheck check-agent-browser check-goreleaser check-faber
 
 check-go:
 	@command -v $(GOCMD) >/dev/null 2>&1 || { echo "error: go is not installed"; exit 1; }
 
 check-lint:
-	@command -v $(GOLANGCI_LINT) >/dev/null 2>&1 || { echo "error: golangci-lint $(GOLANGCI_LINT_VERSION) is not installed (see mise.toml)"; exit 1; }
+	@command -v $(GOLANGCI_LINT) >/dev/null 2>&1 || { echo "error: golangci-lint $(GOLANGCI_LINT_VERSION) is not installed (run 'make install-golangci-lint' or 'mise install')"; exit 1; }
+	@raw="$$($(GOLANGCI_LINT) version --short 2>/dev/null)"; \
+	installed="$${raw:+v$${raw#v}}"; \
+	if [ "$$installed" != "$(GOLANGCI_LINT_VERSION)" ]; then \
+	  echo "error: golangci-lint is $${installed:-of a version that could not be read} and this repository pins $(GOLANGCI_LINT_VERSION) (run 'make install-golangci-lint' or 'mise install')"; \
+	  exit 1; \
+	fi
 
 check-govulncheck:
-	@command -v $(GOVULNCHECK) >/dev/null 2>&1 || { echo "error: govulncheck $(GOVULNCHECK_VERSION) is not installed (see mise.toml)"; exit 1; }
+	@command -v $(GOVULNCHECK) >/dev/null 2>&1 || { echo "error: govulncheck $(GOVULNCHECK_VERSION) is not installed (run 'make install-govulncheck' or 'mise install')"; exit 1; }
+	@installed="$$($(GOVULNCHECK) -db "$(GOVULNCHECK_DB)" -version 2>/dev/null | sed -n 's/^Scanner: govulncheck@//p')"; \
+	if [ "$$installed" != "$(GOVULNCHECK_VERSION)" ]; then \
+	  echo "error: govulncheck is $${installed:-of a version that could not be read} and this repository pins $(GOVULNCHECK_VERSION) (run 'make install-govulncheck' or 'mise install')"; \
+	  exit 1; \
+	fi
+
+check-agent-browser:
+	@command -v $(AGENT_BROWSER) >/dev/null 2>&1 || { echo "error: agent-browser $(AGENT_BROWSER_VERSION) is not installed (run 'make install-agent-browser' or 'mise install')"; exit 1; }
+	@installed="$$($(AGENT_BROWSER) --version 2>/dev/null | sed -n 's/^agent-browser //p')"; \
+	if [ "$$installed" != "$(AGENT_BROWSER_VERSION)" ]; then \
+	  echo "error: agent-browser is $${installed:-of a version that could not be read} and this repository pins $(AGENT_BROWSER_VERSION) (run 'make install-agent-browser' or 'mise install')"; \
+	  exit 1; \
+	fi
 
 check-goreleaser:
 	@command -v $(GORELEASER) >/dev/null 2>&1 || { echo "error: goreleaser is not installed (https://goreleaser.com/install)"; exit 1; }

@@ -1,6 +1,6 @@
 # TypeScript service (preview)
 
-**Preview** · Generate a standalone Node.js 26 HTTP service with zero runtime npm dependencies, strictest TypeScript 7 checks, Oxlint import boundaries and a compiled-process smoke test.
+**Preview** · Generate a standalone Node.js HTTP service with zero runtime npm dependencies, strictest TypeScript checks, Oxlint import boundaries and a compiled-process smoke test.
 
 ```bash
 sator new pulse --stack typescript --dry-run --json
@@ -10,7 +10,7 @@ The standalone TypeScript stack always includes HTTP and rejects Go-only options
 
 ## Create and verify in 60 seconds
 
-Have [Sator and Faber](../getting-started/installation.md), Git, Node.js 26, npm, Make and curl ready. Review `mise.toml` and run `mise install` if you use mise.
+Have [Sator and Faber](../getting-started/installation.md), Git, Node.js, npm, Make and curl ready. Review the generated `mise.toml` and run `mise install` if you use mise.
 
 <div class="guide-pair">
 
@@ -75,16 +75,16 @@ pulse/                             Standalone Node.js service
 ├── tsconfig.build.json            Emits dist/ from src/
 ├── .oxlintrc.json                 Enforces domain import isolation
 ├── package.json & package-lock.json  0 runtime deps, 3 exact-pinned dev tools
-└── mise.toml & Makefile           Pinned Node 26 + uniform ci-fast/ci-full targets
+└── mise.toml & Makefile           Pinned Node.js toolchain + uniform ci-fast/ci-full targets
 ```
 
 ## Why zero runtime dependencies?
 
 | Choice | What Sator pins | Why it matters |
 |---|---|---|
-| `node:http` & `node:test` | Built into Node.js `>=26.0.0` | Zero runtime supply-chain footprint, no framework upgrade churn, and native subtests without Jest/Vitest shims. |
-| 3 exact-pinned dev tools | `@types/node` `26.6.6`, `oxlint` `1.89.0`, `typescript` `7.0.2` + `package-lock.json` | Reproducible `npm ci` installs with fast type checking and millisecond linting. |
-| Strict `tsconfig.json` | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `rewriteRelativeImportExtensions`, `noEmitOnError` | Eliminates hidden runtime transforms, catches unchecked indexing and lets Node 26 execute `.ts` directly in development while `tsc` rewrites relative `.ts` imports to `.js` for `dist/`. |
+| `node:http` & `node:test` | Built into the Node.js runtime pinned in `mise.toml` | Zero runtime supply-chain footprint, no framework upgrade churn, and native subtests without Jest/Vitest shims. |
+| 3 exact-pinned dev tools | `@types/node`, `oxlint` and `typescript` pinned in `package.json` + `package-lock.json` | Reproducible `npm ci` installs with fast type checking and millisecond linting. |
+| Strict `tsconfig.json` | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `rewriteRelativeImportExtensions`, `noEmitOnError` | Eliminates hidden runtime transforms, catches unchecked indexing and lets Node.js execute `.ts` directly in development while `tsc` rewrites relative `.ts` imports to `.js` for `dist/`. |
 | `scripts/test-nonempty.mjs` | Runs `node:test` with `isolation: 'none'` | Rejects empty filters and skipped tests instead of reporting a misleading green pass. |
 
 ## Execution paths

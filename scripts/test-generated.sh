@@ -81,6 +81,12 @@ check_project() {
 	expect_failure 'no-restricted-imports' make lint
 	rm src/health/forbidden.ts
 	make lint
+
+	# Verify the documented Day-2 portal handoff stays compatible with native docs-check.
+	faber docs init
+	faber docs check
+	faber check
+	make docs-check
 )
 
 check_project health
@@ -107,6 +113,13 @@ check_project health
 	grep -F "Missing $page" ../no-page.log
 	test ! -e "$page"
 	cmp .work/tmp/quickstart.md ../unrelated.md
+
+	# Restore the page and verify the documented Day-2 portal handoff in a Go project.
+	mv ../missing.md "$page"
+	faber docs init
+	faber docs check
+	faber check
+	make docs-check
 )
 check_project standalone --storage
 check_project pg-job --daemon --storage postgres

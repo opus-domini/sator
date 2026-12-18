@@ -6,7 +6,7 @@ Preview a repository plan without touching disk, generate a runnable Go HTTP ser
 
 Run `--dry-run` from the parent directory where you keep projects. Previews work even before you install Faber.
 
-```text
+```console
 $ sator new orders --api --storage --dry-run
 Planned (dry-run) orders (go)
   Module:       example.com/orders
@@ -56,7 +56,7 @@ sator new orders --api --storage --dry-run --json
 }
 ```
 
-If `faber` is missing or outdated on `PATH`, `--dry-run --json` still exits `0`, sets `"faber_ready": false`, and populates `"faber_hint"` (text mode prints a `Hint:` line). **Removing `--dry-run` writes files**—even with `--json`—and requires Faber on `PATH`.
+If `faber` is missing or outdated on `PATH`, `--dry-run --json` still exits `0`, sets `"faber_ready": false`, and populates `"faber_hint"` (text mode prints a `Hint:` line). **Removing `--dry-run` writes files**—even with `--json`—and requires Faber on `PATH`. Sator refuses any target directory that already holds `.faber.json`, with or without `--force`, so an existing project is never regenerated in place.
 
 ## 2. Choose interactive or flag-driven generation
 
@@ -98,7 +98,7 @@ Expect empty `200 OK` responses from `/livez` and `/readyz`, and `200 OK` JSON f
 
 ## Prefer TypeScript?
 
-With Node.js 26 and npm installed, generate and verify a standalone TypeScript service in four commands:
+With Node.js and npm installed (matching the Node.js version pinned in the generated `mise.toml`), generate and verify a standalone TypeScript service in four commands:
 
 ```bash
 sator new pulse --stack typescript

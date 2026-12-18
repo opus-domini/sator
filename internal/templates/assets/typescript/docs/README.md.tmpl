@@ -9,7 +9,7 @@ Um serviço HTTP em TypeScript. Comece por uma requisição real e siga a respos
 - [Entender a arquitetura](architecture/overview.md): siga os imports e confira como o domínio é protegido.
 - [Conhecer as decisões](architecture/adr/): veja por que a hospedagem fica em aberto.
 
-Para navegar estes guias em um portal Docsify local, rode `faber docs init` uma vez e depois `faber docs serve`.
+Para navegar estes guias em um portal Docsify local, rode `faber docs init` uma vez, depois `faber docs check` e `faber docs serve`.
 
 ## Como validamos uma mudança
 
@@ -23,7 +23,7 @@ A TypeScript HTTP service. Start with a real request and trace the response back
 - [Read the architecture](architecture/overview.md): follow imports and see how the domain stays independent.
 - [Explore decisions](architecture/adr/): see why hosting stays open.
 
-To browse these guides as a local Docsify site, run `faber docs init` once and then `faber docs serve`.
+To browse these guides as a local Docsify site, run `faber docs init` once, then `faber docs check` and `faber docs serve`.
 
 ## How we verify a change
 
@@ -32,10 +32,10 @@ To browse these guides as a local Docsify site, run `faber docs init` once and t
 ```mermaid
 flowchart LR
   accTitle: [[if .DocsIsPTBR]]Da decisão à revisão[[else]]From decision to review[[end]]
-  accDescr: [[if .DocsIsPTBR]]Uma pessoa aprova o escopo e o plano. A equipe implementa, testa e revisa a mudança.[[else]]A person approves scope and design. The team implements, verifies and reviews the change.[[end]]
+  accDescr: [[if .DocsIsPTBR]]Uma pessoa aprova o escopo e o plano. A equipe executa, registra as evidências e revisa a mudança.[[else]]A person approves scope and plan. The team executes, records evidence and reviews the change.[[end]]
   S("<b>[[if .DocsIsPTBR]]Acordar o escopo[[else]]Agree on scope[[end]]</b><br/>requirements.md"):::start
   P("<b>[[if .DocsIsPTBR]]Aprovar o plano[[else]]Approve the plan[[end]]</b><br/>plan.md"):::gate
-  I("<b>[[if .DocsIsPTBR]]Implementar e testar[[else]]Implement and test[[end]]</b><br/>make ci-fast"):::work
+  I("<b>[[if .DocsIsPTBR]]Executar e verificar[[else]]Execute and verify[[end]]</b><br/>execution.md · make ci-fast"):::work
   R("<b>[[if .DocsIsPTBR]]Revisar o resultado[[else]]Review the result[[end]]</b><br/>review.md"):::proof
   S --> P --> I --> R
   classDef start fill:#123650,stroke:#58bff2,color:#f8fafc

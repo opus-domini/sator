@@ -12,7 +12,7 @@
 
 ## Architecture & Enforced Boundaries
 
-Six `depguard` rules in `.golangci.yml` enforce the package boundaries below on every `make lint` (`cmd-layer`, `core-no-cli`, `templates-isolation`, `spec-is-leaf`, `safefs-is-leaf`, `pkg-no-internal`). Any new cross-package dependency requires an explicit update to `.golangci.yml`.
+Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enforce the package boundaries below on every `make lint` with one explicit allowlist per package. Any new cross-package dependency fails `make lint` until added explicitly to `.golangci.yml`.
 
 - `cmd/sator/`: minimal entrypoint; delegates directly to `internal/cli.Execute(ctx)`. Never imports `internal/spec`, `internal/safefs`, `internal/templates`, `internal/scaffold` or `cobra`.
 - `pkg/sator/`: public contract (version, commit, `ErrUsage`). **Never imports `internal/`.**
@@ -22,12 +22,14 @@ Six `depguard` rules in `.golangci.yml` enforce the package boundaries below on 
 - `internal/scaffold/`: target readiness, refusal of a target that already uses Faber, cross-stack `--force` refusal, confined writes, optional `git init` and Faber compatibility probe / `faber init` handoff. Never imports `cli` or `cobra`.
 - `internal/cli/`: Cobra command tree, persistent `--json`, TTY wizard on stderr, human/JSON formatting and exit codes (`0`, `1`, `64`).
 - `internal/contract/`: repository-wide Docsify `docs/_sidebar.md` integrity (`TestDocsSidebar`) and link/anchor/test-citation/claims-table verification (`TestDocsReferences`).
+- `internal/versions/`: offline inventory of every pinned toolchain, CI action and starter version (`TestEveryWrittenVersionIsListed`, `TestCopiesOfAVersionAgree`, `TestDocsNameNoPinnedVersion`) plus `THIRD_PARTY_NOTICES` verification (`TestNoticesCoverWhatTheBinaryLinks`). No product package imports it.
 
 ## Primary Commands (Single Interface)
 
 Always use `Makefile` targets so local checks match CI identically:
 
 - `make docs-serve`: serve Docsify documentation locally on loopback (`127.0.0.1:3000`) `[blocking]`.
+- `make test-portal`: verify rendered Mermaid diagrams, ADR catalog and comparison matrix in a browser with `agent-browser`.
 - `make build`: build the binary into `bin/sator`.
 - `make test`: run Go tests with `-race -shuffle=on`.
 - `make test-short`: run fast Go tests (`-short -race -shuffle=on`).
@@ -35,11 +37,13 @@ Always use `Makefile` targets so local checks match CI identically:
 - `make coverage-html`: generate HTML coverage report at `.work/tmp/coverage.html`.
 - `make fuzz`: run all native Go `Fuzz*` targets (`FUZZ_TIME=15s` per target).
 - `make fix`: run `fmt` (`golangci-lint fmt`) and `tidy`.
-- `make lint`: run `golangci-lint run` (including `depguard` boundaries).
-- `make docs-check`: run `TestDocsSidebar`, `TestDocsReferences` and `TestDocumentedWorkflow` via `scripts/go-test-nonempty.sh`.
+- `make lint`: run `golangci-lint run` (including strict allowlist `depguard` boundaries).
+- `make install-golangci-lint` / `make install-govulncheck` / `make install-agent-browser`: install the exact linter, vulnerability scanner and browser-test driver versions pinned in `Makefile`.
+- `make skills-link`: link canonical `.agents/skills/*` into `.claude/skills/` for Claude Code.
+- `make docs-check`: run `TestDocsSidebar`, `TestDocsReferences`, `TestDocumentedWorkflow` and `TestDocsNameNoPinnedVersion` via `scripts/go-test-nonempty.sh`.
 - `make self-check`: verify this checkout with `faber check` and `faber docs check`.
 - `make test-install`: test source/release installer modes, completions and tampered checksum rejection in a temp dir.
-- `make test-generated`: exercise freshly generated Go, embedded web and standalone TypeScript starters (including `env -i` isolation, `faber adr check 0001` and negative controls).
+- `make test-generated`: exercise freshly generated Go, embedded web and standalone TypeScript starters (including `env -i` isolation, `faber adr check 0001`, `faber docs init`, `faber docs check` and negative controls).
 - `make example` / `make test-example`: build or mutation-test the `examples/flag-service/` (Go) and `examples/pulse-service/` (TypeScript) lessons.
 - `make ci-fast`: fast Pull Request gate (`tidy-check`, `fmt-check`, `vet`, `lint`, `test-coverage`, `docs-check`, `build`, `self-check`).
 - `make ci-full`: mainline gate (`ci-fast`, `test-install`, `test-generated`, `test-example`, `vuln`).

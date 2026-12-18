@@ -1,6 +1,6 @@
 # Install Sator
 
-Sator and [Faber](https://opus-domini.github.io/faber/#/getting-started/installation) are static binaries for Linux and macOS on `amd64` and `arm64`. You can install Sator alone to preview project plans with `--dry-run`; writing a project requires Faber (schema 3 or newer) on your `PATH`.
+Sator and [Faber](https://opus-domini.github.io/faber/#/getting-started/installation) are static binaries for Linux and macOS on `amd64` and `arm64`. You can install Sator alone to preview project plans with `--dry-run`; writing a project requires Faber (schema 3 or newer; install the latest schema-4 release for `faber ui`, `execution.md`, and managed portal commands) on your `PATH`.
 
 ## Install the latest releases
 
@@ -43,7 +43,7 @@ If either command is not found, add `~/.local/bin` to your `PATH`:
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Preview commands (`sator new ... --dry-run`) run even before Faber is installed and report `"faber_ready": false` with an install hint. Real generation verifies `faber -C . version --json` (schema 3 or newer) before writing files and runs `faber init` automatically.
+Preview commands (`sator new ... --dry-run`) run even before Faber is installed and report `"faber_ready": false` with an install hint. Real generation verifies `faber -C . version --json` (schema 3 or newer) before writing files and runs `faber init` automatically. Current Faber releases use schema 4 and add `faber ui`, `execution.md`, `faber docs init`, and `faber docs eject`.
 
 ## Shell completion
 
@@ -74,7 +74,7 @@ On macOS, substitute `darwin` and your architecture (`arm64` or `amd64`) in `arc
 
 ## Build from source
 
-Clone Sator and build with the Go version pinned in `go.mod`:
+Clone Sator and build with the Go version pinned in `go.mod`. When reading documentation from a development branch, build from that same checkout to try changes that have yet to ship.
 
 ```bash
 git clone https://github.com/opus-domini/sator.git
