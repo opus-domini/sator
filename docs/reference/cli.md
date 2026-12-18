@@ -102,7 +102,7 @@ TypeScript already includes HTTP and rejects all Go-only flags (`--module`, `--g
 
 ## Languages
 
-Code, comments, CLI copy, Makefile targets and commits stay in English (`en`). Documentation (`docs/`) and specs (`specs/`) resolve independently from the first source that has a value, matching Faber's precedence:
+Code, comments, CLI copy, Makefile targets and commits stay in English (`en`). Sator uses the first available value in each column to choose the language for documentation (`docs/`) and specs (`specs/`) independently.
 
 | Order | Documentation (`docs_lang`) | Specs (`specs_lang`) |
 |---|---|---|

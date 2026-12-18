@@ -281,23 +281,25 @@ func TestFaberInEveryProject(t *testing.T) {
 				if result.Workflow != "faber" || !result.FaberReady || result.FaberHint != "" || result.GitInited {
 					t.Fatalf("unexpected workflow or Git initialization: %+v", result)
 				}
-				data, err := os.ReadFile(filepath.Join(dir, ".faber.json"))
+				data, err := exec.CommandContext(t.Context(), "faber", "-C", dir, "config", "show", "--json").CombinedOutput()
 				if err != nil {
+					t.Fatalf("faber config show: %v\n%s", err, data)
+				}
+				var settings struct {
+					DocsLang  string `json:"docs_lang"`
+					SpecsLang string `json:"specs_lang"`
+				}
+				if err := json.Unmarshal(data, &settings); err != nil {
 					t.Fatal(err)
 				}
-				var manifest struct {
-					Project struct {
-						DocsLang  string `json:"docs_lang"`
-						SpecsLang string `json:"specs_lang"`
-					} `json:"project"`
+				if settings.DocsLang != cfg.DocsLang || settings.SpecsLang != cfg.SpecsLang {
+					t.Fatalf("wrong Faber language settings: %+v", settings)
 				}
-				if err := json.Unmarshal(data, &manifest); err != nil {
-					t.Fatal(err)
-				}
-				if manifest.Project.DocsLang != cfg.DocsLang || manifest.Project.SpecsLang != cfg.SpecsLang {
-					t.Fatalf("wrong Faber language settings: %+v", manifest.Project)
-				}
-				for _, name := range []string{".agents/skills/faber-implement/SKILL.md", "specs/README.md", ".work/tmp", ".work/refs"} {
+				for _, name := range []string{
+					".agents/skills/faber-requirements/SKILL.md",
+					".agents/skills/faber-execution/SKILL.md",
+					"specs/README.md", ".work/tmp", ".work/refs",
+				} {
 					if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 						t.Error(err)
 					}

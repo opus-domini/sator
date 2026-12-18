@@ -54,11 +54,13 @@ Always use `Makefile` targets so local checks match CI identically:
 
 ## SDLC Workflow & Proportionality
 
-Canonical skills live in `.agents/skills/` (`faber-requirements`, `faber-research`, `faber-plan`, `faber-implement`, `faber-review`, `faber-docs`, optional `faber-preview` and `faber-challenge`):
+Canonical skills live in `.agents/skills/` (`faber-requirements`, `faber-research`, `faber-plan`, `faber-execution`, `faber-review`, `faber-docs`, optional `faber-preview` and `faber-challenge`).
 
 - **Fast track** (small localized bugfix or copy tweak): branch -> implementation + `make ci-fast` -> PR.
-- **Standard track** (feature, CLI flag or starter behavior change): `faber-requirements` -> *(human gate)* -> `faber-plan` -> *(human gate)* -> `faber-implement` -> `faber-review` -> `faber-docs` -> PR.
+- **Standard track** (feature, CLI flag or starter behavior change): `faber-requirements` -> *(human gate)* -> `faber-plan` -> *(human gate)* -> `faber-execution` -> `faber-review` -> `faber-docs` -> PR.
 - **Architectural track** (new stack, cross-cutting boundary or hard-to-reverse contract): standard track with Full Format `requirements.md` plus an ADR under `docs/internals/adr/`.
+
+Keep task definitions, validations and closure criteria in `plan.md`. Track completion, reopening and supporting evidence in `execution.md`. Each independent review adds a numbered evaluation to `review.md`. Open `faber ui` to inspect the records.
 
 ## Non-Negotiable Quality, Zone, and Evidence Rules
 

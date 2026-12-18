@@ -1044,6 +1044,9 @@ func TestStarterWorkflowOwnership(t *testing.T) {
 				} else if !strings.HasSuffix(file.Path, ".md") && strings.Contains(strings.ToLower(text), "faber") {
 					t.Errorf("%s/%s %s depends on Faber outside the workflow guides", stack, lang, file.Path)
 				}
+				if stack == spec.StackTypeScript && file.Path == "docs/README.md" && !strings.Contains(text, "requirements.md") {
+					t.Errorf("%s/%s %s omits the requirements record", stack, lang, file.Path)
+				}
 				for _, phrase := range []string{"sator update", "sator init", ".claude/skills/", "Golden Path", "Agent-First"} {
 					if strings.Contains(text, phrase) {
 						t.Errorf("%s/%s %s contains retired phrase %q", stack, lang, file.Path, phrase)

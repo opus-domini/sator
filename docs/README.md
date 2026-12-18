@@ -24,7 +24,7 @@ flowchart LR
 
   L1(["<b>1 · Day 0</b>"]):::data ~~~ S("<b>sator new</b><br/>Pick stack and flags"):::entry --> A("<b>Sator</b><br/>Code · Tests · Linters · CI"):::action --> F("<b>faber init</b><br/>Skills · specs/ · .faber.json"):::core
   L2(["<b>2 · Day 2+</b>"]):::data ~~~ T("<b>Your team</b><br/>Owns every app file"):::entry --> N("<b>Native tools</b><br/>make ci-fast · no CLI lock-in"):::core
-  T --> W("<b>Faber</b><br/>spec · plan · review · update"):::action
+  T --> W("<b>Faber</b><br/>Plan · Execution · Review"):::action
   classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc,stroke-width:1.5px
   classDef action fill:#302d60,stroke:#a6a1ff,color:#f8fafc,stroke-width:1.5px
   classDef core fill:#10433f,stroke:#3dd9ae,color:#f8fafc,stroke-width:1.5px
