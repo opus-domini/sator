@@ -2,10 +2,13 @@
 
 ## [0.0.4](https://github.com/opus-domini/sator/compare/v0.0.3...v0.0.4) (2026-12-18)
 
+Aligns generated starters, repository guardrails, release archives and the documentation portal with [Faber](https://opus-domini.github.io/faber/) `0.5.0`, adds offline version-pin verification and third-party license notices, and upgrades the interactive comparison portal.
 
 ### Features
 
-* align Faber 0.5.0 workflow, add offline version checks, notices and portal verification ([#20](https://github.com/opus-domini/sator/issues/20)) ([18ffcf5](https://github.com/opus-domini/sator/commit/18ffcf537f65de3397e022421caaf8723e747cca))
+- **Starter Faber `0.5.0` alignment and portal verification:** Generated Go and TypeScript `docs/README.md` guides now include `faber docs init`, `faber docs check` and `faber docs serve`, generated TypeScript workflow diagrams include `execution.md`, generated CI templates sync `actions/setup-node` to the latest pinned SHA, and `make test-generated` verifies the Day-2 portal handoff on fresh Go and TypeScript projects ([#20](https://github.com/opus-domini/sator/pull/20)).
+- **Offline version inventory, strict `depguard` and `THIRD_PARTY_NOTICES`:** Added offline version checks (`TestEveryWrittenVersionIsListed`, `TestCopiesOfAVersionAgree`, `TestDocsNameNoPinnedVersion`) covering Sator's toolchain, CI, workflows and starter templates, upgraded `.golangci.yml` to nine per-package `list-mode: strict` `depguard` allowlists, and bundled verified `THIRD_PARTY_NOTICES` in every release archive ([#20](https://github.com/opus-domini/sator/pull/20)).
+- **Interactive comparison portal and browser verification:** Upgraded [Compare approaches](https://opus-domini.github.io/sator/#/getting-started/comparison) with per-tool filter toggles, a Day-30 progression table and dated primary sources, verified live in headless Chromium (`make test-portal` and path-scoped `.github/workflows/portal.yml`), fixed Mermaid diagram width in [How Sator works](https://opus-domini.github.io/sator/#/internals/architecture), and recorded the no-manifest rationale in [ADR 0001](https://opus-domini.github.io/sator/#/internals/adr/0001-starter-ownership) ([#20](https://github.com/opus-domini/sator/pull/20)).
 
 ## [0.0.3](https://github.com/opus-domini/sator/compare/v0.0.2...v0.0.3) (2026-12-14)
 
