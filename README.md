@@ -19,7 +19,7 @@
 
 Sator is a single Go binary that generates runnable Go projects (stdlib `net/http`, Cobra CLI, SQLite/PostgreSQL/MySQL/MariaDB, embedded Vite + React UI, systemd daemon, or Omarchy plugin) and zero-dependency TypeScript services (preview).
 
-Sator sows Day 0 once and exits. [Faber](https://opus-domini.github.io/faber/) is initialized alongside your code so engineers and AI agents share plain-Markdown specs, plans, and reviews on Day 2+. Your generated application builds, tests, and ships with neither CLI.
+Sator sows Day 0 once and exits. [Faber](https://opus-domini.github.io/faber/) is initialized alongside your code so engineers and AI agents share plain-Markdown requirements, plans, execution evidence, and reviews on Day 2+ (browsable locally with `faber ui`). Your generated application builds, tests, and ships with neither CLI.
 
 ## Why
 
@@ -104,8 +104,8 @@ Want to inspect a plan before installing Faber? Install Sator alone and run `sat
 | Owner | Scope | Lifecycle |
 |---|---|---|
 | **Sator** | Application source, tests, linter boundaries, `Makefile`, CI, starter docs | Runs once at `sator new`, then exits |
-| **[Faber](https://opus-domini.github.io/faber/)** | `.agents/skills/`, `specs/`, `.work/`, `.faber.json` | Initialized by `sator new`; maintained via `faber update` |
-| **Your team** | Every application file, dependency, migration, and Day-2 change | Builds, tests, and ships with native Go or Node.js tools alone |
+| **[Faber](https://opus-domini.github.io/faber/)** | `.agents/skills/faber-*/`, `specs/README.md`, `.faber.json`, optional `docs/assets/faber/` | Initialized by `sator new`; maintained via `faber update` and inspected via `faber ui` |
+| **Your team** | Every application file, dated records under `specs/`, local `.work/`, and Day-2 changes | Builds, tests, and ships with native Go or Node.js tools alone |
 
 ## What Sator does not do
 

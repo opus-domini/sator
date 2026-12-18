@@ -20,6 +20,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
   <link rel="stylesheet" href="assets/faber/theme.css">
   <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/css/comparison.css">
 </head>
 <body>
   <noscript>
@@ -31,7 +32,10 @@
       name: 'Sator',
       logo: './assets/images/logo.svg',
       repo: 'https://github.com/opus-domini/sator',
-      search: { namespace: 'sator' }
+      search: { namespace: 'sator' },
+      portal: {
+        plugins: ['assets/js/comparison.js']
+      }
     };
   </script>
   <script src="assets/faber/portal.js"></script>

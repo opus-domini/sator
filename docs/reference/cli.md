@@ -53,7 +53,7 @@ sator new [name] [flags]
 | `--module <path>` | `$SATOR_MODULE_PREFIX/<name>` or `example.com/<name>` | Go module path. Go stack only. |
 | `--author <name>` | `$SATOR_AUTHOR` or `Maintainer` | Maintainer name for `LICENSE` and metadata. Single line, no ASCII control characters. |
 | `--description <text>` | `Go project crafted with sator` or `TypeScript service crafted with sator` | Short project description. Single line, no ASCII control characters. |
-| `--go-version <ver>` | `1.27.5` | Go toolchain pin for `go.mod` and `mise.toml`. Go stack only. |
+| `--go-version <ver>` | Built-in Go default (see `sator new --help`) | Go toolchain pin for `go.mod` and `mise.toml`. Go stack only. |
 | `--lang <tag>` | `$SATOR_LANG` or `en` | Default BCP-47 language for both `docs/` and `specs/`. |
 | `--docs-lang <tag>` | Resolved via [Languages](#languages) | BCP-47 language for living documentation (`docs/`). |
 | `--specs-lang <tag>` | Resolved via [Languages](#languages) | BCP-47 language for Faber specs (`specs/`). |
@@ -138,9 +138,9 @@ sator -v
 
 ```json
 {
-  "version": "0.0.2",
+  "version": "X.Y.Z",
   "commit": "a1b2c3d",
-  "go_version": "go1.27.5"
+  "go_version": "goX.Y.Z"
 }
 ```
 
@@ -176,7 +176,7 @@ When Faber is installed and compatible (`"faber_ready": true`):
     "module": "example.com/orders",
     "author": "Maintainer",
     "description": "Go project crafted with sator",
-    "go_version": "1.27.5",
+    "go_version": "X.Y.Z",
     "docs_lang": "en",
     "specs_lang": "en",
     "cli": false,
@@ -220,7 +220,7 @@ When Faber is missing or older than schema 3, `--dry-run --json` still exits `0`
 
 | Field | Meaning |
 |---|---|
-| `workflow` | Always `"faber"`. Faber manages its own `.agents/skills/` and `.faber.json` files during real generation. |
+| `workflow` | Always `"faber"`. Faber manages its own `.agents/skills/faber-*/`, `specs/README.md` and `.faber.json` files during real generation. |
 | `faber_ready` | Present on `--dry-run` (`true` or `false`) and `true` after real generation. |
 | `faber_hint` | Present when `faber_ready` is `false`; actionable next step. |
 | `project.stack` | `"go"` or `"typescript"`. Read this first: `project.api` and `capabilities` list optional Go flags; TypeScript includes HTTP in its base files (`capabilities: []`). |

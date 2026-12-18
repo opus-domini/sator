@@ -2,11 +2,12 @@
 
 ## [0.0.3](https://github.com/opus-domini/sator/compare/v0.0.2...v0.0.3) (2026-12-14)
 
+Hardens target safety so an already-adopted repository can never be overwritten in place, and aligns generated starter terminology with Faber's `spec` and `requirements.md` model.
 
 ### Bug Fixes
 
-* **scaffold:** refuse a target that already uses Faber ([#10](https://github.com/opus-domini/sator/issues/10)) ([839de9f](https://github.com/opus-domini/sator/commit/839de9fbff0de9dbf4350d1e684637af66e7784e))
-* **templates:** use the words of Faber 0.2.0 in generated projects ([#12](https://github.com/opus-domini/sator/issues/12)) ([09a4914](https://github.com/opus-domini/sator/commit/09a491452041ea100bf8fad5b9aa829219f183e6))
+- **Refuse targets that already use Faber:** `sator new` now rejects any target directory containing `.faber.json` before writing a byte — even with `--force` or `--dry-run` — so a generated project is never clobbered mid-run ([#10](https://github.com/opus-domini/sator/pull/10)).
+- **Faber spec and record wording in generated starters:** Updated generated TypeScript diagrams, `AGENTS.md`, `README.md` and `--specs-lang` CLI copy to use `specs/` and `requirements.md` consistently ([#12](https://github.com/opus-domini/sator/pull/12)).
 
 ## [0.0.2](https://github.com/opus-domini/sator/compare/v0.0.1...v0.0.2) (2026-12-13)
 

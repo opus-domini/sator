@@ -1,0 +1,125 @@
+/* The matrix belongs to Sator's own guide, outside the shared portal theme. */
+.comparison-key,
+.comparison-views {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.35rem;
+  font-size: 0.865rem;
+}
+
+.comparison-key {
+  color: var(--text);
+}
+
+.comparison-views {
+  gap: 0.5rem;
+}
+
+.comparison-views button {
+  font: inherit;
+  font-weight: 550;
+  padding: 0.32rem 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.comparison-views button:hover {
+  background: var(--surface-hover);
+}
+
+.comparison-views button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  border-color: var(--accent);
+}
+
+.comparison-views button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.workflow-comparison table {
+  margin-top: 0.8rem;
+  line-height: 1.4;
+  font-size: 0.88rem;
+}
+
+.workflow-comparison :is(td, th) {
+  padding: 0.43rem 0.65rem;
+  vertical-align: middle;
+}
+
+.workflow-comparison :is(th, td):not(:first-child) {
+  text-align: center;
+  padding-inline: 0.15rem;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.workflow-comparison :is(th, td):nth-child(2) {
+  background-color: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.workflow-comparison th:nth-child(2) {
+  color: var(--accent-hover);
+}
+
+.workflow-comparison .comparison-key em,
+.workflow-comparison td:not(:first-child) {
+  color: #fbbf60;
+  font-weight: 550;
+  font-style: normal;
+}
+
+.workflow-comparison .comparison-key strong,
+.workflow-comparison td[data-support="yes"] {
+  color: var(--status-accepted);
+  font-size: 1.05rem;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.workflow-comparison td[data-support="unknown"] {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+@media (min-width: 1160px) {
+  .markdown-section .workflow-comparison table {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+    overflow: visible;
+  }
+
+  .workflow-comparison thead {
+    position: sticky;
+    top: 0;
+  }
+
+  .workflow-comparison th:first-child {
+    width: 32%;
+  }
+}
+
+@media (max-width: 768px) {
+  .workflow-comparison tbody tr + tr td:first-child {
+    border-top: 1px solid var(--border-strong);
+  }
+
+  .markdown-section .workflow-comparison table td[data-label]:not([hidden]) {
+    padding-inline: 0.65rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+}
+
+.markdown-section :is(.workflow-comparison, .comparison-progress) table [hidden] {
+  display: none;
+}

@@ -6,21 +6,21 @@ Sator is a static Go binary with both starter stacks embedded via `go:embed`. It
 sequenceDiagram
   accTitle: What sator new does, in order
   accDescr: CLI resolves flags and defaults, then spec normalizes and validates the config. Scaffold checks target readiness, renders all templates in memory and probes Faber. A dry run returns the plan and faber_ready status without touching disk. A real run writes files atomically through safefs, initializes Git when requested and runs faber init.
-  participant C as internal/cli
-  participant S as internal/spec
-  participant T as internal/templates
-  participant F as internal/scaffold + safefs
-  participant B as faber CLI
-  C->>S: Normalize & validate ProjectConfig
+  participant C as cli
+  participant S as spec
+  participant T as templates
+  participant F as scaffold + safefs
+  participant B as faber
+  C->>S: Normalize & validate
   C->>F: Generate(cfg, opts)
-  F->>T: RenderProject(cfg) in memory
-  F->>B: Probe faber -C . version --json
+  F->>T: Render in memory
+  F->>B: Probe version --json
   alt --dry-run
-    F-->>C: Plan + files + faber_ready (no writes)
+    F-->>C: Plan + files + faber_ready
   else Real write (Faber ready)
-    F->>F: Open os.Root, reject symlinks, atomic rename
-    F->>F: Optional git init -b main
-    F->>B: faber init --docs-lang ... --specs-lang ...
+    F->>F: os.Root + atomic rename
+    F->>F: Optional git init
+    F->>B: faber init (langs)
     F-->>C: Result + NextSteps
   end
 ```
@@ -32,18 +32,14 @@ sequenceDiagram
 | `cmd/sator` | Thin entrypoint; delegates directly to `internal/cli.Execute(ctx)` |
 | `pkg/sator` | Public version, commit and `ErrUsage` sentinel error; never imports `internal/` |
 | `internal/cli` | Cobra commands, flag parsing, TTY wizard, human/JSON formatting and exit codes (`0`, `1`, `64`) |
-| `internal/scaffold` | Target readiness checks, cross-stack `--force` guard, confined batch write, optional Git init and Faber handoff |
+| `internal/scaffold` | Target readiness checks, refusal of targets that already use Faber (`ErrTargetAdopted`), cross-stack `--force` guard, confined batch write, optional Git init and Faber handoff |
 | `internal/templates` | Embedded Go and TypeScript templates (`[[ ]]` delimiters, `missingkey=error`, `go/format.Source`, deterministic sort) |
 | `internal/spec` | Pure configuration defaults, Go/TS naming and module validation, Go version floors and BCP-47 normalization |
 | `internal/safefs` | Confined filesystem I/O using `os.OpenRoot`, ancestor/leaf symlink rejection and atomic temp-file rename |
 | `internal/contract` | Repository-wide Docsify sidebar, link, anchor, test-citation and claims-table verification |
+| `internal/versions` | Offline version-pin inventory, cross-file copy checks, prose pin hygiene and `THIRD_PARTY_NOTICES` verification |
 
 ```mermaid
----
-config:
-  flowchart:
-    rankSpacing: 24
----
 flowchart TB
   accTitle: Imports point down
   accDescr: Four layers of packages enforced by depguard in golangci.yml. cmd/sator delegates to internal/cli. internal/scaffold coordinates templates, spec and safefs without importing cli. spec, safefs and pkg/sator form the dependency-free leaf foundation.
@@ -71,7 +67,7 @@ flowchart TB
   classDef group fill:none,stroke:#64748b,stroke-width:1px,stroke-dasharray:4 4
 ```
 
-Six `depguard` rules in `.golangci.yml` enforce these boundaries on every `make lint`: `cmd-layer`, `core-no-cli`, `templates-isolation`, `spec-is-leaf`, `safefs-is-leaf` and `pkg-no-internal`.
+Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enforce these boundaries on every `make lint`, with one explicit allowlist per package so any unapproved new import fails immediately.
 
 ## Safety and rendering guarantees
 
@@ -104,7 +100,9 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | CLI exit codes (`0`, `1`, `64`), `--json` error envelopes, stack restrictions and arg normalization hold | `TestCLIUsageExitCodesAndCompletion`, `TestCLIAgentJSONContractDryRunErrorsAndEnvSafety`, `TestStackSelection` and `FuzzNormalizeArgs` (`internal/cli`) |
 | Documented CLI outputs, JSON contracts and `depguard` failure snippets match the real binary | `TestDocumentedWorkflow` (`internal/cli`) |
 | Sator's own docs sidebar, links, anchors, cited tests and this table match the repository | `TestDocsSidebar` and `TestDocsReferences` (`internal/contract`) |
+| Every pinned toolchain, CI action and starter version is listed once, stays in sync across copies and is never hardcoded in living prose | `TestEveryWrittenVersionIsListed`, `TestCopiesOfAVersionAgree` and `TestDocsNameNoPinnedVersion` (`internal/versions`) |
+| `THIRD_PARTY_NOTICES` matches every Go module linked into the `sator` binary | `TestNoticesCoverWhatTheBinaryLinks` (`internal/versions`) |
 
-In addition to Go tests, `make ci-full` executes `scripts/test-install.sh` (installer checksum and tamper protection), `scripts/test-generated.sh` (clean `env -i` Go, embedded web and TypeScript verification plus `faber adr check 0001` and 7 negative controls), `examples/flag-service/run.sh` (the `flags-boundary` YAML rule and 3 Go mutations) and `examples/pulse-service/run.sh` (the TypeScript expiry boundary and Oxlint domain rule mutations).
+In addition to Go tests, `make ci-full` executes `scripts/test-install.sh` (installer checksum and tamper protection), `scripts/test-generated.sh` (clean `env -i` Go, embedded web and TypeScript verification plus `faber adr check 0001`, `faber docs init`, `faber docs check` and 7 negative controls), `examples/flag-service/run.sh` (the `flags-boundary` YAML rule and 3 Go mutations) and `examples/pulse-service/run.sh` (the TypeScript expiry boundary and Oxlint domain rule mutations).
 
 **Next:** [Releasing and verification](releasing.md) · [Architecture decisions](adr/)

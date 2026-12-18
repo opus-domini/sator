@@ -54,7 +54,7 @@ Sator keeps no application update manifest. [ADR 0001](../internals/adr/0001-sta
 
 | Failure stage | Recovery |
 |---|---|
-| **Before writing** | [Install Faber](../getting-started/installation.md) or fix your `PATH`. Confirm `faber -C . version --json` reports schema 3 or newer, then re-run `sator new`. |
+| **Before writing** | [Install Faber](../getting-started/installation.md) or fix your `PATH`. Confirm `faber -C . version --json` reports schema 3 or newer (schema 4 for `faber ui`, `execution.md`, and managed portal commands), then re-run `sator new`. |
 | **During `faber init`** | Application files are already on disk. Resolve the reported issue, enter the generated directory, and run the exact `faber init` command printed in Sator's output (which preserves your language flags). Confirm with `faber check`. |
 
 Do not run `sator new --force` to recover from a `faber init` failure if you have already edited files—it can overwrite your application code.

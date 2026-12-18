@@ -26,7 +26,7 @@ Template engines that keep an update manifest in every generated repository forc
 Sator and [Faber](https://opus-domini.github.io/faber/) divide the lifecycle cleanly across two single-purpose CLIs:
 
 - **Sator** sows Day 0 once—generating the runnable application, import boundaries, tests, and CI, then stepping out of the way.
-- **Faber** stays for Day 2+—maintaining `.agents/skills/`, `specs/`, and `.work/` so humans and AI agents leave decisions, plans, test evidence, and reviews in plain Markdown across sessions.
+- **Faber** stays for Day 2+—maintaining `.agents/skills/faber-*/`, `specs/README.md`, `.faber.json`, and optional `docs/assets/faber/` while your team keeps dated requirements, plans, execution evidence, and reviews under `specs/` (browsable locally with `faber ui`).
 
 Neither CLI ever enters your application's runtime, build, or test path. See [Day-2 ownership and Faber](../guides/day-two.md) and [ADR 0002](../internals/adr/0002-require-faber.md).
 
@@ -39,6 +39,6 @@ Every opinion has a trade-off. Skip Sator when another tool fits better:
 | You want an all-in-one framework with an ORM, admin panel, and codegen | Choose Rails, Django, Laravel, or NestJS. Sator stays close to stdlib and explicit adapters. |
 | You run dozens of identical services and want central template replays pushed downstream | Choose Copier or an internal platform generator with an update manifest. |
 | You are writing a 50-line throwaway script or quick prototype | Run `go mod init` or `npm init` directly with zero ceremony. |
-| Your repository already exists and you only want spec, plan, and review discipline | Run `faber init` directly—see [Adopt a repository](https://opus-domini.github.io/faber/#/getting-started/adoption). |
+| Your repository already exists and you only want requirements, plan, execution, and review discipline | Run `faber init` directly—see [Adopt a repository](https://opus-domini.github.io/faber/#/getting-started/adoption). |
 
 **Next:** [Compare approaches](comparison.md) · [Install Sator](installation.md) · [Your first project](quickstart.md)

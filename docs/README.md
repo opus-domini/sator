@@ -1,6 +1,6 @@
 # One-shot scaffolds you can build, test and own
 
-Sator generates runnable Go projects and standalone TypeScript services with enforced import boundaries, non-empty test gates, and native CI, then hands every application file to your team. Every repository starts with [Faber](https://opus-domini.github.io/faber/) initialized for Day-2+ specs, plans, and reviews—while your build and tests remain independent of both CLIs.
+Sator generates runnable Go projects and standalone TypeScript services with enforced import boundaries, non-empty test gates, and native CI, then hands every application file to your team. Every repository starts with [Faber](https://opus-domini.github.io/faber/) initialized for Day-2+ requirements, plans, execution evidence, and reviews (browsable locally via `faber ui`)—while your build and tests remain independent of both CLIs.
 
 <nav class="learning-paths" aria-label="Choose a starting point">
 
@@ -13,18 +13,13 @@ Sator generates runnable Go projects and standalone TypeScript services with enf
 ## Day 0 and Day 2 at a glance
 
 ```mermaid
----
-config:
-  flowchart:
-    rankSpacing: 24
----
 flowchart LR
   accTitle: From one-shot scaffold to team-owned repository
-  accDescr: On Day 0, sator new generates application code, tests, linter rules, and CI, then runs faber init to install workflow skills and specs. On Day 2 and beyond, the team owns the application and builds with native tools independently, while Faber maintains the shared engineering workflow.
+  accDescr: On Day 0, sator new generates application code, tests, linter rules, and CI, then runs faber init to install workflow skills and specs. On Day 2 and beyond, the team owns the application and spec records independently, while Faber maintains the shared workflow harness.
 
   L1(["<b>1 · Day 0</b>"]):::data ~~~ S("<b>sator new</b><br/>Pick stack and flags"):::entry --> A("<b>Sator</b><br/>Code · Tests · Linters · CI"):::action --> F("<b>faber init</b><br/>Skills · specs/ · .faber.json"):::core
-  L2(["<b>2 · Day 2+</b>"]):::data ~~~ T("<b>Your team</b><br/>Owns every app file"):::entry --> N("<b>Native tools</b><br/>make ci-fast · no CLI lock-in"):::core
-  T --> W("<b>Faber</b><br/>Plan · Execution · Review"):::action
+  L2(["<b>2 · Day 2+</b>"]):::data ~~~ T("<b>Your team</b><br/>Owns code and specs/"):::entry --> N("<b>Native tools</b><br/>make ci-fast · no CLI lock-in"):::core
+  T --> W("<b>Faber</b><br/>Requirements · Plan<br/>Execution · Review"):::action
   classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc,stroke-width:1.5px
   classDef action fill:#302d60,stroke:#a6a1ff,color:#f8fafc,stroke-width:1.5px
   classDef core fill:#10433f,stroke:#3dd9ae,color:#f8fafc,stroke-width:1.5px
@@ -51,7 +46,7 @@ orders/
 
 The first feature sets the pattern for the rest of a repository. If a contributor or coding agent imports `net/http` inside `internal/health`, `make lint` fails immediately:
 
-```text
+```console
 $ make lint
 internal/health/leak.go:3:8: import 'net/http' is not allowed from list 'health-boundary': HTTP belongs in the transport package (depguard)
 import "net/http"
@@ -65,8 +60,8 @@ import "net/http"
 | Participant | Responsibility |
 |---|---|
 | **Sator** | [Generate the starter once](getting-started/quickstart.md) with working code, tests, import rules, CI, and documentation, then exit. |
-| **[Faber](https://opus-domini.github.io/faber/)** | [Manage the workflow harness](guides/day-two.md) (`.agents/skills/`, `specs/`, `.work/`, `.faber.json`) across sessions and updates. |
-| **Your team** | [Own every application file](guides/day-two.md)—edit code, swap adapters, add migrations, and build with native Go or Node.js tools alone. |
+| **[Faber](https://opus-domini.github.io/faber/)** | [Manage the workflow harness](guides/day-two.md) (`.agents/skills/faber-*/`, `specs/README.md`, `.faber.json`, and optional `docs/assets/faber/`) across sessions and updates. |
+| **Your team** | [Own every application file and spec record](guides/day-two.md)—edit code, swap adapters, keep dated records under `specs/`, and build with native Go or Node.js tools alone. |
 
 Not sure whether a one-shot scaffold beats `go mod init`, Copier, or prompting an LLM directly? Read [Why Sator?](getting-started/why.md) and [Compare approaches](getting-started/comparison.md).
 
