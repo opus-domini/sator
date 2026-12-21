@@ -2,9 +2,9 @@
 # Use the same release in both Linux x64 CI jobs that generate projects.
 set -euo pipefail
 
-version=0.5.0
+version=0.6.0
 archive="faber-$version-linux-amd64.tar.gz"
-sha256=776de96326de0d449b9f2f02acbc2fda2ef0c199f01f42968888fc5df21c3528
+sha256=be8fc94d1b1d8c8b3f7e4071ccf2558228a70c32a4ad8b0dfa414e903996c877
 dir="$(mktemp -d "$RUNNER_TEMP/faber.XXXXXXXX")"
 cd "$dir"
 curl -fsSL --retry 3 "https://github.com/opus-domini/faber/releases/download/v$version/$archive" -o "$archive"
