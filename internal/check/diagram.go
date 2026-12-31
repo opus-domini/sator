@@ -53,11 +53,13 @@ var (
 var markdown = parser.New()
 
 type importGraph struct {
-	nodes map[string]string
-	edges []claim
+	nodes      map[string]string
+	edges      []claim
+	gaps       []Gap
+	unresolved map[string]bool // sources whose full target set cannot be established
 }
 
-func readDiagram(data []byte, allowLeaf bool) (importGraph, *Gap) {
+func readDiagram(data []byte, exact bool) (importGraph, *Gap) {
 	if !utf8.Valid(data) {
 		return importGraph{}, diagramGap("invalid_document", 0, "The architecture overview is not valid UTF-8.")
 	}
@@ -87,7 +89,7 @@ func readDiagram(data []byte, allowLeaf bool) (importGraph, *Gap) {
 	if selected.lines == nil {
 		return importGraph{}, diagramGap("no_diagram", 0, "No supported Go imports diagram in the overview.")
 	}
-	return selected.claims(allowLeaf)
+	return selected.claims(exact)
 }
 
 // Include nested blocks in the ambiguity check without treating quoted
@@ -175,12 +177,13 @@ var (
 	wiringPattern = regexp.MustCompile(`^` + nodeID + ` -\. "(opens|abre)" \.-> ` + nodeID + `$`)
 )
 
-func (d diagram) claims(allowLeaf bool) (importGraph, *Gap) {
+func (d diagram) claims(exact bool) (importGraph, *Gap) {
 	if strings.TrimSpace(d.lines[0]) != "flowchart TB" {
 		return importGraph{}, diagramGap("unsupported_diagram", d.start, "Expected a Go imports flowchart TB.")
 	}
-	nodes := make(map[string]string)
+	g := importGraph{nodes: make(map[string]string), unresolved: make(map[string]bool)}
 	var edges []claim
+	declarations := 0
 	for n, raw := range d.lines {
 		line, pos := strings.TrimSpace(raw), d.start+n
 		if n == 0 || annotation(line) {
@@ -190,7 +193,11 @@ func (d diagram) claims(allowLeaf bool) (importGraph, *Gap) {
 			return importGraph{}, unsupported(pos)
 		}
 		if parts := nodePattern.FindStringSubmatch(line); parts != nil {
-			if gap := d.addNode(nodes, parts, pos); gap != nil {
+			declarations++
+			if declarations > maxNodes {
+				return importGraph{}, unsupported(pos)
+			}
+			if gap := d.addNode(&g, parts, pos); gap != nil {
 				return importGraph{}, gap
 			}
 			continue
@@ -201,22 +208,35 @@ func (d diagram) claims(allowLeaf bool) (importGraph, *Gap) {
 		}
 		edges = append(edges, claim{from: parts[1], to: parts[2], line: pos})
 	}
-	if len(edges) == 0 && !allowLeaf {
-		return importGraph{}, diagramGap("empty_diagram", d.start, "No solid direct import arrows to check.")
+	g.resolveClaims(edges)
+	if !exact {
+		if len(g.gaps) != 0 {
+			return importGraph{}, &g.gaps[0]
+		}
+		if len(edges) == 0 {
+			return importGraph{}, diagramGap("empty_diagram", d.start, "No solid direct import arrows to check.")
+		}
 	}
-	return resolveClaims(edges, nodes)
+	return g, nil
 }
 
-func (d diagram) addNode(nodes map[string]string, parts []string, line int) *Gap {
+func (d diagram) addNode(g *importGraph, parts []string, line int) *Gap {
 	id, openBracket, label, closeBracket := parts[1], parts[2], parts[3], parts[4]
 	if label == "pkg" && d.command != "" && d.public == "" {
 		return diagramGap("unknown_mapping", line, "Name the public package in the legend when a node uses the pkg label.")
 	}
 	dir := d.packageDir(label)
-	if dir == "" || len(openBracket) != len(closeBracket) || nodes[id] != "" || len(nodes) >= maxNodes {
+	if dir == "" || len(openBracket) != len(closeBracket) {
 		return diagramGap("ambiguous_node", line, "Use unique node IDs and unambiguous package labels.")
 	}
-	nodes[id] = dir
+	if old, exists := g.nodes[id]; exists {
+		// No arrow may use either interpretation of this ID.
+		g.nodes[id] = ""
+		g.unresolved[old], g.unresolved[dir] = true, true
+		g.gaps = append(g.gaps, *diagramGap("ambiguous_node", line, "Declare each node ID only once."))
+		return nil
+	}
+	g.nodes[id] = dir
 	return nil
 }
 
@@ -227,14 +247,16 @@ func annotation(line string) bool {
 }
 
 // Resolve after collecting declarations. Mermaid permits forward references.
-func resolveClaims(edges []claim, nodes map[string]string) (importGraph, *Gap) {
-	for i, e := range edges {
-		if nodes[e.from] == "" || nodes[e.to] == "" {
-			return importGraph{}, diagramGap("unknown_node", e.line, "Declare both packages before relying on this arrow.")
+func (g *importGraph) resolveClaims(edges []claim) {
+	for _, edge := range edges {
+		from, to := g.nodes[edge.from], g.nodes[edge.to]
+		if from == "" || to == "" {
+			g.gaps = append(g.gaps, *diagramGap("unknown_node", edge.line, "Declare both packages before relying on this arrow."))
+			g.unresolved[from] = true
+			continue
 		}
-		edges[i].from, edges[i].to = nodes[e.from], nodes[e.to]
+		g.edges = append(g.edges, claim{from: from, to: to, line: edge.line})
 	}
-	return importGraph{nodes: nodes, edges: edges}, nil
 }
 
 func unsupported(line int) *Gap {

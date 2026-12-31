@@ -20,17 +20,17 @@
 
 ### M01: Require complete outgoing imports for selected sources
 
-- [x] M01.TASK01 (IMP-01): Extend `internal/check` and its diagram, source and confinement tests · [EV-001](#ev-001)
+- [x] M01.TASK01 (IMP-01): Extend `internal/check` and its diagram, source and confinement tests · [EV-003](#ev-003)
 - [x] M01.TASK02 (IMP-02): Wire selector parsing and reports in `internal/cli` and cover usage errors · [EV-001](#ev-001)
 - [x] M01.TASK03 (IMP-03): Update the CLI reference, Day-2 guide and ADR catalog with ADR 0006 · [EV-001](#ev-001)
-- [x] M01.VAL01 (AC-01, AC-03, AC-04): Exercise the command with `make test-short` · [EV-001](#ev-001)
-- [x] M01.VAL02 (AC-02, AC-05): Run `TestExactImports` through `scripts/go-test-nonempty.sh` · [EV-001](#ev-001)
-- [x] M01.VAL03 (AC-01, AC-02, AC-03, AC-04, AC-05): Run `make ci-fast` and a compiled mutation · [EV-001](#ev-001)
-- [x] M01.CLOSE01: `make ci-fast`, `faber adr check 0006` and `git diff --check` pass · [EV-001](#ev-001)
+- [x] M01.VAL01 (AC-01, AC-03, AC-04): Exercise the command with `make test-short` · [EV-003](#ev-003)
+- [x] M01.VAL02 (AC-02, AC-05): Run `TestExactImports` through `scripts/go-test-nonempty.sh` · [EV-003](#ev-003)
+- [x] M01.VAL03 (AC-01, AC-02, AC-03, AC-04, AC-05): Run `make ci-fast` and a compiled mutation · [EV-003](#ev-003)
+- [x] M01.CLOSE01: `make ci-fast`, `faber adr check 0006` and `git diff --check` pass · [EV-003](#ev-003)
 
 ### FINAL: Final Validation
 
-- [x] FINAL01: Run `make test-portal` and verify all criteria against the final diff · [EV-001](#ev-001)
+- [x] FINAL01: Run `make test-portal` and verify all criteria against the final diff · [EV-003](#ev-003)
 
 ## 2. Evidence
 
@@ -45,3 +45,24 @@
 - **Passed** M01.VAL03: `make ci-fast` passed with 89.1% coverage and zero lint issues. With an empty PATH on a copy of Sator, `bin/sator check --exact internal/check --json` checked 12 claims. Removing `CHECK --> SAFEFS` left 10 true arrows and produced one exact finding at `internal/check/check.go:15` across three importing files. Restoring it restored the original JSON. File hashes stayed unchanged during each check.
 - **Passed** M01.CLOSE01: `make ci-fast`, `faber adr check 0006`, `faber docs check` and `git diff --check` passed. The default self-check verified 11 arrows.
 - **Passed** FINAL01: `make test-portal` passed after retrying with the standard browser temp directory. The first Chrome launch exceeded the Unix socket path limit with a long custom TMPDIR. Reviewed AC-01 through AC-05 against the tests and mutation results.
+
+### EV-002
+
+**Reproduce lost evidence in a partially verifiable review**
+
+- **Recorded** 2026-12-31 on d19bdd4
+- **Reopened** M01.TASK01, M01.VAL02, M01.VAL03 ([REV-001](review.md#rev-001), [REV-002](review.md#rev-002)): An independent CLI control reproduced both blockers. Removing or duplicating a source ID discarded an unrelated stale arrow. A 129-byte import path hid a short omission whether sorted before or after it. All four runs returned incomplete with no findings.
+- **Also reopened** M01.CLOSE01, FINAL01
+
+### EV-003
+
+**Preserve independent evidence across ambiguous nodes and unsupported targets**
+
+- **Recorded** 2026-12-31 on d19bdd4, uncommitted
+- **Repairs** [EV-002](#ev-002)
+- **Done** M01.TASK01
+- **Passed** M01.VAL01: `make test-short` and separate nonempty runs of `TestCheckExact` and `TestCheckExactUsage` passed.
+- **Passed** M01.VAL02: `TestExactImports` failed first on the two new cases. The nonempty runner then passed it and `TestDiagramSelection`. [REV-001](review.md#rev-001) now keeps the independent arrow while skipping sets with unresolved destinations. [REV-002](review.md#rev-002) keeps representable omissions, counts them against the common limit and leaves incomplete sets uncounted.
+- **Passed** M01.VAL03: `make ci-fast` passed with 89.2% coverage and zero lint issues. Repeating all four [EV-002](#ev-002) cases with the compiled CLI preserved each finding. Deleting the Sator arrow still gave 10 true arrows and one selected omission. An offline trial in copies of 11 modules with independent maps detected a synthetic dependency in each of 345 sources and returned to the original report after each restoration.
+- **Passed** M01.CLOSE01: `make ci-fast`, `faber adr check 0006`, `faber docs check` and `git diff --check` passed on the repair.
+- **Passed** FINAL01: `make test-portal` passed. Compared AC-01 through AC-05 with the revised checks, including unknown endpoints, mixed targets and the shared budget.

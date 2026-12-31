@@ -57,18 +57,21 @@ func (r *Result) checkExact(g importGraph, read func(string) *source) {
 			})
 			continue
 		}
+		if g.unresolved[dir] {
+			continue // A missing endpoint could be the very import we would flag.
+		}
 		src := read(dir)
 		if src == nil {
 			continue
 		}
 		missing, gap := g.omissions(dir, src, remaining)
-		if gap != nil {
-			r.Gaps = append(r.Gaps, *gap)
-			continue
-		}
-		r.Checked++
 		r.Findings = append(r.Findings, missing...)
 		remaining -= len(missing)
+		if gap != nil {
+			r.Gaps = append(r.Gaps, *gap)
+		} else {
+			r.Checked++
+		}
 	}
 }
 
@@ -83,16 +86,20 @@ func (g importGraph) omissions(dir string, src *source, remaining int) ([]Findin
 		return nil, diagramLimit(dir)
 	}
 	var missing []Finding
+	var gap *Gap
 	for _, target := range slices.Sorted(maps.Keys(src.imports)) {
 		if documented[target] {
 			continue
 		}
 		loc := src.imports[target]
 		if !validPackage(target) {
-			return nil, &Gap{Code: "unsupported_import", Path: loc.path, Line: loc.line, Message: "Cannot represent this import as a package path."}
+			if gap == nil {
+				gap = &Gap{Code: "unsupported_import", Path: loc.path, Line: loc.line, Message: "Cannot represent this import as a package path."}
+			}
+			continue
 		}
 		if len(missing) == remaining {
-			return nil, diagramLimit(dir)
+			return missing, diagramLimit(dir)
 		}
 		missing = append(missing, Finding{
 			Path: loc.path, Line: loc.line, From: dir, To: target,
@@ -100,7 +107,7 @@ func (g importGraph) omissions(dir string, src *source, remaining int) ([]Findin
 			Hint:    "Add the missing solid arrow if intentional, or reconsider the dependency.",
 		})
 	}
-	return missing, nil
+	return missing, gap
 }
 
 func diagramLimit(dir string) *Gap {

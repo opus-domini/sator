@@ -42,6 +42,7 @@ func checkImports(ctx context.Context, root *os.Root, module string, exact []str
 		return result.withGap(Incomplete, *gap)
 	}
 
+	result.Gaps = append(result.Gaps, graph.gaps...)
 	packages := make(map[string]*source)
 	budget := readBudget{bytes: maxSourceBytes, entries: maxEntries}
 	read := func(dir string) *source {
