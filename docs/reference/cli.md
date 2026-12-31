@@ -89,7 +89,7 @@ Here is the complete report for `sator new orders --api --storage`, before the [
     {
       "id": "go.direct-import",
       "status": "clean",
-      "checked": 4,
+      "checked": 5,
       "findings": [],
       "gaps": []
     },

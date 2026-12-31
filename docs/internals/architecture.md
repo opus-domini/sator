@@ -64,6 +64,7 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Claim | Proof |
 |---|---|
 | All 64 Go capability combinations generate Mermaid diagrams matching real `go/parser` imports | `TestRenderProjectArchitectureOverviewAllCombinations` (`internal/templates`) |
+| A starter's printed exact command covers every non-test source, and a dashed wiring line cannot hide a missing adapter arrow | `TestCheckGeneratedProjects` and `TestStarterAdapterArrow` (`internal/cli`) |
 | The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |
 | Previewed sources and physical import locations agree with a subsequent exact review | `TestImportMap` (`internal/check`) |
 | An exact selection catches undocumented direct dependencies even for a previously isolated package | `TestExactImports` (`internal/check`) |

@@ -11,7 +11,7 @@ Use `sator check` after moving responsibilities between packages or raising the 
 ```text
 $ sator check ./orders
 example.com/orders · clean
-  go.direct-import · clean · 4 checked · 0 findings
+  go.direct-import · clean · 5 checked · 0 findings
   go.toolchain · clean · 1 checked · 0 findings
 ```
 
@@ -32,7 +32,7 @@ When reviewing a refactor, select the import check. It reads only the module, th
 ```text
 $ sator check ./orders --only go.direct-import
 example.com/orders · clean
-  go.direct-import · clean · 4 checked · 0 findings
+  go.direct-import · clean · 5 checked · 0 findings
 ```
 
 Move the overview out of the way in the scratch copy. The selected command now exits 1 with no coverage. From inside the `orders` directory, try the combined review. Only the pin was checked.
@@ -55,21 +55,27 @@ Suppose you want the map to show everything the API imports within your module. 
 ```text
 $ sator check ./orders --exact internal/api --exact internal/health
 example.com/orders · clean
-  go.direct-import · clean · 6 checked · 0 findings
+  go.direct-import · clean · 7 checked · 0 findings
     Exact outgoing imports: internal/api, internal/health
 ```
 
-That covers four arrows and two package selections. Now **delete** `API --> HEALTH` from the scratch map. The ordinary review still passes because its three remaining arrows are true. Run the same `--exact` command again.
+That covers five arrows and two package selections. Now **delete** `API --> HEALTH` from the scratch map. The ordinary review still passes because its four remaining arrows are true. Run the same `--exact` command again.
 
 ```text
 example.com/orders · findings
-  go.direct-import · findings · 5 checked · 1 finding
+  go.direct-import · findings · 6 checked · 1 finding
     Exact outgoing imports: internal/api, internal/health
     internal/api/dto.go:4  Undocumented direct import of internal/health in internal/api.
       Add the missing solid arrow if intentional, or reconsider the dependency.
 ```
 
 Restore the arrow and check again. If `internal/health` later imports a package in this module, the command will point to that import too. Removing the health node would also fail the review. Use `--exact` for packages you intend to document fully. Keep the rest of the diagram as selective as you need.
+
+### Check an existing storage diagram
+
+A dashed `opens` or `abre` arrow describes wiring. It does not claim that the package imports the adapter. If you see one in an existing map, run `sator map --from cmd/orders --json` from the module root, substituting the actual caller. Inspect the reported file and line. When the caller imports the adapter directly and you want full coverage, use a solid arrow for that pair and explain connection ownership in prose. Keep a runtime relationship without a direct import out of the solid arrows.
+
+New Go starters include a review command under their map. It names every initial source package, including a standalone Omarchy asset package when selected. Run it before your first edit, then decide which packages to keep under full review as the project grows.
 
 ### Preview your first map
 
@@ -84,7 +90,7 @@ The first command prints Markdown. Rounded blue capsules identify the sources yo
 
 1. Read the import sites. If a package now depends on something it should avoid, fix the code and run your project's tests.
 2. If the relationships belong in the documentation, copy the diagram, legend and review command into `docs/architecture/overview.md`. Keep one supported import map per page. Preserve the rest of the page. When it already has a map, compare the proposals by package path and edit the existing diagram by hand.
-3. Run the printed command from the module root. For these two sources, run `sator check --exact internal/api --exact internal/health`. With the preview alone in `orders`, that checks two arrows and two selections. With the full starter map, the same command checks six claims.
+3. Run the printed command from the module root. For these two sources, run `sator check --exact internal/api --exact internal/health`. With the preview alone in `orders`, that checks two arrows and two selections. With the full starter map, the same command checks seven claims.
 4. Save the command with your review steps. After the next refactor, run it against your chosen map before generating another preview. Replacing the diagram first would hide the change you wanted to review.
 
 For a summary, keep only the arrows you care about and run `sator check --only go.direct-import`. Keep at least one arrow in a summary. For a package with no module imports, keep its node and `--exact` command together. Use `--lang pt-BR` for a Portuguese block. See [the map reference](../reference/cli.md#sator-map) for limits.

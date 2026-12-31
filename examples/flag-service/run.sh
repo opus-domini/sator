@@ -65,7 +65,7 @@ review_imports() {
 	env -i PATH="" "$binary" check --only go.direct-import
 }
 review_imports | tee "$work/clean.log"
-grep -Fxq '  go.direct-import · clean · 10 checked · 0 findings' "$work/clean.log"
+grep -Fxq '  go.direct-import · clean · 11 checked · 0 findings' "$work/clean.log"
 
 make tidy ci-fast
 ./scripts/go-test-nonempty.sh TestExpiry -count=1 -run '^TestExpiry$' ./internal/flags
@@ -79,7 +79,7 @@ if [[ "$mode" == test ]]; then
 	status=0
 	review_imports > "$work/reversed.log" || status=$?
 	[[ $status == 1 ]]
-	grep -Fxq '  go.direct-import · findings · 10 checked · 1 finding' "$work/reversed.log"
+	grep -Fxq '  go.direct-import · findings · 11 checked · 1 finding' "$work/reversed.log"
 	line="$(grep -Fn 'FLAGS --> API' "$overview" | cut -d: -f1)"
 	grep -F "$overview:$line  No direct import of internal/api in internal/flags" "$work/reversed.log"
 	mv "$overview" "$work/reversed.md"

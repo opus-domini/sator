@@ -27,18 +27,18 @@ func TestCheckExact(t *testing.T) {
 	selected := []string{"check", "--exact=internal/health", "--only", "go.direct-import", ".", "--exact", "internal/api", "--json"}
 	before, initial := checkJSON(t, exitOK, selected...)
 	r := before.Checks[0]
-	if len(before.Checks) != 1 || !slices.Equal(r.Exact, []string{"internal/api", "internal/health"}) || r.Checked != 6 || r.Status != check.Clean {
+	if len(before.Checks) != 1 || !slices.Equal(r.Exact, []string{"internal/api", "internal/health"}) || r.Checked != 7 || r.Status != check.Clean {
 		t.Fatal(initial)
 	}
 	edit(overviewPath, strings.Replace(original, "API --> HEALTH", "", 1))
 	ordinary, raw := checkJSON(t, exitOK, "check", "--only", "go.direct-import", "--json")
-	if ordinary.Checks[0].Checked != 3 || strings.Contains(raw, "\"exact\"") {
+	if ordinary.Checks[0].Checked != 4 || strings.Contains(raw, "\"exact\"") {
 		t.Fatal(raw)
 	}
 	checkJSON(t, exitOK, "check", "--exact", "internal/health", "--json")
 	different, raw := checkJSON(t, exitGeneric, selected...)
 	r = different.Checks[0]
-	if r.Checked != 5 || r.Status != check.Findings || len(r.Findings) != 1 || !strings.HasPrefix(r.Findings[0].Path, "internal/api/") || r.Findings[0].To != "internal/health" {
+	if r.Checked != 6 || r.Status != check.Findings || len(r.Findings) != 1 || !strings.HasPrefix(r.Findings[0].Path, "internal/api/") || r.Findings[0].To != "internal/health" {
 		t.Fatal(raw)
 	}
 	got, stderr := runCLIForDoc(t, exitGeneric, "check", "--exact", "internal/health", "--exact=internal/api")

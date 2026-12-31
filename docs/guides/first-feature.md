@@ -103,7 +103,7 @@ The [complete example](https://github.com/opus-domini/sator/tree/main/examples/f
 
 ### Review the feature imports
 
-The full example adds three direct imports of `internal/flags`. The seven original arrows can still pass because the diagram says nothing about this new package. Inspect the imports of `internal/cli`, `internal/api` and `internal/storage/sqlite`. The first two call the domain logic. The adapter uses its types and errors.
+The full example adds three direct imports of `internal/flags`. The eight original arrows can still pass because the diagram says nothing about this new package. Inspect the imports of `internal/cli`, `internal/api` and `internal/storage/sqlite`. The first two call the domain logic. The adapter uses its types and errors.
 
 In the full example, `make example` already inserts these lines in the Go diagram in `docs/architecture/overview.md` before the first `classDef`. If you wired the feature yourself, add only the relationships your code uses.
 
@@ -114,7 +114,7 @@ In the full example, `make example` already inserts these lines in the Go diagra
   ADAPTER --> FLAGS
 ```
 
-In the generated example directory, run `sator check --only go.direct-import`. Expect ten checked arrows. Reverse `API --> FLAGS` and repeat. The review now points to that line because the domain does not import the HTTP package. Restore the arrow. Move the overview aside and repeat once more. The review exits 1 for missing coverage even though `sator check --only go.toolchain` still passes. Restore the page.
+In the generated example directory, run `sator check --only go.direct-import`. Expect eleven checked arrows. Reverse `API --> FLAGS` and repeat. The review now points to that line because the domain does not import the HTTP package. Restore the arrow. Move the overview aside and repeat once more. The review exits 1 for missing coverage even though `sator check --only go.toolchain` still passes. Restore the page.
 
 Use the [Day-2 guide](day-two.md) to adapt this review to an existing module. The service's own tests, lint and build remain independent of Sator.
 

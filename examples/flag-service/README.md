@@ -22,7 +22,7 @@ make example
 make test-example
 ```
 
-The harness inserts the three new import arrows from the [feature guide](../../docs/guides/first-feature.md) into the generated overview. From the directory printed by `make example`, run `sator check --only go.direct-import` to verify all ten arrows. The service itself needs neither Sator nor Faber for `make ci-fast`.
+The harness inserts the three new import arrows from the [feature guide](../../docs/guides/first-feature.md) into the generated overview. From the directory printed by `make example`, run `sator check --only go.direct-import` to verify all eleven arrows. The service itself needs neither Sator nor Faber for `make ci-fast`.
 
 In test mode the harness reverses the HTTP arrow, removes the overview with a working toolchain pin, then restores the original report. It also changes exclusive expiry `<` to `<=` and renames JSON `"active"` to `"Active"`. Each change must fail for its expected reason.
 

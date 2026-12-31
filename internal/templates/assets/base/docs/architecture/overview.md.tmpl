@@ -28,6 +28,9 @@ flowchart TB
 [[- if .Web]]
   UI("ui"):::data
 [[- end]]
+[[- if .Omarchy]]
+  OMARCHY("omarchy"):::data
+[[- end]]
   HEALTH("health"):::core
   PKG("pkg"):::core
 [[- if .HasStorage]]
@@ -39,18 +42,18 @@ flowchart TB
 [[- else if .Daemon]]  CMD --> DAEMON
 [[- else if .HasHTTP]]  CMD --> API
 [[- if .HasStorage]]
-  CMD -. "[[if .DocsIsPTBR]]abre[[else]]opens[[end]]" .-> ADAPTER
+  CMD --> ADAPTER
 [[- end]]
 [[- else]]  CMD --> HEALTH
   CMD --> PKG
 [[- if .HasStorage]]
-  CMD -. "[[if .DocsIsPTBR]]abre[[else]]opens[[end]]" .-> ADAPTER
+  CMD --> ADAPTER
 [[- end]]
 [[- end]]
 [[- if .CLI]]
   CLI --> HEALTH
 [[- if and .HasHTTP .HasStorage]]
-  CLI -. "[[if .DocsIsPTBR]]abre[[else]]opens[[end]]" .-> ADAPTER
+  CLI --> ADAPTER
 [[- end]]
 [[- if .Daemon]]
   CLI --> DAEMON
@@ -62,7 +65,7 @@ flowchart TB
 [[- end]]
 [[- if .Daemon]]
 [[- if .HasStorage]]
-  DAEMON -. "[[if .DocsIsPTBR]]abre[[else]]opens[[end]]" .-> ADAPTER
+  DAEMON --> ADAPTER
   DAEMON --> HEALTH
 [[- end]]
 [[- if .HasHTTP]]
@@ -84,10 +87,43 @@ flowchart TB
 ```
 
 [[if .DocsIsPTBR -]]
-`pkg` representa `pkg/[[.PackageName]]`. Os demais pacotes abaixo de `cmd/[[.Name]]` ficam em `internal/`. Setas sólidas representam imports diretos entre pacotes Go.[[- if and .HasStorage (or .Daemon .HasHTTP (not .CLI))]] Setas tracejadas (`abre`) marcam os composition roots que inicializam o adapter concreto [[.StorageDisplayName]] (que implementa `health.Pinger`).[[- end]] O pacote `internal/contract` (`TestDocsSidebar`) valida `docs/` fora do grafo de runtime, sem importar pacotes da aplicação.
+`pkg` representa `pkg/[[.PackageName]]`. Os demais pacotes abaixo de `cmd/[[.Name]]` ficam em `internal/`. Setas sólidas representam imports diretos entre pacotes Go.[[- if and .HasStorage (or .Daemon .HasHTTP (not .CLI))]] Os pacotes que apontam para `storage/[[.StoragePackage]]` fecham as conexões que abrem com [[.StorageDisplayName]]. O adaptador implementa `health.Pinger`.[[- end]] O pacote `internal/contract` (`TestDocsSidebar`) valida `docs/` fora do grafo de execução.
 
-Após mover uma responsabilidade entre pacotes, você pode rodar `sator check --only go.direct-import` na raiz do módulo. A revisão é opcional. Ela confere as setas sólidas com o código fora dos testes. Um resultado limpo não detecta imports omitidos no mapa. Decida quais relações novas merecem uma seta e use `make lint` para verificar as fronteiras.
+## Revisão opcional dos imports
 
+Na raiz do módulo, confira as setas e procure imports omitidos nos pacotes listados abaixo. A revisão considera arquivos Go fora dos testes. Ajuste a seleção quando os pacotes mudarem. Para conferir apenas as setas, use `sator check --only go.direct-import`. Para ver o que um pacote importa antes de editar o diagrama, use `sator map --from internal/health`. O comando `make lint` verifica as fronteiras.
+[[else -]]
+`pkg` stands for `pkg/[[.PackageName]]`. Other packages below `cmd/[[.Name]]` live under `internal/`. Solid arrows represent direct Go package imports.[[- if and .HasStorage (or .Daemon .HasHTTP (not .CLI))]] Packages pointing to `storage/[[.StoragePackage]]` close the [[.StorageDisplayName]] connections they open. The adapter implements `health.Pinger`.[[- end]] The `internal/contract` package (`TestDocsSidebar`) verifies `docs/` outside the runtime graph.
+
+## Optional import review
+
+From the module root, check the arrows and look for omitted imports in the packages listed below. This review uses non-test Go files. Update the selection when packages change. To verify just the arrows, use `sator check --only go.direct-import`. To inspect a package before editing the diagram, try `sator map --from internal/health`. Run `make lint` to enforce boundaries.
+[[end]]
+```bash
+sator check --exact cmd/[[.Name]] \
+[[- if .HasHTTP]]
+  --exact internal/api \
+[[- end]]
+[[- if .CLI]]
+  --exact internal/cli \
+[[- end]]
+[[- if .Daemon]]
+  --exact internal/daemon \
+[[- end]]
+  --exact internal/health \
+[[- if .Omarchy]]
+  --exact internal/omarchy \
+[[- end]]
+[[- if .HasStorage]]
+  --exact internal/storage/[[.StoragePackage]] \
+[[- end]]
+[[- if .Web]]
+  --exact internal/ui \
+[[- end]]
+  --exact pkg/[[.PackageName]]
+```
+
+[[if .DocsIsPTBR -]]
 ## Fronteiras Verificadas em Lint (`depguard`)
 
 | Regra | Escopo | Garantia mecânica e motivo |
@@ -145,10 +181,6 @@ O código-fonte da SPA Vite + React + TypeScript vive em `web/`, enquanto `inter
 Os ativos do plugin Quickshell `[[.OmarchyPluginID]]` (`manifest.json`, `Service.qml`, `BarWidget.qml`) vivem em `internal/omarchy/plugin/`. `internal/omarchy/embed.go` os embute com `//go:embed` para que `embed_test.go` os verifique, mas no código gerado só esse teste importa `internal/omarchy`, então o binário não carrega o plugin. `make install-omarchy` instala o binário e copia `internal/omarchy/plugin/` da árvore de código-fonte para o diretório de plugins do Omarchy, substituindo `@APP_BIN@` pelo caminho do binário instalado. Em tempo de execução, `Service.qml` consulta esse binário via `[[.Name]] version`.
 [[- end]]
 [[else -]]
-`pkg` stands for `pkg/[[.PackageName]]`. Other packages below `cmd/[[.Name]]` live under `internal/`. Solid arrows represent direct Go package imports.[[- if and .HasStorage (or .Daemon .HasHTTP (not .CLI))]] Dashed arrows (`opens`) mark the composition roots that initialize the concrete [[.StorageDisplayName]] adapter (implementing `health.Pinger`).[[- end]] The `internal/contract` package (`TestDocsSidebar`) verifies `docs/` out of band without importing application packages.
-
-After moving a responsibility between packages, you can run `sator check --only go.direct-import` at the module root. This optional review checks solid arrows against non-test source. A clean result says nothing about omitted imports. Decide which new relationships deserve an arrow and use `make lint` to enforce boundaries.
-
 ## Lint-Enforced Boundaries (`depguard`)
 
 | Rule | Scope | Mechanical guarantee and rationale |
