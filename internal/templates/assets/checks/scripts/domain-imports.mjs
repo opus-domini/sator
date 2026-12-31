@@ -25,7 +25,23 @@ function create(context) {
     });
   }
 
+  // The built-in rule handles unbound require calls and import assignments.
+  // A local binding, including createRequire(), is still a direct call here.
+  function checkBoundRequire({ callee }) {
+    while (callee.type.startsWith('TS') && callee.expression) callee = callee.expression;
+    if (callee.type !== 'Identifier' || callee.name !== 'require') return;
+    const scope = context.sourceCode.getScope(callee);
+    const ref = scope.references.find(entry => entry.identifier === callee);
+    if (ref?.resolved?.defs.length) {
+      context.report({
+        node: callee,
+        message: 'Avoid direct require calls in the domain. Use a literal ./ import or pass data in.',
+      });
+    }
+  }
+
   return {
+    CallExpression: checkBoundRequire,
     ImportDeclaration: check,
     ExportAllDeclaration: check,
     ExportNamedDeclaration: check,

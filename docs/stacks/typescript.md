@@ -132,9 +132,10 @@ Unknown paths return `404`. Unsupported methods on known paths return `405` with
 | `export { status } from './status.ts'` or `typeof import('./status.ts').status` | Allowed. The source is a literal local path. |
 | `import('node:http')` or `import('node:http').Server` in a type | `domain/local-imports` rejects the external source. |
 | `import(name)`, `import('../http/server.ts')` or `export * from 'node:sqlite'` | `domain/local-imports` rejects computed paths, parent paths and external re-exports. |
-| `require('./status.ts')` | `typescript/no-require-imports` rejects even a local require call. |
+| `require('./status.ts')` with no local binding | `typescript/no-require-imports` rejects the call, even for a local path. |
+| `require('node:http')` with a parameter or variable named `require` | `domain/local-imports` rejects the call, including a binding created with `createRequire`. |
 
-The project owns `scripts/domain-imports.mjs`. It checks import syntax, including type imports, re-exports and dynamic imports. Use literal paths starting with `./`. A template literal without substitutions is fine. The rule conservatively rejects `..` segments, backslashes, control characters, line breaks and `%`, even in some valid filenames. It cannot follow filesystem links, resolve aliases or prove that a function is pure.
+The project owns `scripts/domain-imports.mjs`. It checks import syntax, including type imports, re-exports and dynamic imports. Use literal paths starting with `./`. A template literal without substitutions is fine. The rule conservatively rejects `..` segments, backslashes, control characters, line breaks and `%`, even in some valid filenames. A direct call to a function named `require` fails even if you wrote that function yourself. Method calls such as `policy.require('read')` are outside this check. It cannot follow filesystem links, trace aliases or prove that a function is pure.
 
 Oxlint labels its [JavaScript plugin API](https://oxc.rs/docs/guide/usage/linter/js-plugins) alpha. When changing the pin, run the two probes from the generated `docs/architecture/overview.md`. A local type query must pass and an external query must fail with `domain(local-imports)`. Delete the scratch file and run `make ci-full`. Neither the linter nor the service needs a Sator installation.
 

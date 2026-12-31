@@ -101,6 +101,13 @@ check_project() {
 	}
 	mkdir -p src/health/nested
 	probe=src/health/nested/forbidden.ts
+	# Oxlint's built-in restriction skips require when the file binds the name.
+	cat > "$probe" <<'TS'
+const require = process.getBuiltinModule('node:module').createRequire(import.meta.url);
+export const http = require('node:http');
+TS
+	"${bare[@]}" make typecheck
+	reject_import "$probe"
 	while IFS= read -r statement; do
 		printf '%s\n' "$statement" > "$probe"
 		reject_import "$probe"
@@ -113,6 +120,11 @@ export { createServer } from 'node:http';
 export const load = () => import('node:http');
 export const load = (name: string) => import(name);
 export const load = (file: string) => import(`./${file}`);
+export const load = (require: NodeJS.Require) => require('node:http');
+declare const require: NodeJS.Require; export const load = () => require('node:http');
+export const load = (require: NodeJS.Require) => require?.('node:http');
+export const load = (require: NodeJS.Require) => (require!)('node:http');
+export const load = (require: NodeJS.Require) => (require as NodeJS.Require)('node:http');
 import '../status.ts';
 import './child/../../status.ts';
 import './..?x';
@@ -139,6 +151,7 @@ export const load = () => import('./status.ts');
 export const template = () => import(`./status.ts`);
 const value = 'node:http';
 export { value };
+export const checkRole = (policy: { require: (key: string) => void }) => policy.require('read');
 TS
 	echo "export type Transport = import('node:http').Server;" > src/http/allowed.ts
 	"${bare[@]}" make typecheck lint

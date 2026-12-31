@@ -25,7 +25,9 @@ flowchart LR
 
 Dê à pasta o nome do domínio. Receba dados por parâmetros e mantenha a infraestrutura fora da regra. Para proteger outra pasta, acrescente um padrão como `src/flags/**/*.ts` à lista `files` que já contém `src/health/**/*.ts` em `.oxlintrc.json`.
 
-Em arquivos protegidos, `make lint` exige caminhos literais iniciados por `./` para imports, reexportações, consultas de tipo e `import()`. Crases sem interpolação são aceitas. A regra rejeita caminhos calculados, segmentos `..`, barras invertidas, caracteres de controle, quebras de linha, `%` e chamadas diretas a `require`. Isso exclui alguns nomes de arquivo válidos. A análise é sintática e não resolve caminhos nem verifica o comportamento em execução.
+Em arquivos protegidos, `make lint` exige caminhos literais iniciados por `./` para imports, reexportações, consultas de tipo e `import()`. Crases sem interpolação são aceitas. A regra rejeita caminhos calculados, segmentos `..`, barras invertidas, caracteres de controle, quebras de linha e `%`. Isso exclui alguns nomes de arquivo válidos.
+
+Chamadas diretas a `require` são proibidas mesmo que você defina a função localmente. Métodos como `policy.require('read')` ficam fora dessa regra. A análise é sintática. Ela não resolve caminhos, não rastreia funções chamadas por outro nome e não verifica o comportamento em execução.
 
 ## Ao atualizar o Oxlint
 
@@ -37,7 +39,9 @@ O projeto mantém a regra em `scripts/domain-imports.mjs`. A API de plugins Java
 
 Name the folder after the domain. Pass data as arguments and keep infrastructure outside the rule. To protect another directory, add a pattern such as `src/flags/**/*.ts` to the `files` list that already contains `src/health/**/*.ts` in `.oxlintrc.json`.
 
-In protected files, `make lint` requires literal paths starting with `./` for imports, re-exports, type queries and `import()`. Backticks without substitution are fine. It rejects computed paths, `..` segments, backslashes, control characters, line breaks, `%` and direct calls to `require`. This excludes some valid filenames. The check examines syntax only. It cannot resolve paths or verify runtime behavior.
+In protected files, `make lint` requires literal paths starting with `./` for imports, re-exports, type queries and `import()`. Backticks without substitution are fine. It rejects computed paths, `..` segments, backslashes, control characters, line breaks and `%`. This excludes some valid filenames.
+
+Direct calls to `require` are forbidden even if you define the function locally. Methods such as `policy.require('read')` are outside this rule. The check examines syntax only. It cannot resolve paths, trace aliases or verify runtime behavior.
 
 ## When upgrading Oxlint
 
