@@ -73,6 +73,94 @@ func TestImportPage(t *testing.T) {
 	}
 }
 
+func TestImportPageTitles(t *testing.T) {
+	root := newModule(t)
+	write(t, root, "unit.go", "package orders\nimport _ \"example.org/orders/internal/api\"\n")
+	for _, lang := range []struct {
+		pt    bool
+		title string
+	}{{false, "Go imports"}, {true, "Dependências em Go"}} {
+		for _, page := range []string{"", "sales/api.md", "support/api.md", overview, strings.Repeat("a", 125) + ".md"} {
+			opts := PreviewOptions{From: []string{"."}, Page: page, Portuguese: lang.pt}
+			m, err := Preview(t.Context(), root, opts)
+			want := lang.title
+			dst := page
+			if page == "" {
+				dst = overview
+			} else {
+				want += " — " + page
+			}
+			if err != nil || strings.Count(m.Markdown, "accTitle:") != 1 ||
+				!strings.Contains(m.Markdown, "  accTitle: "+want+"\n") {
+				t.Fatalf("want title %q: %s, %v", want, m.Markdown, err)
+			}
+			write(t, root, dst, m.Markdown)
+			for _, exact := range [][]string{nil, {"."}} {
+				report, err := Run(t.Context(), root, Options{Only: DirectImportID, Page: page, Exact: exact})
+				if err != nil || report.Status != Clean || report.Checks[0].Checked != 1+len(exact) {
+					t.Fatalf("cannot check %q: %+v, %v", want, report, err)
+				}
+			}
+		}
+	}
+}
+
+func TestImportTitleReview(t *testing.T) {
+	root := newModule(t)
+	const file = "notes/api.md"
+	const title = "accTitle: Go imports — " + file
+	const source = "cmd/orders"
+	write(t, root, source+"/main.go", "package main\nimport _ \"example.org/orders/pkg/orders\"\n")
+	plain := "# API\n\n" + overviewWith(simple)
+	named := strings.Replace(plain, englishTitle, title, 1)
+	inspectPage := func(text, status string, exact []string) Result {
+		t.Helper()
+		write(t, root, file, strings.ReplaceAll(text, "\n", "\r\n"))
+		report, err := Run(t.Context(), root, Options{Page: file, Exact: exact})
+		if err != nil || report.Status != status || len(report.Checks) != 1 {
+			t.Fatalf("want %s, got %+v, %v", status, report, err)
+		}
+		return report.Checks[0]
+	}
+	for _, exact := range [][]string{nil, {source}} {
+		inspectPage(plain, Clean, exact)
+		inspectPage(named, Clean, exact)
+		for _, suffix := range []string{"elsewhere/api.md", "../PRIVATE.md", file + "; PRIVATE"} {
+			moved := strings.Replace(named, title, englishTitle+" — "+suffix, 1)
+			got := inspectPage(strings.Replace(moved, "ENTRY --> PUB", "ENTRY --> ENTRY", 1), Incomplete, exact)
+			if len(got.Gaps) != 1 || got.Gaps[0].Code != "title_page" || got.Gaps[0].Line != 5 ||
+				got.Gaps[0].Path != file || strings.Contains(got.Gaps[0].Message, suffix) ||
+				got.Checked != 1+len(exact) || len(got.Findings) != 1+len(exact) ||
+				got.Findings[0].Path != file || got.Findings[0].Line != 8 {
+				t.Fatalf("wrong evidence for %q: %+v", suffix, got)
+			}
+		}
+		inspectPage(named, Clean, exact)
+	}
+	for _, tc := range []struct{ text, status, code string }{
+		{strings.Replace(named, title, "accTitle: Go imports by layer", 1), NoCoverage, "no_diagram"},
+		{strings.Replace(named, title, "accTitle: Dependências em Go — "+file, 1), Incomplete, "unknown_mapping"},
+		{named + "\n" + plain, Incomplete, "ambiguous_diagram"},
+		{strings.Replace(named, title, title+"\n  accTitle: More", 1), Incomplete, "ambiguous_diagram"},
+		{"> " + strings.ReplaceAll(named, "\n", "\n> "), Incomplete, "ambiguous_diagram"},
+	} {
+		got := inspectPage(tc.text, tc.status, nil)
+		if got.Checked != 0 || len(got.Gaps) != 1 || got.Gaps[0].Code != tc.code {
+			t.Fatalf("want %s, got %+v", tc.code, got)
+		}
+	}
+	// Removing the path while moving a map must not turn a broken title
+	// into a passing toolchain-only review.
+	write(t, root, "mise.toml", "[tools]\ngo = '1.25.0'\n")
+	write(t, root, overview, strings.Replace(named, title, "accTitle: Go imports — ", 1))
+	report, err := Run(t.Context(), root, Options{})
+	if err != nil || report.Status != Incomplete || report.Checks[1].Status != Clean ||
+		len(report.Checks[0].Gaps) != 1 || report.Checks[0].Gaps[0].Code != "title_page" ||
+		report.Checks[0].Gaps[0].Path != overview || report.Checks[0].Checked != 1 {
+		t.Fatalf("empty qualifier: %+v, %v", report, err)
+	}
+}
+
 func TestPageBoundaries(t *testing.T) {
 	root := newModule(t)
 	write(t, root, "unit.go", "package orders\n")

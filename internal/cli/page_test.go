@@ -18,7 +18,7 @@ func TestPageCommand(t *testing.T) {
 	const review = "check --page " + page + " --exact internal/api"
 	before := string(stackRead(t, "orders", overviewPath))
 	md, stderr := runCLIForDoc(t, exitOK, "map", "orders", "--page", page, "--from", "internal/api", "--lang", "pt")
-	if stderr != "" || !strings.Contains(md, "accTitle: Dependências em Go") || !strings.Contains(md, "`sator "+review+"`") {
+	if stderr != "" || !strings.Contains(md, "accTitle: Dependências em Go — "+page+"\n") || !strings.Contains(md, "`sator "+review+"`") {
 		t.Fatalf("missing page or language: %q, %q", md, stderr)
 	}
 	raw, stderr := runCLIForDoc(t, exitOK, "map", "--from=internal/api", "--page="+page, "--lang=pt-BR", "orders", "--json")
@@ -51,6 +51,20 @@ func TestPageCommand(t *testing.T) {
 	out, stderr = runCLIForDoc(t, exitOK, args...)
 	if stderr != "" || !strings.Contains(out, page) || !strings.Contains(out, "Exact outgoing imports: internal/api") {
 		t.Fatalf("invisible selection: %q, %q", out, stderr)
+	}
+	moved := strings.Replace(md, page, "../PRIVATE.md", 1)
+	if err := os.WriteFile(page, []byte(moved), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	invalid, data := checkJSON(t, exitGeneric, append(args, "--json")...)
+	gaps := invalid.Checks[0].Gaps
+	if invalid.Status != check.Incomplete || len(gaps) != 1 || gaps[0].Code != "title_page" ||
+		gaps[0].Path != page || gaps[0].Line != 3 || invalid.Checks[0].Checked != 3 || strings.Contains(data, "PRIVATE") {
+		t.Fatalf("wrong title evidence: %s", data)
+	}
+	out, stderr = runCLIForDoc(t, exitGeneric, args...)
+	if stderr != "" || !strings.Contains(out, page+":3 ") || !strings.Contains(out, "accTitle") || strings.Contains(out, "PRIVATE") {
+		t.Fatalf("wrong title diagnostic: %q, %q", out, stderr)
 	}
 	changed := strings.Replace(md, "P1 --> P2", "P1 --> P1", 1)
 	if err := os.WriteFile(page, []byte(changed), 0o600); err != nil {

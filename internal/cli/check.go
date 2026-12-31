@@ -43,6 +43,7 @@ func newCheckCmd() *cobra.Command {
 			"Each check reports its own coverage. No project tools are required.\n" +
 			"Use --only to require evidence from a single check. Other inputs are skipped.\n" +
 			"Use --page to require one module-relative Markdown page instead of the overview.\n" +
+			"If the diagram title includes a page path, it must match the selected page.\n" +
 			"This checks only that import page. A missing page fails the review.\n" +
 			"Use --exact to check all arrows and require complete outgoing module imports\n" +
 			"from each named package. This runs only the Go import check.\n" +
