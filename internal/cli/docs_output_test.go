@@ -302,6 +302,10 @@ func TestDocumentedWorkflow(t *testing.T) {
 		_, raw := checkJSON(t, exitOK, "check", "./orders", "--json")
 		page := "docs/reference/cli.md"
 		assertJSONSubset(t, page, extractJSONBlockAfter(t, repo, page, "sator check ./orders --json"), raw, ordersDir)
+		exact, _ := runCLIForDoc(t, exitOK, "check", "./orders", "--exact", "internal/api", "--exact", "internal/health")
+		assertTextMatchesDoc(t, "docs/guides/day-two.md", "$ sator check ./orders --exact internal/api --exact internal/health", exact, ordersDir, false, repo)
+		preview, _ := runCLIForDoc(t, exitOK, "map", "./orders", "--from", "internal/api", "--from", "internal/health", "--json")
+		assertJSONSubset(t, page, extractJSONBlockAfter(t, repo, page, "sator map ./orders --from internal/api --from internal/health --json"), preview, ordersDir)
 		name := filepath.Join(ordersDir, overviewPath)
 		original, err := os.ReadFile(name)
 		if err != nil {

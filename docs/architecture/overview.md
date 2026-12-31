@@ -1,6 +1,6 @@
 # Sator's Go imports
 
-Start at `cmd/sator`. For `sator check`, follow `cli` to `check` and then `safefs`. For `sator new`, follow `cli` to `scaffold`, which renders the project and writes it through `safefs`. The two commands share file access rules. Inspecting an existing module never needs the templates or a generator configuration.
+Start at `cmd/sator`. For `sator map` and `sator check`, follow `cli` to `check` and then `safefs`. For `sator new`, follow `cli` to `scaffold`, which renders the project and writes it through `safefs`. All three commands share file access rules. Inspecting an existing module never needs the templates or a generator configuration.
 
 ```mermaid
 flowchart TB

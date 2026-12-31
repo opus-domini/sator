@@ -27,9 +27,48 @@ Every command prints its own help with `--help`. This page documents all command
 |---|---|
 | [`sator new [name]`](#sator-new) | Generate a Go project or standalone TypeScript service and initialize Faber. |
 | [`sator check [dir] [--only id] [--exact path]`](#sator-check) | Review explicit claims in a Go module without writing files or running project code. |
+| [`sator map [dir] --from path`](#sator-map) | Preview Go imports as a reviewable Markdown diagram. |
 | [`sator version`](#sator-version) | Print the Sator version, commit and Go runtime (`sator -v` and `sator --version` print the short line). |
 | [`sator completion <shell>`](#sator-completion) | Print a shell completion script for `bash`, `zsh` or `fish`. |
 | `sator help [command]` | Show help for a command. Exits `64` on an unknown topic. |
+
+## sator map
+
+```bash
+sator map ./orders --from internal/api --from internal/health
+sator map --from . --lang pt-BR
+```
+
+Run in a Go module or pass its root. The command reads the root `go.mod` and selected sources offline. It prints a proposal for `docs/architecture/overview.md`. It never examines that page or `mise.toml`, writes files, resolves targets or recursively scans packages. Review the proposal before adopting it. [Try the complete workflow](../guides/day-two.md#preview-your-first-map).
+
+| Flag | Meaning |
+|---|---|
+| `--from <package>` | Required at least once. Use the [same package paths as `--exact`](#require-all-imports-from-a-package), including `.` for the root. |
+| `--lang <language>` | Use English (`en`, the default) or Portuguese (`pt` or `pt-BR`) for the diagram and instructions. The environment variables for generation have no effect. |
+| `--json` | Return the Markdown together with the module, sources and ordered import evidence. |
+
+Markdown includes a Mermaid block, a literal-path legend and the matching `sator check` invocation. Each arrow represents a distinct direct import from a selected source. A destination only has its own imports examined when you select it too. IDs can change when you add sources. Compare paths across previews.
+
+The following excerpt omits only the `markdown` string, which equals the normal output including the final newline.
+
+```bash
+sator map ./orders --from internal/api --from internal/health --json
+```
+
+```json
+{
+  "module": "example.com/orders",
+  "from": ["internal/api", "internal/health"],
+  "imports": [
+    {"from": "internal/api", "to": "internal/health", "path": "internal/api/dto.go", "line": 4},
+    {"from": "internal/api", "to": "pkg/orders", "path": "internal/api/server.go", "line": 13}
+  ]
+}
+```
+
+Sources are sorted by path, imports by source and target. Each location is the first physical import path line in filename order. A source without imports still appears in `from` and in the diagram. When no selected source imports another module package, `imports` is `[]`.
+
+The [import scope](#go-direct-imports) and [read limits](#read-limits) match the review. Prefer a few sources for a readable drawing. An unreadable package, unrepresentable target or excessive diagram fails with exit 1 and no partial proposal. Invalid arguments give exit 64. Both errors use the usual [JSON envelope](#error-envelope) with `--json`.
 
 ## sator check
 

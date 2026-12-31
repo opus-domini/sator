@@ -4,6 +4,8 @@
 
 ## Review a Go module
 
+If your module has no import diagram yet, [start with a preview](#preview-your-first-map).
+
 Use `sator check` after moving responsibilities between packages or raising the minimum Go version. Start with a module created by `sator new orders --api --storage`. You can run the review even before `make tidy`.
 
 ```text
@@ -40,7 +42,7 @@ $ sator check
 example.com/orders · clean · go.toolchain only
   go.direct-import · no coverage · 0 checked · 0 findings
     docs/architecture/overview.md  No architecture overview to check.
-    See 'sator check --help' for a one-arrow import map.
+    Try 'sator map --from <package>' or see 'sator check --help' for a one-arrow import map.
   go.toolchain · clean · 1 checked · 0 findings
 ```
 
@@ -69,9 +71,27 @@ example.com/orders · findings
 
 Restore the arrow and check again. If `internal/health` later imports a package in this module, the command will point to that import too. Removing the health node would also fail the review. Use `--exact` for packages you intend to document fully. Keep the rest of the diagram as selective as you need.
 
+### Preview your first map
+
+Choose a package whose dependencies matter in review. From an existing module with `internal/api` and `internal/health`, try the commands below. For a library in the module root, use `sator map --from .` instead.
+
+```bash
+sator map --from internal/api --from internal/health
+sator map --from internal/api --from internal/health --json
+```
+
+The first command prints Markdown. Rounded blue capsules identify the sources you selected. Arrows point to their direct imports within the module. A source without an arrow makes a useful claim too. The second command shows each pair's first occurrence. For example, in the `orders` starter the API imports `internal/health` in `internal/api/dto.go` and `pkg/orders` in `internal/api/server.go`.
+
+1. Read the import sites. If a package now depends on something it should avoid, fix the code and run your project's tests.
+2. If the relationships belong in the documentation, copy the diagram, legend and review command into `docs/architecture/overview.md`. Keep one supported import map per page. Preserve the rest of the page. When it already has a map, compare the proposals by package path and edit the existing diagram by hand.
+3. Run the printed command from the module root. For these two sources, run `sator check --exact internal/api --exact internal/health`. With the preview alone in `orders`, that checks two arrows and two selections. With the full starter map, the same command checks six claims.
+4. Save the command with your review steps. After the next refactor, run it against your chosen map before generating another preview. Replacing the diagram first would hide the change you wanted to review.
+
+For a summary, keep only the arrows you care about and run `sator check --only go.direct-import`. Keep at least one arrow in a summary. For a package with no module imports, keep its node and `--exact` command together. Use `--lang pt-BR` for a Portuguese block. See [the map reference](../reference/cli.md#sator-map) for limits.
+
 ### Adopt a map in an existing module
 
-Pick a dependency you expect to keep after a refactor. Suppose `cmd/orders/main.go` imports `example.org/orders/internal/cli` in the module `example.org/orders`. Copy the entire block below into `docs/architecture/overview.md`, including the legend after the diagram. Keep any other sections of your page. The same block is available offline in `sator check --help`.
+To start by hand, pick a dependency you expect to keep after a refactor. Suppose `cmd/orders/main.go` imports `example.org/orders/internal/cli` in the module `example.org/orders`. Copy the entire block below into `docs/architecture/overview.md`, including the legend after the diagram. Keep any other sections of your page. The same block is available offline in `sator check --help`.
 
 ```markdown
 ~~~mermaid

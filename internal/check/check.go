@@ -126,19 +126,11 @@ func Run(ctx context.Context, dir string, opts Options) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	if err := ctx.Err(); err != nil {
-		return Report{}, err
-	}
-	_, root, err := safefs.OpenDir(dir)
+	root, mod, err := openModule(ctx, dir)
 	if err != nil {
-		return Report{}, fmt.Errorf("open module directory %q: %w", dir, err)
+		return Report{}, err
 	}
 	defer func() { _ = root.Close() }()
-
-	mod, err := readModule(root)
-	if err != nil {
-		return Report{}, err
-	}
 
 	name := mod.Module.Mod.Path
 	var checks []Result
@@ -155,6 +147,23 @@ func Run(ctx context.Context, dir string, opts Options) (Report, error) {
 		return Report{}, err
 	}
 	return Report{Module: name, Status: overallStatus(checks), Checks: checks}, nil
+}
+
+// The caller owns the root after a successful open.
+func openModule(ctx context.Context, dir string) (*os.Root, *modfile.File, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	_, root, err := safefs.OpenDir(dir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open module directory %q: %w", dir, err)
+	}
+	mod, err := readModule(root)
+	if err != nil {
+		_ = root.Close()
+		return nil, nil, err
+	}
+	return root, mod, nil
 }
 
 func readModule(root *os.Root) (*modfile.File, error) {

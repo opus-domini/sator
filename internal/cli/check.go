@@ -45,6 +45,8 @@ func newCheckCmd() *cobra.Command {
 			"Use --exact to check all arrows and require complete outgoing module imports\n" +
 			"from each named package. This runs only the Go import check.\n" +
 			"A combined review can pass with just the pin or just the map. Read both rows.\n\n" +
+			"PREVIEW YOUR OWN SOURCE\n" +
+			"Run sator map --from internal/cli to preview imports before copying a map.\n\n" +
 			"START WITH ONE ARROW\n" +
 			"If cmd/orders imports internal/cli, copy this block and its legend into\n" +
 			"docs/architecture/overview.md. Adapt both paths and the description.\n\n" +
@@ -79,12 +81,9 @@ func runCheck(cmd *cobra.Command, args, only, exact []string) error {
 		}
 		selected = only[0]
 	}
-	dir := "."
-	if len(args) == 1 {
-		dir = args[0]
-		if strings.TrimSpace(dir) == "" {
-			return fmt.Errorf("%w: expected a nonempty module directory", sator.ErrUsage)
-		}
+	dir, err := moduleDir(args)
+	if err != nil {
+		return err
 	}
 	report, err := check.Run(cmd.Context(), dir, check.Options{Only: selected, Exact: exact})
 	if errors.Is(err, check.ErrInvalidPackages) {
@@ -149,7 +148,7 @@ func printCheck(out io.Writer, report check.Report) error {
 			fmt.Fprintf(&b, "    %s  %s\n", location, gap.Message)
 		}
 		if result.ID == check.DirectImportID && result.Status == check.NoCoverage {
-			b.WriteString("    See 'sator check --help' for a one-arrow import map.\n")
+			b.WriteString("    Try 'sator map --from <package>' or see 'sator check --help' for a one-arrow import map.\n")
 		}
 	}
 	_, err := io.WriteString(out, b.String())

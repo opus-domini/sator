@@ -32,7 +32,7 @@ sequenceDiagram
 | `cmd/sator` | Thin entrypoint; delegates directly to `internal/cli.Execute(ctx)` |
 | `pkg/sator` | Public version, commit and `ErrUsage` sentinel error; never imports `internal/` |
 | `internal/cli` | Cobra commands, flag parsing, TTY wizard, human/JSON formatting and exit codes (`0`, `1`, `64`) |
-| `internal/check` | Offline review of explicit claims, bounded reads via `safefs`, local Go parsing and structured evidence |
+| `internal/check` | Offline import map previews, review of explicit claims, bounded reads via `safefs`, local Go parsing and structured evidence |
 | `internal/scaffold` | Target readiness checks, refusal of targets that already use Faber (`ErrTargetAdopted`), cross-stack `--force` guard, confined batch write, optional Git init and Faber handoff |
 | `internal/templates` | Embedded Go and TypeScript templates (`[[ ]]` delimiters, `missingkey=error`, `go/format.Source`, deterministic sort) |
 | `internal/spec` | Pure configuration defaults, Go/TS naming and module validation, Go version floors and BCP-47 normalization |
@@ -40,7 +40,7 @@ sequenceDiagram
 | `internal/contract` | Repository-wide Docsify sidebar, link, anchor, test-citation and claims-table verification |
 | `internal/versions` | Offline version-pin inventory, cross-file copy checks, prose pin hygiene and `THIRD_PARTY_NOTICES` verification |
 
-See [Sator's Go imports](../architecture/overview.md) to trace the two commands through these packages. The repository's `make self-check` builds Sator and verifies the direct import arrows on that page.
+See [Sator's Go imports](../architecture/overview.md) to trace the commands through these packages. The repository's `make self-check` builds Sator and verifies the direct import arrows on that page.
 
 Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enforce these boundaries on every `make lint`, with one explicit allowlist per package so any unapproved new import fails immediately.
 
@@ -53,6 +53,8 @@ Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enfor
 
 ## Review after handoff
 
+The [map command](../reference/cli.md#sator-map) reads selected packages directly. It assembles a full proposal before printing it, so a missing file or exhausted budget cannot produce a partial diagram. It shares the module reader, import evidence and literal legends with the checker.
+
 The [check command](../reference/cli.md#sator-check) goes from the CLI to `internal/check` without passing through scaffold, templates or generation defaults. It reads the module's own declarations and keeps gaps separate from contradictions. A stale import arrow can be reported even if another package could not be read. The independent generator test still requires complete graph equality. [ADR 0005](adr/0005-inspect-live-go-claims.md) describes the boundary and its trade-offs.
 
 ## Claims and their proofs
@@ -63,6 +65,9 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 |---|---|
 | All 64 Go capability combinations generate Mermaid diagrams matching real `go/parser` imports | `TestRenderProjectArchitectureOverviewAllCombinations` (`internal/templates`) |
 | The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |
+| Previewed sources and physical import locations agree with a subsequent exact review | `TestImportMap` (`internal/check`) |
+| An exact selection catches undocumented direct dependencies even for a previously isolated package | `TestExactImports` (`internal/check`) |
+| The CLI can verify a copied preview offline and report omitted imports | `TestMapCommand` and `TestCheckExact` (`internal/cli`) |
 | A test-only import cannot support a production claim and gaps preserve independent findings | `TestStaleImports` and `TestIndependentEvidence` (`internal/check`) |
 | An exact Go pin below the module minimum is a finding. A newer release passes and floating selectors stay unassessed | `TestGoToolchain`, `TestToolchainInputs` and `TestToolchainMinimum` (`internal/check`) |
 | Reviewers can distinguish skipped, contradicted and incomplete checks in the same report | `TestCheckToolchainCoverage` and `TestCheckMixedResults` (`internal/cli`) |

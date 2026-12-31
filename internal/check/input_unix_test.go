@@ -10,6 +10,26 @@ import (
 )
 
 func TestNeverOpenFIFO(t *testing.T) {
+	t.Run("preview", func(t *testing.T) {
+		root := newModule(t)
+		write(t, root, "a/file.go", "package a\n")
+		if err := syscall.Mkfifo(filepath.Join(root, "a/pipe.go"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() {
+			_, err := Preview(t.Context(), root, []string{"a"}, false)
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Fatal("expected unreadable package")
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("blocked on named pipe")
+		}
+	})
 	t.Run("combined", func(t *testing.T) { checkFIFO(t, Options{}, 2) })
 	t.Run("selected", func(t *testing.T) { checkFIFO(t, Options{Exact: []string{"cmd/orders"}}, 1) })
 }

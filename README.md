@@ -23,15 +23,22 @@ Sator is a single Go binary that generates runnable Go projects (stdlib `net/htt
 
 ## Review an existing Go project
 
+After a refactor, see which documented imports disappeared and which imports are missing from the map. After a Go upgrade, check whether `mise.toml` still pins a version that meets `go.mod`. The [offline review](https://opus-domini.github.io/sator/#/guides/day-two?id=review-a-go-module) works on hand-written modules too. It needs no installed Go, Git, mise or Faber.
+
 ```bash
 sator check ./orders
 sator check ./orders --only go.direct-import
-sator check ./orders --json
+sator check ./orders --exact internal/api
 ```
 
-After a refactor, find the exact line of a diagram that still claims a direct import. After a Go upgrade, catch a `mise.toml` pin below the minimum in `go.mod`. The [offline review](https://opus-domini.github.io/sator/#/guides/day-two?id=review-a-go-module) works even on a module created by hand. It leaves the files alone and needs no installed Go, Git, mise or Faber.
+Read both rows in a combined review. It can pass on the pin alone. Use `--only go.direct-import` to require a supported import diagram. Add `--exact` for each package whose outgoing imports the diagram should show in full.
 
-Each check shows its coverage. Only a review with at least one checked claim and no findings or incomplete checks exits successfully. When you need architecture evidence, use `--only go.direct-import`. A missing import diagram then gives `no_coverage` and exit 1 even with a healthy pin.
+**No diagram yet?** Pick a source package and [preview a map](https://opus-domini.github.io/sator/#/guides/day-two?id=preview-your-first-map). Review the proposed arrows before copying anything. Neither command writes to the project.
+
+```bash
+sator map ./orders --from internal/api
+sator map ./orders --from internal/api --json
+```
 
 ## Why
 

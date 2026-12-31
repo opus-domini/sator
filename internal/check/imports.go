@@ -44,7 +44,7 @@ func checkImports(ctx context.Context, root *os.Root, module string, exact []str
 
 	result.Gaps = append(result.Gaps, graph.gaps...)
 	packages := make(map[string]*source)
-	budget := readBudget{bytes: maxSourceBytes, entries: maxEntries}
+	budget := newReadBudget()
 	read := func(dir string) *source {
 		if src, ok := packages[dir]; ok {
 			return src
@@ -102,6 +102,10 @@ type readBudget struct {
 	entries int
 }
 
+func newReadBudget() readBudget {
+	return readBudget{bytes: maxSourceBytes, entries: maxEntries}
+}
+
 type location struct {
 	path string
 	line int
@@ -123,7 +127,7 @@ func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, module
 	src := &source{imports: make(map[string]location)}
 	for _, entry := range entries {
 		if ctx.Err() != nil {
-			return nil, nil // Run returns the context error instead of a partial report.
+			return nil, nil // The caller returns the context error without partial results.
 		}
 		name := entry.Name()
 		if entry.IsDir() || !productionFile(name) {
@@ -141,7 +145,7 @@ func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, module
 		}
 	}
 	if src.files == 0 {
-		return nil, &Gap{Code: "empty_package", Path: dir, Message: "No non-test Go files. Check the diagram's package mapping."}
+		return nil, &Gap{Code: "empty_package", Path: dir, Message: "No non-test Go files. Check the module-relative path."}
 	}
 	return src, nil
 }
@@ -208,7 +212,7 @@ func (b *readBudget) list(root *os.Root, dir string) ([]os.DirEntry, *Gap) {
 	}
 	d, err := root.Open(filepath.FromSlash(dir))
 	if err != nil {
-		return nil, &Gap{Code: "unavailable_package", Path: dir, Message: "Cannot open this package. Check the diagram's package mapping."}
+		return nil, &Gap{Code: "unavailable_package", Path: dir, Message: "Cannot open this package. Check the module-relative path."}
 	}
 	defer func() { _ = d.Close() }()
 	// One extra entry distinguishes an exact fit from a partial directory.
