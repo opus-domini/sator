@@ -17,7 +17,7 @@ Ao mover código entre pacotes, revise `docs/architecture/overview.md`. Se o Sat
 
 ## Estrutura e Fronteiras Arquiteturais
 
-As fronteiras abaixo são impostas mecanicamente por `depguard` em `.golangci.yml`:
+O `depguard` verifica as fronteiras em `.golangci.yml` nos arquivos da compilação ativa, inclusive os marcados com `DO NOT EDIT`. Outros linters também podem apontar problemas nesses arquivos. Corrija o gerador quando necessário.
 
 - `cmd/[[.Name]]/`: entrypoint fino da aplicação.
 - Em `pkg/[[.PackageName]]/`, a regra `public-metadata` limita o código de produção desse pacote à biblioteca padrão, sem HTTP nem SQL. Nunca importe `internal/`, nem nos testes. Revise novos caminhos locais em módulos sem ponto porque o linter compara prefixos.
@@ -85,7 +85,7 @@ When moving code between packages, review `docs/architecture/overview.md`. If Sa
 
 ## Architecture & Enforced Boundaries
 
-The package boundaries below are mechanically enforced by `depguard` in `.golangci.yml`:
+`depguard` checks the boundaries in `.golangci.yml` on files in the active Go build, including files marked `DO NOT EDIT`. Other linters can also flag these files. Fix the generator when necessary.
 
 - `cmd/[[.Name]]/`: thin application entrypoint.
 - `pkg/[[.PackageName]]/` holds public metadata. Keep production imports in this package within the standard library, excluding HTTP and SQL (`public-metadata`). Never import `internal/`, even in tests. Review new local paths in dotless modules because the linter matches prefixes.

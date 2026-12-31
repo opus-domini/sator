@@ -881,8 +881,10 @@ func TestRenderProjectArchitectureOverview(t *testing.T) {
 				}
 			}
 			for _, path := range []string{"AGENTS.md", "docs/architecture/overview.md"} {
-				if !strings.Contains(string(byPath[path].Content), "`public-metadata`") {
-					t.Errorf("%s omits the production metadata boundary", path)
+				for _, scope := range []string{"`public-metadata`", "DO NOT EDIT"} {
+					if !strings.Contains(string(byPath[path].Content), scope) {
+						t.Errorf("%s omits the lint scope for %q", path, scope)
+					}
 				}
 			}
 		})

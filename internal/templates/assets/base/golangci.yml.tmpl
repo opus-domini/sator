@@ -144,6 +144,8 @@ linters:
         - name: blank-imports
           disabled: false
   exclusions:
+    # Keep depguard active on compiled Go files marked as generated.
+    generated: disable
     rules:
       - path: _test\.go
         linters:

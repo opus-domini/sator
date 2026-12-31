@@ -55,7 +55,9 @@ Both probes return empty bodies. The HTTP server sets `ReadHeaderTimeout: 5s`, s
 | Standard `net/http` with explicit DTO mapping | Internal fields can change independently of public JSON | `internal/api/dto.go` and handler tests with `httptest` |
 | Isolated storage driver | Queries and driver errors stay in the adapter | Engine-specific `depguard` rule restricts SQL and driver imports outside `internal/storage/` |
 
-Run `make lint` to check imports. In the public metadata package, production files can use the linter's `$gostd` set except for the `net/http` and `database/sql` trees. Imports from the module's `cmd/`, `internal/` and `pkg/` trees are blocked. External tests can import the metadata package itself.
+Run `make lint` for each Go build configuration you support. The rules apply to files in the active build, including files with the `// Code generated … DO NOT EDIT.` header. The starter sets `linters.exclusions.generated: disable` to keep those imports visible to `depguard`. Other linters can also report issues in generated files. Fix the generator or limit any exception to the specific linter and path.
+
+In the public metadata package, production files can use the linter's `$gostd` set except for the `net/http` and `database/sql` trees. Imports from the module's `cmd/`, `internal/` and `pkg/` trees are blocked. External tests can import the metadata package itself.
 
 The pinned linter recognizes standard packages by prefix. If you use a dotless module name like `netbox`, the `net` prefix can let an import such as `netbox/shared` through. Review new local trees outside the three protected ones and extend the rule when needed.
 

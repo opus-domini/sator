@@ -99,6 +99,8 @@ Após mover uma responsabilidade entre pacotes, você pode rodar `sator check --
 | `[[.StoragePackage]]-adapter-boundary` | Todo código de produção fora de `internal/storage/[[.StoragePackage]]/**` | Restringe `database/sql` e `[[.StorageDriverModule]]` exclusivamente ao adapter, impedindo vazamento de SQL ou driver para transporte e domínio. |
 [[- end]]
 
+Arquivos com o cabeçalho `// Code generated … DO NOT EDIT.` também passam pelo `make lint` quando fazem parte da compilação ativa. A opção `linters.exclusions.generated: disable` desativa o filtro global de código gerado. Outros linters também podem apontar problemas nesses arquivos.
+
 Na lista de imports proibidos, o sufixo `$` seleciona o pacote exato e `/` seleciona os subpacotes. Por exemplo, bloquear `internal/cli` e seus subpacotes deixa `internal/client` disponível.
 
 O linter identifica a biblioteca padrão por prefixos. Em um módulo sem ponto no nome, como `netbox`, revise também novas árvores locais fora de `cmd/`, `internal/` e `pkg/`. Um prefixo como `net` pode fazer o linter aceitar um import local.
@@ -157,6 +159,8 @@ After moving a responsibility between packages, you can run `sator check --only 
 [[- if .HasStorage]]
 | `[[.StoragePackage]]-adapter-boundary` | All production code outside `internal/storage/[[.StoragePackage]]/**` | Restricts `database/sql` and `[[.StorageDriverModule]]` to the adapter, preventing SQL or driver leakage into transport and domain layers. |
 [[- end]]
+
+`make lint` checks files in the active Go build, including those with the `// Code generated … DO NOT EDIT.` header. The setting `linters.exclusions.generated: disable` turns off the global filter for generated code. Other linters can also report issues in these files.
 
 In a deny list, a trailing `$` selects the exact package and `/` selects its children. For example, blocking `internal/cli` and its children leaves `internal/client` available.
 

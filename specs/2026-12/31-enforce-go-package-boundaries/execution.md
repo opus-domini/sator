@@ -20,19 +20,19 @@
 
 ### M01: Verify both sides of native package boundaries
 
-- [x] M01.TASK01 (IMP-01): Correct generated lists and exercise compiling imports with the actual pinned linter · [EV-001](#ev-001)
+- [x] M01.TASK01 (IMP-01): Correct generated lists and exercise compiling imports with the actual pinned linter · [EV-003](#ev-003)
 - [x] M01.TASK02 (IMP-02): Extend the executable flags lesson and its source rule with sibling and descendant cases · [EV-001](#ev-001)
-- [x] M01.TASK03 (IMP-03): Align the Go guides and both languages of generated instructions with the verified policy · [EV-001](#ev-001)
-- [x] M01.VAL01 (AC-01): Run TestGoldenImportBoundaries through the non-empty wrapper and check the storage variants · [EV-001](#ev-001)
-- [x] M01.VAL02 (AC-02): Test legal imports and ten violations with default, netbox, runtime and errors modules · [EV-001](#ev-001)
+- [x] M01.TASK03 (IMP-03): Align the Go guides and both languages of generated instructions with the verified policy · [EV-003](#ev-003)
+- [x] M01.VAL01 (AC-01): Run TestGoldenImportBoundaries through the non-empty wrapper and check the storage variants · [EV-003](#ev-003)
+- [x] M01.VAL02 (AC-02): Test legal imports and ten violations with default, netbox, runtime and errors modules · [EV-003](#ev-003)
 - [x] M01.VAL03 (AC-03): Run make test-example and break the guide rule in an isolated checkout · [EV-001](#ev-001)
-- [x] M01.VAL04 (AC-04): Check English and Portuguese starters and both lint outcomes without Sator or Faber on PATH · [EV-001](#ev-001)
-- [x] M01.CLOSE01: `make ci-fast`, `make test-portal` and `git diff --check` pass · [EV-001](#ev-001)
+- [x] M01.VAL04 (AC-04): Check English and Portuguese starters and both lint outcomes without Sator or Faber on PATH · [EV-003](#ev-003)
+- [x] M01.CLOSE01: `make ci-fast`, `make test-portal` and `git diff --check` pass · [EV-003](#ev-003)
 
 ### FINAL: Final Validation
 
-- [x] FINAL01: Run `make ci-full` with the pinned tools and inspect generated project and example results · [EV-001](#ev-001)
-- [x] FINAL02: Run `make docs-check`, inspect the rendered Go guides and verify the documented scope and limits · [EV-001](#ev-001)
+- [x] FINAL01: Run `make ci-full` with the pinned tools and inspect generated project and example results · [EV-003](#ev-003)
+- [x] FINAL02: Run `make docs-check`, inspect the rendered Go guides and verify the documented scope and limits · [EV-003](#ev-003)
 
 ## 2. Evidence
 
@@ -49,3 +49,25 @@
 - **Passed** M01.CLOSE01: make ci-fast as part of make ci-full, make test-portal, ShellCheck on both example harnesses and scripts/test-generated.sh, and git diff --check passed.
 - **Passed** FINAL01: make ci-full passed with 88.8% coverage, zero lint issues, install checks, generated Go, web and TypeScript builds, both feature examples and no govulncheck findings.
 - **Passed** FINAL02: make docs-check passed. Verified the rendered Go, Go architecture and first feature guides and a generated Portuguese overview in a browser at 1366 by 768. In a disposable netbox module the linter accepted netbox/shared while go list marked it nonstandard, confirming the documented limit for other dotless paths.
+
+### EV-002
+
+**Reopen the native lint policy after the generated-file controls**
+
+- **Recorded** 2026-12-31 on 351377e
+- **Reopened** M01.TASK01, M01.TASK03, M01.VAL01, M01.VAL02, M01.VAL04 ([REV-001](review.md#rev-001)): [EVAL-001](review.md#eval-001) proved that the default generated-file filter suppresses depguard on files the active Go build loads. Recheck production, test and health imports with generated headers, assess the wider lint scope and describe it in both languages.
+- **Also reopened** M01.CLOSE01, FINAL01, FINAL02
+
+### EV-003
+
+**Keep compiled files marked as generated within the import rules**
+
+- **Recorded** 2026-12-31 on 351377e, uncommitted
+- **Repairs** [EV-002](#ev-002)
+- **Done** M01.TASK01, M01.TASK03 ([REV-001](review.md#rev-001))
+- **Passed** M01.VAL01 ([REV-001](review.md#rev-001)): Before the change, both ordinary-file controls passed and lint accepted all 29 forbidden imports after adding only the generated header. The non-empty TestGoldenImportBoundaries now passes the legal generated file and all 58 ordinary and generated diagnostics across the two modules. The nine golden profiles and the storage, locale, overview, combination and workflow tests passed.
+- **Passed** M01.VAL02 ([REV-001](review.md#rev-001)): Replayed the positive controls and ten compiling violations per module for example.com/demo, netbox, runtime and errors. All four valid projects passed vet and lint. All 40 forbidden imports failed by file, dependency and rule. In a fresh CLI, removing just the generated exclusion setting let a compiled Cobra alias pass ci-fast. Restoring the setting rejected it. A tagged alias passed with its tag inactive and failed with it active.
+- **Passed** M01.VAL04 ([REV-001](review.md#rev-001)): Generated four projects in en, pt and pt-BR with the four storage engines. With GOPROXY off and both generators off PATH, native CI passed legal test imports and generated runtime/debug. All four compiled with a generated Cobra alias, SQL child and driver imports, rejected all 12 by rule and passed lint after restoration. In a separate marked file, errcheck reported an ignored Sync error only when the global filter was disabled. Returning the error passed ci-fast.
+- **Passed** M01.CLOSE01 ([REV-001](review.md#rev-001)): make ci-fast within ci-full, make test-portal, ShellCheck on the three scripts and git diff --check passed. Both isolated guide mutations still failed for the intended reasons and the restored examples passed.
+- **Passed** FINAL01 ([REV-001](review.md#rev-001)): make ci-full passed with 88.8% coverage, zero lint issues, installer and generated Go, web and TypeScript exercises, both lesson controls and no govulncheck findings.
+- **Passed** FINAL02 ([REV-001](review.md#rev-001)): make docs-check passed. Inspected the Go, Go architecture and first feature guides and the generated Portuguese overview in a browser. Both generated languages explain the active build, the generated-file setting, other linters and dotless names.
