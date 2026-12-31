@@ -33,26 +33,40 @@ example.com/orders · clean
   go.direct-import · clean · 4 checked · 0 findings
 ```
 
-Try moving the overview out of the way in the scratch copy. The selected command now exits 1 with no coverage. Restore the file and it passes again. For a Go upgrade, use `sator check ./orders --only go.toolchain`. Run the two commands separately if you require evidence from both.
+Move the overview out of the way in the scratch copy. The selected command now exits 1 with no coverage. From inside the `orders` directory, try the combined review. Only the pin was checked.
+
+```text
+$ sator check
+example.com/orders · clean · go.toolchain only
+  go.direct-import · no coverage · 0 checked · 0 findings
+    docs/architecture/overview.md  No architecture overview to check.
+    See 'sator check --help' for a one-arrow import map.
+  go.toolchain · clean · 1 checked · 0 findings
+```
+
+Restore the overview and the selected import check passes again. For a Go upgrade, use `sator check --only go.toolchain`. Run the two commands separately if you require evidence from both.
 
 ### Adopt a map in an existing module
 
-Start small. Pick a dependency you expect to keep after a refactor. Suppose `cmd/orders/main.go` imports `example.org/orders/pkg/orders` in the module `example.org/orders`. Copy the entire block below into `docs/architecture/overview.md`, including the legend after the diagram. Keep any other sections of your page.
+Pick a dependency you expect to keep after a refactor. Suppose `cmd/orders/main.go` imports `example.org/orders/internal/cli` in the module `example.org/orders`. Copy the entire block below into `docs/architecture/overview.md`, including the legend after the diagram. Keep any other sections of your page. The same block is available offline in `sator check --help`.
 
 ```markdown
 ~~~mermaid
 flowchart TB
   accTitle: Go imports
-  accDescr: The orders command imports its public package.
+  accDescr: The orders command imports the CLI package.
   CMD(["cmd/orders"])
-  PKG("pkg")
-  CMD --> PKG
+  CLI("cli")
+  CMD --> CLI
 ~~~
 
-`pkg` stands for `pkg/orders`. Other packages below `cmd/orders` live under `internal/`. Solid arrows represent direct Go package imports.
+Other packages below `cmd/orders` live under `internal/`.
+Solid arrows represent direct Go package imports.
 ```
 
-Adapt the command label and both paths in the legend to your module. Leave `pkg` as the short label. From the module root run `sator check --only go.direct-import`. For the example above, expect one checked arrow. Reversing it to `PKG --> CMD` should report a missing import. Restore the arrow after the experiment.
+Adapt `cmd/orders` in the node and the legend, then adjust the description. The short label `cli` means `internal/cli`. From the module root run `sator check --only go.direct-import`. For this example, expect one checked arrow. Reverse it to `CLI --> CMD` to see a missing import on line 7 of the example. Restore the arrow after the experiment.
+
+If any node uses the label `pkg`, start the legend with the sentence “`pkg` stands for `pkg/orders`.” Use the actual public package path in your repository. A diagram with no public node can omit that sentence.
 
 You can start with an existing `go.mod` and Go source. No generation history, Faber files or `mise.toml` are needed. If your layout does not fit the [supported mapping](../reference/cli.md#sator-check), keep your existing diagram and use the checks that apply to your project.
 

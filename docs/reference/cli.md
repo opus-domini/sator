@@ -74,7 +74,7 @@ A completed review always prints its report, including on exit 1. Inspect the ov
 | `no_coverage` | 1 | No supported claim was available. Read the reasons in `gaps`. |
 | `clean` | 0 | At least one claim was checked. No contradiction or incomplete check remains. |
 
-The table describes the whole report. An incomplete check takes priority over findings. A check with `no_coverage` contributes no evidence and leaves other checks' results intact. A clean report can cover just one check. Look up results by `id` and verify each required check's `status` and `checked` count.
+The table describes the whole report. An incomplete check takes priority over findings. A check with `no_coverage` contributes no evidence and leaves other checks' results intact. A clean combined review can cover just one check. In that case the first line of human output names it, for example `clean · go.toolchain only`. In JSON, look up results by `id` and verify each required check's `status` and `checked` count.
 
 ### Select one check
 
@@ -87,7 +87,9 @@ Use `--only` once with one exact ID. Only the selected check runs and appears in
 
 ### Go direct imports
 
-`go.direct-import` reads a single top-level Mermaid `flowchart TB` in `docs/architecture/overview.md` titled `Go imports` or `Dependências em Go`. Keep one unambiguous starter package legend immediately after the fence. It identifies `cmd/<name>`, the package represented by `pkg` and the meaning of solid arrows. Other short labels such as `storage/sqlite` resolve under `internal/`. Use the starter's quoted node declarations and one plain `SOURCE --> TARGET` arrow per line. Node IDs may change and declarations may follow their uses.
+`go.direct-import` reads a single top-level Mermaid `flowchart TB` in `docs/architecture/overview.md` titled `Go imports` or `Dependências em Go`. Keep one unambiguous starter legend immediately after the fence. It identifies `cmd/<name>`, the `internal/` directory and the meaning of solid arrows. Short labels such as `storage/sqlite` resolve under `internal/`. If a node uses the label `pkg`, even an unused node, the legend must start by naming its public package. Sator never infers that directory.
+
+Use the starter's quoted node declarations and one plain `SOURCE --> TARGET` arrow per line. Node IDs may change and declarations may follow their uses. Copy the [one-arrow example](../guides/day-two.md#adopt-a-map-in-an-existing-module) or run `sator check --help` offline.
 
 For each arrow, Sator looks for an exact import of the target in the source directory. The finding's `from` and `to` are resolved package directories. The check considers all build variants together, including platform-specific files. It excludes tests, filenames beginning with a dot or underscore, dashed wiring and undocumented imports. It does not resolve dependencies, check whether the target builds or prove runtime reachability. A missing diagram gives no coverage. Unrecognized syntax in a selected diagram, a missing source package, a nested source module or unparseable source leaves a gap.
 

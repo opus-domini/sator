@@ -70,6 +70,13 @@ func TestCheckToolchainCoverage(t *testing.T) {
 		}
 		report, raw := checkJSON(t, exit, "check", "--json")
 		out, stderr := runCLIForDoc(t, exit, "check")
+		heading := "example.org/orders · " + strings.ReplaceAll(status, "_", " ")
+		if status == check.Clean {
+			heading += " · go.toolchain only"
+		}
+		if !strings.HasPrefix(out, heading+"\n") || !strings.Contains(out, "sator check --help") || strings.Contains(raw, "sator check --help") {
+			t.Fatalf("unexpected coverage summary: %s, %s", out, raw)
+		}
 		if report.Status != status || len(report.Checks) != 2 || report.Checks[0].Status != check.NoCoverage ||
 			report.Checks[1].Status != status || stderr != "" || !strings.Contains(out, "go.direct-import · no coverage") ||
 			!strings.Contains(out, "go.toolchain · "+strings.ReplaceAll(status, "_", " ")) {
@@ -78,6 +85,10 @@ func TestCheckToolchainCoverage(t *testing.T) {
 		return report.Checks[1], out, raw
 	}
 	review("tools.go = '1.26.0'", exitOK, check.Clean)
+	selected, stderr := runCLIForDoc(t, exitOK, "check", "--only", "go.toolchain")
+	if stderr != "" || !strings.HasPrefix(selected, "example.org/orders · clean\n") || strings.Contains(selected, "sator check --help") {
+		t.Fatalf("wrong focused summary: %s, %s", selected, stderr)
+	}
 	review("tools.go = 'latest'", exitGeneric, check.NoCoverage)
 	r, out, raw := review("tools.go = '1.25.4'", exitGeneric, check.Findings)
 	if len(r.Findings) != 1 || r.Findings[0].Pinned != "1.25.4" || r.Findings[0].Minimum != "1.25.5" ||
@@ -101,6 +112,8 @@ func TestCheckMixedResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ arrow, toml, status, imports, pin string }{
+		{"HEALTH", "tools.go='1.99.0'", check.Clean, check.Clean, check.Clean},
+		{"UNKNOWN", "tools.go='1.99.0'", check.Incomplete, check.Incomplete, check.Clean},
 		{"CMD", "tools.go='1.21.0'", check.Findings, check.Findings, check.Findings},
 		{"UNKNOWN", "tools.go='1.21.0'", check.Incomplete, check.Incomplete, check.Findings},
 		{"CMD", "tools.go=", check.Incomplete, check.Findings, check.Incomplete},
@@ -121,6 +134,14 @@ func TestCheckMixedResults(t *testing.T) {
 		got, _ := checkJSON(t, exit, "check", "--json")
 		if got.Status != tc.status || len(got.Checks) != 2 || got.Checks[0].Status != tc.imports || got.Checks[1].Status != tc.pin {
 			t.Fatalf("wrong scope for %+v: %+v", tc, got)
+		}
+		text, stderr := runCLIForDoc(t, exit, "check")
+		heading := got.Module + " · " + tc.status
+		if tc.status == check.Clean && tc.pin == check.NoCoverage {
+			heading += " · go.direct-import only"
+		}
+		if stderr != "" || !strings.HasPrefix(text, heading+"\n") || strings.Contains(text, "sator check --help") {
+			t.Fatalf("wrong headline or guidance for %+v: %q, %q", tc, text, stderr)
 		}
 		for _, r := range got.Checks {
 			if (r.Status == check.Findings) != (len(r.Findings) == 1) || (r.Status == check.Incomplete && len(r.Gaps) != 1) {
@@ -244,6 +265,10 @@ func TestCheckOnly(t *testing.T) {
 			t.Fatalf("bad import result: %+v", r)
 		}
 		body, stderr := runCLIForDoc(t, exit, "check", root, "--only=go.direct-import")
+		if strings.Contains(body, "sator check --help") != (status == check.NoCoverage) ||
+			strings.Contains(raw, "sator check --help") || !strings.HasPrefix(body, report.Module+" · "+strings.ReplaceAll(status, "_", " ")+"\n") {
+			t.Fatalf("wrong import coverage guidance: %q, %q", body, raw)
+		}
 		if stderr != "" || strings.Contains(body, "go.toolchain") ||
 			!strings.Contains(body, "go.direct-import · "+strings.ReplaceAll(status, "_", " ")) {
 			t.Fatalf("wrong text selection: %q, %q", body, stderr)

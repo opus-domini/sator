@@ -33,10 +33,11 @@ func diagramGap(code string, line int, message string) *Gap {
 	return &Gap{Code: code, Path: overview, Line: line, Message: message}
 }
 
-// Match the starter's explicit mapping, never the first package in pkg/.
+// Keep the command and arrow semantics explicit. Only diagrams that use
+// the public shorthand need to name a directory under pkg/.
 var (
-	englishLegend    = regexp.MustCompile("^`pkg` stands for `(pkg/[a-zA-Z0-9_-]+)`[.] Other packages below `(cmd/[a-zA-Z0-9_-]+)` live under `internal/`[.] Solid arrows represent direct Go package imports[.]")
-	portugueseLegend = regexp.MustCompile("^`pkg` representa `(pkg/[a-zA-Z0-9_-]+)`[.] Os demais pacotes abaixo de `(cmd/[a-zA-Z0-9_-]+)` ficam em `internal/`[.] Setas sólidas representam imports diretos entre pacotes Go[.]")
+	englishLegend    = regexp.MustCompile("^(?:`pkg` stands for `(pkg/[a-zA-Z0-9_-]+)`[.] )?Other packages below `(cmd/[a-zA-Z0-9_-]+)` live under `internal/`[.] Solid arrows represent direct Go package imports[.]")
+	portugueseLegend = regexp.MustCompile("^(?:`pkg` representa `(pkg/[a-zA-Z0-9_-]+)`[.] )?Os demais pacotes abaixo de `(cmd/[a-zA-Z0-9_-]+)` ficam em `internal/`[.] Setas sólidas representam imports diretos entre pacotes Go[.]")
 )
 
 var markdown = parser.New()
@@ -121,9 +122,19 @@ func packageMapping(node ast.Node, data []byte, legend *regexp.Regexp) (string, 
 	}
 	text := strings.Join(strings.Fields(prose.String()), " ")
 	parts := legend.FindStringSubmatch(text)
-	mappings := strings.Count(text, "`pkg` stands for ") + strings.Count(text, "`pkg` representa ")
-	if parts == nil || mappings != 1 || len(parts[1]) > 128 || len(parts[2]) > 128 {
+	if parts == nil || len(parts[1]) > 128 || len(parts[2]) > 128 {
 		return "", "", false
+	}
+	// Adjacent paragraphs may explain the map, but cannot redefine it.
+	rest := text[len(parts[0]):]
+	for _, prefix := range []string{
+		"`pkg` stands for ", "`pkg` representa ",
+		"Other packages below ", "Os demais pacotes abaixo de ",
+		"Solid arrows represent ", "Setas sólidas representam ",
+	} {
+		if strings.Contains(rest, prefix) {
+			return "", "", false
+		}
 	}
 	return parts[1], parts[2], true
 }
@@ -151,11 +162,9 @@ func (d diagram) claims() ([]claim, *Gap) {
 			return nil, unsupported(pos)
 		}
 		if parts := nodePattern.FindStringSubmatch(line); parts != nil {
-			dir := d.packageDir(parts[3])
-			if dir == "" || len(parts[2]) != len(parts[4]) || nodes[parts[1]] != "" || len(nodes) >= maxNodes {
-				return nil, diagramGap("ambiguous_node", pos, "Use unique node IDs and unambiguous package labels.")
+			if gap := d.addNode(nodes, parts, pos); gap != nil {
+				return nil, gap
 			}
-			nodes[parts[1]] = dir
 			continue
 		}
 		parts := arrowPattern.FindStringSubmatch(line)
@@ -168,6 +177,19 @@ func (d diagram) claims() ([]claim, *Gap) {
 		return nil, diagramGap("empty_diagram", d.start, "No solid direct import arrows to check.")
 	}
 	return resolveClaims(edges, nodes)
+}
+
+func (d diagram) addNode(nodes map[string]string, parts []string, line int) *Gap {
+	id, openBracket, label, closeBracket := parts[1], parts[2], parts[3], parts[4]
+	if label == "pkg" && d.public == "" {
+		return diagramGap("unknown_mapping", line, "Name the public package in the legend when a node uses the pkg label.")
+	}
+	dir := d.packageDir(label)
+	if dir == "" || len(openBracket) != len(closeBracket) || nodes[id] != "" || len(nodes) >= maxNodes {
+		return diagramGap("ambiguous_node", line, "Use unique node IDs and unambiguous package labels.")
+	}
+	nodes[id] = dir
+	return nil
 }
 
 func annotation(line string) bool {

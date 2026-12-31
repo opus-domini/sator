@@ -323,17 +323,33 @@ func TestDocumentedWorkflow(t *testing.T) {
 			t.Fatal("restoring the documented arrow did not restore the original review")
 		}
 		checkDocumentedUpgrade(t, ordersDir, raw)
+		t.Chdir(ordersDir)
+		if err := os.Rename(overviewPath, "saved.md"); err != nil {
+			t.Fatal(err)
+		}
+		pinOnly, stderr := runCLIForDoc(t, exitOK, "check")
+		if stderr != "" {
+			t.Fatalf("unexpected pin-only stderr: %s", stderr)
+		}
+		assertTextMatchesDoc(t, "docs/guides/day-two.md", "$ sator check", pinOnly, ordersDir, false, repo)
+		if err := os.Rename("saved.md", overviewPath); err != nil {
+			t.Fatal(err)
+		}
 	})
 
 	t.Run("Adopt a map in an existing module", func(t *testing.T) {
 		overview := extractFencedAfter(t, repo, "docs/guides/day-two.md", "~~~mermaid")
 		t.Setenv("PATH", "")
 		t.Chdir(t.TempDir())
+		help, stderr := runCLIForDoc(t, exitOK, "check", "--help")
+		if stderr != "" || !strings.Contains(help, "\n"+overview+"\n") {
+			t.Fatalf("check --help must include the Day-2 map verbatim: %s %s", help, stderr)
+		}
 		for path, content := range map[string]string{
-			"go.mod":             "module example.org/orders\n",
-			"cmd/orders/main.go": "package main\nimport \"example.org/orders/pkg/orders\"\nfunc main() { println(orders.Name) }\n",
-			"pkg/orders/name.go": "package orders\nconst Name = \"orders\"\n",
-			overviewPath:         overview,
+			"go.mod":              "module example.org/orders\n",
+			"cmd/orders/main.go":  "package main\nimport \"example.org/orders/internal/cli\"\nfunc main() { cli.Run() }\n",
+			"internal/cli/run.go": "package cli\nfunc Run() {}\n",
+			overviewPath:          overview,
 		} {
 			if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 				t.Fatal(err)
@@ -343,18 +359,24 @@ func TestDocumentedWorkflow(t *testing.T) {
 			}
 		}
 		args := []string{"check", "--only", "go.direct-import", "--json"}
-		report, _ := checkJSON(t, exitOK, args...)
+		report, original := checkJSON(t, exitOK, args...)
 		if len(report.Checks) != 1 || report.Checks[0].Checked != 1 {
 			t.Fatalf("expected one verified arrow: %+v", report)
 		}
-		reversed := strings.Replace(overview, "CMD --> PKG", "PKG --> CMD", 1)
+		reversed := strings.Replace(overview, "CMD --> CLI", "CLI --> CMD", 1)
 		if err := os.WriteFile(overviewPath, []byte(reversed), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		bad, _ := checkJSON(t, exitGeneric, args...)
 		findings := bad.Checks[0].Findings
-		if len(findings) != 1 || findings[0].From != "pkg/orders" || findings[0].To != "cmd/orders" {
+		if len(findings) != 1 || findings[0].From != "internal/cli" || findings[0].To != "cmd/orders" || findings[0].Line != 7 {
 			t.Fatalf("expected the reversed arrow to be reported: %+v", bad)
+		}
+		if err := os.WriteFile(overviewPath, []byte(overview), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, restored := checkJSON(t, exitOK, args...); restored != original {
+			t.Fatal("restoring the help example changed the original report")
 		}
 	})
 

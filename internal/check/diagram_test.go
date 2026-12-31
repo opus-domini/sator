@@ -53,6 +53,8 @@ func TestDiagramSelection(t *testing.T) {
 
 func FuzzReadDiagram(f *testing.F) {
 	f.Add(overviewWith(simple))
+	f.Add(strings.Replace(overviewWith(internalMap), legend, internalLegend, 1))
+	f.Add(strings.Replace(overviewWith(internalMap), legend, internalLegend+"\n\n"+internalLegendPT, 1))
 	f.Add(overviewWith(simple + "\nPUB --> UNKNOWN"))
 	f.Add(overviewWith("BAD(\"../outside\")"))
 	f.Add("```mermaid\naccTitle: Go imports")
@@ -78,15 +80,65 @@ func FuzzReadDiagram(f *testing.F) {
 		}
 	})
 }
+
+const (
+	internalLegend   = "Other packages below `cmd/orders` live under `internal/`. Solid arrows represent direct Go package imports."
+	internalLegendPT = "Os demais pacotes abaixo de `cmd/orders` ficam em `internal/`. Setas sólidas representam imports diretos entre pacotes Go."
+	internalMap      = `CMD(["cmd/orders"])
+CLI("cli")
+CMD --> CLI`
+)
+
+func TestInternalOnlyMap(t *testing.T) {
+	root := newModule(t)
+	write(t, root, "cmd/orders/main.go", "package main\nimport \"example.org/orders/internal/cli\"\nfunc main() { cli.Run() }")
+	write(t, root, "internal/cli/run.go", "package cli\nfunc Run() {}")
+	for _, tc := range []struct{ title, mapping string }{
+		{englishTitle, internalLegend},
+		{portugueseTitle, internalLegendPT},
+	} {
+		page := strings.NewReplacer(englishTitle, tc.title, legend, tc.mapping).Replace(overviewWith(internalMap))
+		write(t, root, overview, page+"\nMore context for readers.\n")
+		if r := inspect(t, root, Clean); r.Checked != 1 || len(r.Gaps) != 0 {
+			t.Fatalf("missing internal import in %s: %+v", tc.title, r)
+		}
+		write(t, root, overview, strings.Replace(page, "CMD --> CLI", "CLI --> CMD", 1))
+		r := inspect(t, root, Findings)
+		if r.Checked != 1 || len(r.Findings) != 1 || r.Findings[0].From != "internal/cli" ||
+			r.Findings[0].To != "cmd/orders" || r.Findings[0].Line != 6 {
+			t.Fatalf("wrong reversal in %s: %+v", tc.title, r)
+		}
+		for _, extra := range []string{"\nUNUSED(\"pkg\")", "\nCLI --> PUBLIC\nPUBLIC(\"pkg\")"} {
+			write(t, root, overview, strings.Replace(page, internalMap, internalMap+extra, 1))
+			bad := inspect(t, root, Incomplete)
+			if bad.Checked != 0 || len(bad.Gaps) != 1 || bad.Gaps[0].Code != "unknown_mapping" {
+				t.Fatalf("unmapped public node in %s: %+v", tc.title, bad)
+			}
+		}
+	}
+}
+
 func TestConflictingLegends(t *testing.T) {
-	page := overviewWith(simple)
 	other := strings.Replace(legend, "pkg/orders", "pkg/alternative", 1)
+	anotherCommand := strings.Replace(internalLegend, "cmd/orders", "cmd/other", 1)
+	anotherCommandPT := strings.Replace(internalLegendPT, "cmd/orders", "cmd/outro", 1)
 	for _, sep := range []string{" ", "\n", "\n\n"} {
-		for _, pair := range [][2]string{{legend, other}, {other, legend}} {
-			data := strings.Replace(page, legend, strings.Join(pair[:], sep), 1)
-			edges, gap := readDiagram([]byte(data))
-			if len(edges) > 0 || gap == nil || gap.Code != "unknown_mapping" {
-				t.Fatalf("contradictory legends separated by %q: got %v, %+v", sep, edges, gap)
+		for _, pair := range [][2]string{
+			{legend, other}, {other, legend}, {legend, anotherCommand}, {anotherCommand, legend},
+			{internalLegend, anotherCommand}, {legend, internalLegendPT}, {internalLegend, internalLegendPT},
+			{internalLegend, "`pkg` stands for `pkg/late`."}, {legend, "Solid arrows represent runtime calls."},
+			{internalLegendPT, anotherCommandPT}, {internalLegendPT, legend}, {internalLegendPT, "Setas sólidas representam eventos."},
+		} {
+			for _, body := range []string{simple, internalMap} {
+				page := overviewWith(body)
+				if pair[0] == internalLegendPT {
+					page = strings.Replace(page, englishTitle, portugueseTitle, 1)
+				}
+				data := strings.Replace(page, legend, strings.Join(pair[:], sep), 1)
+				edges, gap := readDiagram([]byte(data))
+				if len(edges) > 0 || gap == nil || gap.Code != "unknown_mapping" {
+					t.Fatalf("conflicting legends %q separated by %q: got %v, %+v", pair, sep, edges, gap)
+				}
 			}
 		}
 	}
