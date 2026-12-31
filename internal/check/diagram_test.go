@@ -11,7 +11,7 @@ func TestDiagramSelection(t *testing.T) {
 	unrelated := "```mermaid\nflowchart TB\n  accTitle: Requests\n  A --> B\n```\n"
 	quoted := "````markdown\n" + demo + "````\n"
 	page := unrelated + quoted + demo + unrelated
-	graph, gap := readDiagram([]byte(strings.ReplaceAll(page, "\n", "\r\n")), false)
+	graph, gap := readDiagram([]byte(strings.ReplaceAll(page, "\n", "\r\n")), overview, false)
 	claims := graph.edges
 	if gap != nil || len(claims) != 1 || claims[0].from != "cmd/orders" || claims[0].to != "pkg/orders" ||
 		claims[0].line != strings.Count(unrelated+quoted, "\n")+6 {
@@ -44,7 +44,7 @@ func TestDiagramSelection(t *testing.T) {
 		{"excessive arrows", overviewWith(simple + strings.Repeat("\nENTRY --> PUB", maxClaims)), "unsupported_diagram"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			graph, problem := readDiagram([]byte(tc.page), false)
+			graph, problem := readDiagram([]byte(tc.page), overview, false)
 			edges := graph.edges
 			if len(edges) > 0 || problem == nil || problem.Path != "" || problem.Code != tc.code || problem.Message == "" {
 				t.Fatalf("want %s without claims, got %+v, %+v", tc.code, edges, problem)
@@ -65,7 +65,7 @@ func TestDiagramPartialClaims(t *testing.T) {
 		{"A --> B", "unknown_node", 0},
 	} {
 		for _, exact := range []bool{false, true} {
-			graph, gap := readDiagram([]byte(overviewWith(tc.body)), exact)
+			graph, gap := readDiagram([]byte(overviewWith(tc.body)), overview, exact)
 			if gap != nil || len(graph.edges) != tc.edges || len(graph.gaps) == 0 || graph.gaps[0].Code != tc.code {
 				t.Fatalf("expected %d resolved arrows and %s: %+v, %+v", tc.edges, tc.code, graph, gap)
 			}
@@ -78,6 +78,8 @@ func TestDiagramPartialClaims(t *testing.T) {
 
 func FuzzReadDiagram(f *testing.F) {
 	f.Add(overviewWith(simple))
+	f.Add(strings.Replace(overviewWith(simple), englishTitle, "accTitle: Go imports — other.md", 1))
+	f.Add(strings.Replace(overviewWith(simple), englishTitle, "accTitle: Go imports — ", 1))
 	f.Add(strings.Replace(overviewWith(simple), "flowchart TB", "flowchart LR", 1))
 	f.Add(strings.Replace(overviewWith(internalMap), legend, internalLegend, 1))
 	f.Add(strings.Replace(overviewWith(internalMap), legend, internalLegend+"\n\n"+internalLegendPT, 1))
@@ -90,7 +92,7 @@ func FuzzReadDiagram(f *testing.F) {
 		if len(page) > maxFileBytes {
 			return
 		}
-		graph, gap := readDiagram([]byte(page), false)
+		graph, gap := readDiagram([]byte(page), overview, false)
 		edges := graph.edges
 		if gap != nil {
 			if gap.Code == "" || len(edges) != 0 {
@@ -103,7 +105,16 @@ func FuzzReadDiagram(f *testing.F) {
 		}
 		lines := strings.Split(page, "\n")
 		for _, problem := range graph.gaps {
-			if problem.Line < 1 || problem.Line > len(lines) || (problem.Code != "unknown_node" && problem.Code != "ambiguous_node") {
+			if problem.Line < 1 || problem.Line > len(lines) {
+				t.Fatalf("bad diagnostic location: %+v", problem)
+			}
+			switch problem.Code {
+			case "title_page":
+				if !strings.HasPrefix(strings.TrimSpace(lines[problem.Line-1]), "accTitle:") {
+					t.Fatalf("wrong title line: %+v", problem)
+				}
+			case "unknown_node", "ambiguous_node":
+			default:
 				t.Fatalf("unexpected partial evidence: %+v", problem)
 			}
 		}
@@ -160,7 +171,7 @@ func TestLegendExplanations(t *testing.T) {
 		{portugueseTitle, internalLegendPT, "Os demais pacotes abaixo de `cmd/orders` foram omitidos."},
 	} {
 		page := strings.NewReplacer(englishTitle, tc.title, legend, tc.mapping).Replace(overviewWith(internalMap))
-		graph, gap := readDiagram([]byte(page+"\n"+tc.comment), false)
+		graph, gap := readDiagram([]byte(page+"\n"+tc.comment), overview, false)
 		claims := graph.edges
 		if gap != nil || len(claims) != 1 || claims[0].from != "cmd/orders" || claims[0].to != "internal/cli" {
 			t.Errorf("lost the import after %q: %+v, %+v", tc.comment, claims, gap)
@@ -187,7 +198,7 @@ func TestConflictingLegends(t *testing.T) {
 					page = strings.Replace(page, englishTitle, portugueseTitle, 1)
 				}
 				data := strings.Replace(page, legend, strings.Join(pair[:], sep), 1)
-				graph, gap := readDiagram([]byte(data), false)
+				graph, gap := readDiagram([]byte(data), overview, false)
 				edges := graph.edges
 				if len(edges) > 0 || gap == nil || gap.Code != "unknown_mapping" {
 					t.Fatalf("conflicting legends %q separated by %q: got %v, %+v", pair, sep, edges, gap)

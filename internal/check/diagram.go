@@ -16,6 +16,7 @@ const (
 	maxNodes          = 256
 	englishTitle      = "accTitle: Go imports"
 	portugueseTitle   = "accTitle: Dependências em Go"
+	titleMarker       = " —"
 	englishPaths      = "Package labels are relative to the module root."
 	portuguesePaths   = "Os rótulos dos pacotes são relativos à raiz do módulo."
 	englishLiteral    = englishPaths + " Solid arrows represent direct Go package imports."
@@ -60,7 +61,7 @@ type importGraph struct {
 	unresolved map[string]bool // sources whose full target set cannot be established
 }
 
-func readDiagram(data []byte, exact bool) (importGraph, *Gap) {
+func readDiagram(data []byte, page string, exact bool) (importGraph, *Gap) {
 	if !utf8.Valid(data) {
 		return importGraph{}, diagramGap("invalid_document", 0, "The import page is not valid UTF-8.")
 	}
@@ -90,7 +91,7 @@ func readDiagram(data []byte, exact bool) (importGraph, *Gap) {
 	if selected.lines == nil {
 		return importGraph{}, diagramGap("no_diagram", 0, "No supported Go imports diagram on this page.")
 	}
-	return selected.claims(exact)
+	return selected.claims(page, exact)
 }
 
 // Include nested blocks in the ambiguity check without treating quoted
@@ -108,15 +109,26 @@ func mermaidBlocks(doc ast.Node, data []byte) []*ast.CodeBlock {
 	return blocks
 }
 
+func splitTitle(line string) (title, page string, qualified bool) {
+	title, page, qualified = strings.Cut(line, titleMarker+" ")
+	if !qualified {
+		// Trimming the line leaves just the marker when the path is empty.
+		title, qualified = strings.CutSuffix(line, titleMarker)
+	}
+	return title, page, qualified
+}
+
 func importTitle(lines []string) (*regexp.Regexp, bool) {
 	var legend *regexp.Regexp
 	titles := 0
 	for _, raw := range lines {
 		line := strings.TrimSpace(raw)
-		if strings.HasPrefix(line, "accTitle:") {
-			titles++
+		if !strings.HasPrefix(line, "accTitle:") {
+			continue
 		}
-		switch line {
+		titles++
+		title, _, _ := splitTitle(line)
+		switch title {
 		case englishTitle:
 			legend = englishLegend
 		case portugueseTitle:
@@ -178,7 +190,7 @@ var (
 	wiringPattern = regexp.MustCompile(`^` + nodeID + ` -\. "(opens|abre)" \.-> ` + nodeID + `$`)
 )
 
-func (d diagram) claims(exact bool) (importGraph, *Gap) {
+func (d diagram) claims(page string, exact bool) (importGraph, *Gap) {
 	header := strings.TrimSpace(d.lines[0])
 	if header != "flowchart TB" && header != "flowchart LR" {
 		return importGraph{}, diagramGap("unsupported_diagram", d.start, "Expected flowchart TB or flowchart LR for Go imports.")
@@ -188,7 +200,7 @@ func (d diagram) claims(exact bool) (importGraph, *Gap) {
 	declarations := 0
 	for n, raw := range d.lines {
 		line, pos := strings.TrimSpace(raw), d.start+n
-		if n == 0 || annotation(line) {
+		if n == 0 || g.annotation(line, pos, page) {
 			continue
 		}
 		if len(line) > 512 {
@@ -239,9 +251,16 @@ func (d diagram) addNode(g *importGraph, parts []string, line int) *Gap {
 	return nil
 }
 
-func annotation(line string) bool {
-	return line == "" || line == englishTitle || line == portugueseTitle ||
-		strings.HasPrefix(line, "accDescr:") || wiringPattern.MatchString(line) ||
+func (g *importGraph) annotation(line string, pos int, page string) bool {
+	// Selection already required a single supported title. Its qualifier
+	// describes this page and never selects a file to open.
+	if strings.HasPrefix(line, "accTitle:") {
+		if _, name, qualified := splitTitle(line); qualified && name != page {
+			g.gaps = append(g.gaps, *diagramGap("title_page", pos, "Update the path in accTitle to match this page."))
+		}
+		return true
+	}
+	return line == "" || strings.HasPrefix(line, "accDescr:") || wiringPattern.MatchString(line) ||
 		(strings.HasPrefix(line, "classDef ") && !strings.ContainsAny(line, ";<>"))
 }
 

@@ -21,7 +21,7 @@ func newMapCmd() *cobra.Command {
 			"Name each source relative to the module root. Use . for a root package.\n" +
 			"Inspect the proposed arrows before copying the block and its legend.\n" +
 			"The printed sator check command verifies these sources, including leaves.\n" +
-			"Use --page to name another Markdown page in the printed command.\n" +
+			"Use --page to include its path in the diagram title and review command.\n" +
 			"Use --json to see where each import first appears in the source.\n" +
 			"Inspection is offline and reads no existing diagram. No files are changed.",
 		Example: "  sator map ./orders --from internal/api\n" +
@@ -71,7 +71,7 @@ func newMapCmd() *cobra.Command {
 			return err
 		},
 	}
-	addPageFlag(cmd, &pages, "Name a module-relative .md `path` in the review command")
+	addPageFlag(cmd, &pages, "Include a module-relative .md `path` in the title and review command")
 	cmd.Flags().StringArrayVar(&from, "from", nil, "Source package relative to the module root (required, repeatable)")
 	cmd.Flags().Func("lang", "Diagram `language` (en, pt or pt-BR, default en)", func(value string) error {
 		languages = append(languages, value)

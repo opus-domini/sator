@@ -107,6 +107,8 @@ sator map --from internal/api --page docs/architecture/api.md
 
 The command prints a proposal. Review the arrows and copy the block, legend and command into `docs/architecture/api.md` under a heading such as `# API imports`. Keep the overview intact. Add `- [API imports](/architecture/api.md)` under Architecture in `docs/_sidebar.md`, indented like the overview link. Run `faber docs check` to verify navigation in the generated project.
 
+Some portals look up diagrams by title. The overview keeps `Go imports` and the preview uses `Go imports — docs/architecture/api.md`. The full path distinguishes pages within this module, even if they share a filename. If you move the page, update the path in `accTitle`, the sidebar link and the saved check command. Build the portal to catch duplicate titles elsewhere on the site.
+
 Save both checks with your review steps and run them from the module root.
 
 ```bash

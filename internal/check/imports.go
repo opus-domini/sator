@@ -53,7 +53,7 @@ func readImportPage(root *os.Root, page string, exact bool) (importGraph, *Gap) 
 		gap := readGap(page, err)
 		return importGraph{}, &gap
 	}
-	graph, gap := readDiagram(data, exact)
+	graph, gap := readDiagram(data, page, exact)
 	if gap != nil {
 		gap.Path = page
 	}

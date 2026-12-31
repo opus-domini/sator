@@ -182,12 +182,12 @@ ROOT --> P`)
 	t.Run("reject ambiguous or unsafe names", func(t *testing.T) {
 		for _, body := range []string{"../elsewhere", "foo/../b", "a//b", "./foo", "a/.", ".hidden", "a%2fb", "a\\b", strings.Repeat("p", 129)} {
 			page := literalMap("A(\"" + body + "\")")
-			if _, gap := readDiagram([]byte(page), true); gap == nil {
+			if _, gap := readDiagram([]byte(page), overview, true); gap == nil {
 				t.Fatalf("accepted %q", body)
 			}
 		}
 		for _, extra := range []string{legend, englishLiteral, portugueseLiteral, internalLegendPT, "Package labels are relative to another root.", "Os rótulos dos pacotes são relativos a outra pasta."} {
-			if _, gap := readDiagram([]byte(literalMap(simple)+"\n"+extra), false); gap == nil || gap.Code != "unknown_mapping" {
+			if _, gap := readDiagram([]byte(literalMap(simple)+"\n"+extra), overview, false); gap == nil || gap.Code != "unknown_mapping" {
 				t.Fatal(extra, gap)
 			}
 		}

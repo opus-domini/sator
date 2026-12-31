@@ -97,6 +97,9 @@ func (m ImportMap) render(portuguese bool) (string, error) {
 		description = "As setas apontam para os pacotes importados. Os nós em formato de cápsula indicam as origens selecionadas."
 		instruction = "Confira a partir da raiz do módulo com"
 	}
+	if m.Page != "" {
+		title += titleMarker + " " + m.Page
+	}
 
 	// Number sources first. Short IDs keep long paths out of the arrow list.
 	ids := make(map[string]int)

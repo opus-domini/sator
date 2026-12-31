@@ -44,7 +44,7 @@ Run in a Go module or pass its root. The command reads the root `go.mod` and sel
 | Flag | Meaning |
 |---|---|
 | `--from <package>` | Required at least once. Use the [same package paths as `--exact`](#require-all-imports-from-a-package), including `.` for the root. |
-| `--page <path>` | Name a [separate import page](#select-an-import-page) in the printed command and JSON. The preview never opens or writes the destination. |
+| `--page <path>` | Name a [separate import page](#select-an-import-page) in the diagram title, printed command and JSON. The preview never opens or writes the destination. |
 | `--lang <language>` | Pass at most once. Use English (`en`, the default) or Portuguese (`pt` or `pt-BR`) for the diagram and instructions. The environment variables for generation have no effect. |
 | `--json` | Return the Markdown together with the module, sources and ordered import evidence. |
 
@@ -147,7 +147,11 @@ When selected, `page` appears in the preview JSON and in the import entry in `ch
 
 ### Go direct imports
 
-`go.direct-import` reads a single top-level Mermaid `flowchart TB` or `flowchart LR` titled `Go imports` or `Dependências em Go`. Keep one unambiguous legend immediately after the fence. The starter legend identifies `cmd/<name>`, the `internal/` directory and the meaning of solid arrows. Short labels such as `storage/sqlite` resolve under `internal/`. If a node uses the label `pkg`, even an unused node, the legend must start by naming its public package. Sator never infers that directory.
+`go.direct-import` reads a single top-level Mermaid `flowchart TB` or `flowchart LR`. The plain titles `Go imports` and `Dependências em Go` work on any selected page. With `--page`, the preview appends a space, an em dash, a space and the full page path. For example, the English title becomes `Go imports — docs/architecture/api.md`.
+
+The checker compares that path with the selected page, including case. It never opens a path from the title. A different path or a trailing dash without a path makes the review incomplete. The `title_page` gap points to the `accTitle` line. Other unambiguous arrows can still produce findings.
+
+Keep one unambiguous legend immediately after the fence. The starter legend identifies `cmd/<name>`, the `internal/` directory and the meaning of solid arrows. Short labels such as `storage/sqlite` resolve under `internal/`. If a node uses the label `pkg`, even an unused node, the legend must start by naming its public package. Sator never infers that directory.
 
 For a custom layout, use full module-relative labels for **every** node, including `.` for a package in the root. For example, `CLI("internal/cli")` and `LIB("pkg")` now mean those literal directories. Pair the English title with the first legend below or the Portuguese title with the second. Keep only the matching sentence pair.
 
