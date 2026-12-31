@@ -10,22 +10,28 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**A missing node and an unsupported destination each hide independent findings**
+**Independent findings now survive both repairs, with one root label to clarify**
 
-- **Verdict** blocked · [EVAL-001](#eval-001)
-- **Reviewed** 2026-12-31 on 0d022d8
-- **Limit** I reviewed a stable Linux checkout and local fixtures. I did not simulate a filesystem changing during inspection or repeat the private inventory.
+- **Verdict** approved · [EVAL-002](#eval-002)
+- **Reviewed** 2026-12-31 on 4da4cec
+- **Limit** I ran local Linux fixtures on a stable checkout. I did not reproduce the private survey in [EV-003](execution.md#ev-003) or concurrent filesystem changes.
 
 ### Findings
 
-- [ ] [REV-001](#rev-001) (blocker): Deleting one selected node hides an unrelated stale arrow
-- [ ] [REV-002](#rev-002) (blocker): One unrepresentable target erases a proven omission in a fully readable source
+- [ ] [REV-003](#rev-003) (minor): The root marker runs into the final period of the omission message
+- [x] [REV-001](#rev-001) (blocker): Deleting one selected node hides an unrelated stale arrow · resolved in [EVAL-002](#eval-002)
+- [x] [REV-002](#rev-002) (blocker): One unrepresentable target erases a proven omission in a fully readable source · resolved in [EVAL-002](#eval-002)
 
 ### Criteria
 
-- **Failed** AC-02 ([REV-002](#rev-002)): The root omission disappeared in a compilable module with another destination outside the label grammar. Duplicate imports, a line directive, tests, similar prefixes, unsafe paths and mixed legends behaved as expected in the other controls.
-- **Failed** AC-03 ([REV-001](#rev-001)): A selected node removed without removing its arrow cleared the independent evidence. The declared leaf, first import, missing map, duplicate alias under a different ID and unreadable package controls behaved as expected.
-- **Passed** AC-01, AC-04, AC-05
+- **Passed** AC-01–AC-05
+
+### History
+
+| Evaluation | Reviewed | Verdict | Open |
+| --- | --- | --- | ---: |
+| [EVAL-002](#eval-002) Independent findings now survive both repairs, with one root label to clarify | 2026-12-31 on 4da4cec | approved | 1 |
+| [EVAL-001](#eval-001) A missing node and an unsupported destination each hide independent findings | 2026-12-31 on 0d022d8 | blocked | 2 |
 
 ## 2. Evaluations
 
@@ -74,3 +80,41 @@ In both literal layouts, `--exact=cmd/a` reported a missing root import on physi
 #### Checks
 
 I read the changes from `fc61e78^` through `0d022d8` and verified both delegated approvals. The nonempty runner passed `TestExactImports`, `TestNeverOpenFIFO`, `TestCheckExact` and `TestCheckExactUsage`. A temporary Git boundary kept the ignored workspace from interfering with scaffold fixtures after an initial setup failure. `make test-short`, `make ci-fast` (89.1% coverage, zero lint issues), `make test-portal`, `faber adr check 0006`, `faber docs check` and `git diff --check` passed. The compiled mutation controls above checked statuses, counts, line numbers, output and restoration.
+
+### EVAL-002
+
+**Independent findings now survive both repairs, with one root label to clarify**
+
+- **Verdict** approved
+- **Reviewed** 2026-12-31 on 4da4cec
+- **Limit** I ran local Linux fixtures on a stable checkout. I did not reproduce the private survey in [EV-003](execution.md#ev-003) or concurrent filesystem changes.
+
+<!-- faber:reviewed content sha256:ec3bef11c58e44242af5ae037586cf9982b155e9aa974ebe5b89b14db492b373 after EV-003 -->
+
+#### Findings
+
+- **Resolved** [REV-001](#rev-001): I repeated the deletion and duplicate ID controls from [EV-002](execution.md#ev-002) against the [EV-003](execution.md#ev-003) repair. Both languages retained the stale line 7 arrow and two evaluated claims. Unresolved destinations caused gaps without speculative omissions. The ordinary review still rejected the ambiguous map.
+- **Resolved** [REV-002](#rev-002): I rebuilt the synthetic module offline and repeated the [EV-003](execution.md#ev-003) controls. A 129-byte destination before or after the short name retained the supported omission and the gap. A root omission also kept its physical line 2. The affected set counted zero and its findings consumed the shared budget.
+
+##### REV-003
+
+**The root marker runs into the final period of the omission message**
+
+- **Severity** minor
+- **Where** `internal/check/exact.go:106`
+
+Selecting the module root produced the sentence `Undocumented direct import of c in ..` in the terminal. The two dots can be read as the parent directory. The scope, structured fields and file location were correct.
+
+- **Fix** Use a distinct phrase such as “the module root” for the root marker in the sentence and retain `.` in the structured paths. Check the displayed message for a root source.
+
+#### Criteria
+
+- **Passed** AC-01: Removing one repeated import arrow on a Sator copy retained ten true summary arrows, produced one omission only for the selected source and restored the original result after reversal. Swapping selectors left the output stable. Both modes retained an independent stale arrow on a supported map.
+- **Passed** AC-02: Both literal legends recovered the same first physical root import despite duplicates and a line directive. Test imports and a similar prefix did not count. Mixed mappings and unsafe labels failed. Starter shorthand remained unchanged.
+- **Passed** AC-03: I exercised 48 combinations of endpoint errors, declaration order and language, including three declarations for a single ID. Each kept the independent stale finding. The leaf, first import, missing map, alias and unreadable package controls also passed.
+- **Passed** AC-04: An empty PATH sufficed. I verified 21 invalid argument lists in both modes against a missing directory, each returning 64 with a single document in JSON mode. A valid selection ignored a toolchain pipe. A 128-byte selector and 256 distinct selectors passed validation.
+- **Passed** AC-05: Aggregate sets with 511 through 514 omissions, including an unsupported destination, preserved at most 512 unique findings and left incomplete sets uncounted. The 10,000-entry boundary, byte limit, source pipe, symlinks, nested module and cancellation all passed. Copy checks preserved file digests and modification times.
+
+#### Checks
+
+I read [EV-002](execution.md#ev-002) and [EV-003](execution.md#ev-003) and compared `0d022d8..4da4cec`. I reran `TestExactImports`, `TestDiagramSelection`, `TestNeverOpenFIFO`, `TestCheckExact` and `TestCheckExactUsage` through the nonempty runner. `make test-short`, `make ci-fast` (89.2% coverage, zero lint issues), `make test-portal`, `faber adr check 0006`, `faber docs check` and `git diff --check` passed. Independent compiled CLI tests asserted status, exact counts, restored findings and rejection of a 513th diagram arrow.
