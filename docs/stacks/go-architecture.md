@@ -50,12 +50,14 @@ Both probes return empty bodies. The HTTP server sets `ReadHeaderTimeout: 5s`, s
 
 | Choice | Why it matters | Where to verify |
 |---|---|---|
-| Public build metadata | Callers can read the version without pulling in the application | `pkg-no-internal` blocks imports from `internal/` |
+| Public build metadata | Callers can read the version without pulling in the application | `public-metadata` restricts production imports. `pkg-no-internal` also covers tests and subpackages. |
 | Private health report with explicit time | Tests control the clock and substitute a pinger | `health-boundary` keeps transports and adapters out of `internal/health` |
 | Standard `net/http` with explicit DTO mapping | Internal fields can change independently of public JSON | `internal/api/dto.go` and handler tests with `httptest` |
 | Isolated storage driver | Queries and driver errors stay in the adapter | Engine-specific `depguard` rule restricts SQL and driver imports outside `internal/storage/` |
 
-Run `make lint` to check imports. The generated `.golangci.yml` covers every enabled package. Every new domain package needs its own rule.
+Run `make lint` to check imports. In the public metadata package, production files can use the linter's `$gostd` set except for the `net/http` and `database/sql` trees. Imports from the module's `cmd/`, `internal/` and `pkg/` trees are blocked. External tests can import the metadata package itself.
+
+The pinned linter recognizes standard packages by prefix. If you use a dotless module name like `netbox`, the `net` prefix can let an import such as `netbox/shared` through. Review new local trees outside the three protected ones and extend the rule when needed.
 
 ## Extend the design with a feature
 
@@ -111,24 +113,36 @@ Changing the driver affects only the adapter. Changing the deadline affects only
 
 ## Protect a new package
 
-Add this rule under `linters.settings.depguard.rules` in `.golangci.yml`. Replace `example.com/flag-service` with your module path.
+Add this rule under `linters.settings.depguard.rules` in `.golangci.yml`. Replace `example.com/flag-service` with your module path. Use both entries for each package tree. The trailing `$` selects the package itself. The slash selects its children. For example, `internal/cli/child` is forbidden and `internal/client` remains available.
 
 ```yaml
 flags-boundary:
   files:
     - "**/internal/flags/**"
   deny:
-    - pkg: example.com/flag-service/internal/storage
+    - pkg: example.com/flag-service/internal/storage$
       desc: the caller supplies a flags.Reader
-    - pkg: example.com/flag-service/internal/api
+    - pkg: example.com/flag-service/internal/storage/
+      desc: the caller supplies a flags.Reader
+    - pkg: example.com/flag-service/internal/api$
       desc: HTTP belongs at the edge
-    - pkg: example.com/flag-service/internal/cli
+    - pkg: example.com/flag-service/internal/api/
+      desc: HTTP belongs at the edge
+    - pkg: example.com/flag-service/internal/cli$
       desc: the CLI calls flags
-    - pkg: net/http
+    - pkg: example.com/flag-service/internal/cli/
+      desc: the CLI calls flags
+    - pkg: net/http$
       desc: keep HTTP out of flag decisions
-    - pkg: github.com/spf13/cobra
+    - pkg: net/http/
+      desc: keep HTTP out of flag decisions
+    - pkg: github.com/spf13/cobra$
       desc: keep command parsing at the edge
-    - pkg: database/sql
+    - pkg: github.com/spf13/cobra/
+      desc: keep command parsing at the edge
+    - pkg: database/sql$
+      desc: the adapter translates rows
+    - pkg: database/sql/
       desc: the adapter translates rows
 ```
 

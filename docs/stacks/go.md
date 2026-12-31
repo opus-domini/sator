@@ -101,7 +101,7 @@ Sator picks boring, maintainable defaults and enforces their boundaries mechanic
 | Pure-Go `modernc.org/sqlite` | Ships a `CGO_ENABLED=0` static binary with SQLite enabled, serialized to one writer and a 5s busy timeout. | Switch drivers inside `internal/storage/sqlite/` or generate with `--storage postgres` / `mysql` / `mariadb`. |
 | Native `pgxpool` & tuned MySQL/MariaDB | Explicit connect timeouts (`5s`), `ParseTime`, bounded pools (`25` open / `5` idle) and redacted health errors. | Tune pool settings in `internal/storage/<engine>/store.go`. |
 | Embedded Vite + React (`--web`) | Ships one executable for internal tools and single-node apps without managing separate static hosting. | Delete `internal/ui/` and deploy `web/` independently whenever your UI outgrows the Go binary. |
-| 23-linter `.golangci.yml` + `depguard` | Prevents `net/http`, `cobra` and SQL drivers from leaking into domain packages or `pkg/` from commit 1. | Add one rule per new domain package; edit `.golangci.yml` freely as your architecture evolves. |
+| 23-linter `.golangci.yml` with `depguard` | Keeps HTTP, Cobra and SQL out of health diagnostics and production build metadata. | Check the [package scopes](go-architecture.md#protect-a-new-package) and add a rule for each new domain. |
 | `scripts/go-test-nonempty.sh` | Go exits `0` when `-run` matches zero tests; the wrapper turns silent non-runs and skips into failures. | Keep for focused test commands in CI and agent instructions. |
 
 ## Who starts the process?

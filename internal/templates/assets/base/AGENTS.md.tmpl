@@ -20,7 +20,7 @@ Ao mover código entre pacotes, revise `docs/architecture/overview.md`. Se o Sat
 As fronteiras abaixo são impostas mecanicamente por `depguard` em `.golangci.yml`:
 
 - `cmd/[[.Name]]/`: entrypoint fino da aplicação.
-- `pkg/[[.PackageName]]/`: metadados e contratos públicos. **Nunca importa `internal/`.**
+- Em `pkg/[[.PackageName]]/`, a regra `public-metadata` limita o código de produção desse pacote à biblioteca padrão, sem HTTP nem SQL. Nunca importe `internal/`, nem nos testes. Revise novos caminhos locais em módulos sem ponto porque o linter compara prefixos.
 - `internal/health/` contém diagnósticos operacionais. Crie pacotes com o nome do domínio quando surgirem regras de negócio. Registre cada fronteira no `depguard` e teste as regras sem infraestrutura.
 [[- if .CLI]]
 - `internal/cli/`: árvore de comandos Cobra agrupada, envelope JSON de erro para agentes (`--json`) e mapeamento de códigos de saída (`0`, `1`, `64`).
@@ -88,7 +88,7 @@ When moving code between packages, review `docs/architecture/overview.md`. If Sa
 The package boundaries below are mechanically enforced by `depguard` in `.golangci.yml`:
 
 - `cmd/[[.Name]]/`: thin application entrypoint.
-- `pkg/[[.PackageName]]/`: public metadata and contracts. **Never imports `internal/`.**
+- `pkg/[[.PackageName]]/` holds public metadata. Keep production imports in this package within the standard library, excluding HTTP and SQL (`public-metadata`). Never import `internal/`, even in tests. Review new local paths in dotless modules because the linter matches prefixes.
 - `internal/health/` contains operational diagnostics. Name business packages after the decisions they own. Register their boundaries in `depguard` and test rules without infrastructure.
 [[- if .CLI]]
 - `internal/cli/`: grouped Cobra command tree, structured JSON error envelope for agents (`--json`), and stable exit codes (`0`, `1`, `64`).

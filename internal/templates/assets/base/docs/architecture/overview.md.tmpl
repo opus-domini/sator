@@ -92,11 +92,16 @@ Após mover uma responsabilidade entre pacotes, você pode rodar `sator check --
 
 | Regra | Escopo | Garantia mecânica e motivo |
 |---|---|---|
-| `pkg-no-internal` | `pkg/[[.PackageName]]/**` | Nunca importa `internal/`, mantendo o contrato público estável e livre de detalhes privados. |
+| `pkg-no-internal` | `pkg/[[.PackageName]]/**` | Proíbe imports de `internal/` inclusive nos testes e subpacotes. |
+| `public-metadata` | Arquivos de produção do pacote `pkg/[[.PackageName]]` | Permite o conjunto `$gostd` do linter. Exclui `net/http`, `database/sql` e as árvores `cmd/` e `pkg/` do módulo. |
 | `health-boundary` | `internal/health/**` | Isola o diagnóstico dos pacotes `internal/cli`, `internal/api`, `internal/storage`, `internal/daemon`, `internal/ui`, `internal/omarchy`, de HTTP, Cobra e de SQL em produção. |
 [[- if .HasStorage]]
 | `[[.StoragePackage]]-adapter-boundary` | Todo código de produção fora de `internal/storage/[[.StoragePackage]]/**` | Restringe `database/sql` e `[[.StorageDriverModule]]` exclusivamente ao adapter, impedindo vazamento de SQL ou driver para transporte e domínio. |
 [[- end]]
+
+Na lista de imports proibidos, o sufixo `$` seleciona o pacote exato e `/` seleciona os subpacotes. Por exemplo, bloquear `internal/cli` e seus subpacotes deixa `internal/client` disponível.
+
+O linter identifica a biblioteca padrão por prefixos. Em um módulo sem ponto no nome, como `netbox`, revise também novas árvores locais fora de `cmd/`, `internal/` e `pkg/`. Um prefixo como `net` pode fazer o linter aceitar um import local.
 
 ## Onde Colocar Código Novo
 
@@ -146,11 +151,16 @@ After moving a responsibility between packages, you can run `sator check --only 
 
 | Rule | Scope | Mechanical guarantee and rationale |
 |---|---|---|
-| `pkg-no-internal` | `pkg/[[.PackageName]]/**` | Never imports `internal/`, keeping the public contract stable and free from private implementation details. |
+| `pkg-no-internal` | `pkg/[[.PackageName]]/**` | Forbids imports from `internal/` even in tests and subpackages. |
+| `public-metadata` | Production files in the `pkg/[[.PackageName]]` package | Allows the linter's `$gostd` set. Excludes `net/http`, `database/sql` and the module's `cmd/` and `pkg/` trees. |
 | `health-boundary` | `internal/health/**` | Keeps diagnostics independent of `internal/cli`, `internal/api`, `internal/storage`, `internal/daemon`, `internal/ui`, `internal/omarchy`, HTTP, Cobra and production SQL. |
 [[- if .HasStorage]]
 | `[[.StoragePackage]]-adapter-boundary` | All production code outside `internal/storage/[[.StoragePackage]]/**` | Restricts `database/sql` and `[[.StorageDriverModule]]` to the adapter, preventing SQL or driver leakage into transport and domain layers. |
 [[- end]]
+
+In a deny list, a trailing `$` selects the exact package and `/` selects its children. For example, blocking `internal/cli` and its children leaves `internal/client` available.
+
+The linter identifies the standard library by prefix. With a dotless module name such as `netbox`, also review new local trees outside `cmd/`, `internal/` and `pkg/`. A prefix such as `net` can let a local import through.
 
 ## Where New Code Goes
 

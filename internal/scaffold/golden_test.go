@@ -150,29 +150,82 @@ func TestGoldenImportBoundaries(t *testing.T) {
 		}
 		t.Skip("golangci-lint not installed")
 	}
+	// netbox shares a prefix with net, but runtime/debug really is standard.
+	t.Run("netbox", func(t *testing.T) { checkImportBoundaries(t, "netbox", spec.StorageSQLite) })
+	t.Run("runtime", func(t *testing.T) { checkImportBoundaries(t, "runtime", spec.StorageNone) })
+}
+
+func checkImportBoundaries(t *testing.T, module string, storage spec.StorageKind) {
+	t.Helper()
 	dir := t.TempDir()
 	cfg := spec.Default("guard-demo")
-	cfg.CLI, cfg.API, cfg.Storage, cfg.GitInit = true, true, spec.StorageSQLite, false
+	cfg.Module, cfg.Storage = module, storage
+	cfg.CLI, cfg.API, cfg.GitInit = true, true, false
 	if _, err := scaffold.Generate(t.Context(), cfg, scaffold.Options{TargetDir: dir}); err != nil {
 		t.Fatal(err)
 	}
 	runCmd(t, dir, "go", "mod", "tidy")
-	runCmd(t, dir, "make", "lint")
-	// A compiler error (for example an import cycle) would not prove the rules.
-	probes := []struct{ path, pkg, dependency, rule, symbol string }{
-		{"internal/health/http.go", "health", "net/http", "health-boundary", "http.Client"},
-		{"internal/health/command.go", "health", "github.com/spf13/cobra", "health-boundary", "cobra.Command"},
-		{"internal/api/sql.go", "api", "database/sql", "sqlite-adapter-boundary", "sql.DB"},
-		{"internal/api/driver.go", "api", "modernc.org/sqlite", "sqlite-adapter-boundary", "sqlite.Driver"},
-		{"pkg/guarddemo/leak.go", "guarddemo", cfg.Module + "/internal/health", "pkg-no-internal", "health.Report"},
-	}
-	for _, probe := range probes {
-		src := "package " + probe.pkg + "\n\nimport \"" + probe.dependency + "\"\n\nvar _ *" + probe.symbol + "\n"
-		if err := os.WriteFile(filepath.Join(dir, probe.path), []byte(src), 0o600); err != nil {
+	writeSource := func(name, src string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
+	for _, pkg := range []string{"internal/client", "internal/cli/child", "pkg/guarddemoextra", "cmd/helper"} {
+		writeSource(pkg+"/result.go", "package "+filepath.Base(pkg)+"\n\n// Result is a local response.\ntype Result struct{}\n")
+	}
+	writeSource("internal/health/client.go", "package health\n\nimport \""+module+"/internal/client\"\n\nvar _ client.Result\n")
+	writeSource("pkg/guarddemo/build.go", `package guarddemo
+
+import (
+	"fmt"
+	"runtime/debug"
+)
+
+var _ fmt.Stringer = (*debug.BuildInfo)(nil)
+`)
+	t.Run("allowed imports", func(t *testing.T) {
+		runCmd(t, dir, "make", "lint")
+	})
+	// A compiler error (for example an import cycle) would not prove the rules.
+	// Import the CLI from a leaf under health so it never imports its caller.
+	type probe struct{ path, pkg, dependency, rule, use string }
+	probes := []probe{
+		{"internal/health/http.go", "health", "net/http", "health-boundary", "*http.Client"},
+		{"internal/health/command.go", "health", "github.com/spf13/cobra", "health-boundary", "*cobra.Command"},
+		{"internal/health/probe/cli.go", "probe", module + "/internal/cli", "health-boundary", "= cli.Execute"},
+		{"internal/health/probe/child.go", "probe", module + "/internal/cli/child", "health-boundary", "child.Result"},
+		{"internal/health/probe/http.go", "probe", "net/http/httptest", "health-boundary", "*httptest.Server"},
+		{"pkg/guarddemo/leak.go", "guarddemo", module + "/internal/health", "pkg-no-internal", "health.Report"},
+		{"pkg/guarddemo/leak_test.go", "guarddemo_test", module + "/internal/health", "pkg-no-internal", "health.Report"},
+		{"pkg/guarddemo/command.go", "guarddemo", "github.com/spf13/cobra", "public-metadata", "*cobra.Command"},
+		{"pkg/guarddemo/http.go", "guarddemo", "net/http", "public-metadata", "*http.Client"},
+		{"pkg/guarddemo/testserver.go", "guarddemo", "net/http/httptest", "public-metadata", "*httptest.Server"},
+		{"pkg/guarddemo/sibling.go", "guarddemo", module + "/pkg/guarddemoextra", "public-metadata", "guarddemoextra.Result"},
+		{"pkg/guarddemo/helper.go", "guarddemo", module + "/cmd/helper", "public-metadata", "helper.Result"},
+	}
+	if cfg.HasStorage() {
+		probes = append(probes,
+			probe{"internal/api/sql.go", "api", "database/sql", "sqlite-adapter-boundary", "*sql.DB"},
+			probe{"internal/api/driver.go", "api", "modernc.org/sqlite", "sqlite-adapter-boundary", "*sqlite.Driver"},
+		)
+	} else {
+		// An adapter rule could otherwise mask a missing SQL restriction.
+		probes = append(probes,
+			probe{"internal/health/sql.go", "health", "database/sql", "health-boundary", "*sql.DB"},
+			probe{"pkg/guarddemo/sql.go", "guarddemo", "database/sql", "public-metadata", "*sql.DB"},
+			probe{"pkg/guarddemo/driver.go", "guarddemo", "database/sql/driver", "public-metadata", "driver.Driver"},
+		)
+	}
+	for _, probe := range probes {
+		writeSource(probe.path, "package "+probe.pkg+"\n\nimport \""+probe.dependency+"\"\n\nvar _ "+probe.use+"\n")
+	}
 	runCmd(t, dir, "go", "build", "./...")
+	runCmd(t, dir, "go", "test", "./pkg/guarddemo")
 	cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--allow-parallel-runners", "--max-same-issues=0", "./...")
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()

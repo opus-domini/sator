@@ -588,6 +588,7 @@ func TestRenderProjectArchitectureOverview(t *testing.T) {
 				"  CMD --> HEALTH\n",
 				"  CMD --> PKG\n",
 				"## Lint-Enforced Boundaries (`depguard`)",
+				"dotless module",
 				"`internal/omarchy`",
 				"## Where New Code Goes",
 				"`internal/contract/`",
@@ -615,6 +616,7 @@ func TestRenderProjectArchitectureOverview(t *testing.T) {
 				"  CMD --> HEALTH\n",
 				"  CMD --> PKG\n",
 				"## Fronteiras Verificadas em Lint (`depguard`)",
+				"módulo sem ponto",
 				"`internal/omarchy`",
 				"## Onde Colocar Código Novo",
 				"`internal/contract/`",
@@ -872,9 +874,16 @@ func TestRenderProjectArchitectureOverview(t *testing.T) {
 			}
 
 			lintCfg := string(byPath[".golangci.yml"].Content)
-			wantDeny := "pkg: " + cfg.Module + "/internal/omarchy"
-			if !strings.Contains(lintCfg, wantDeny) {
-				t.Errorf(".golangci.yml health-boundary missing %q:\n%s", wantDeny, lintCfg)
+			for _, suffix := range []string{"$", "/"} {
+				wantDeny := "pkg: " + cfg.Module + "/internal/omarchy" + suffix + "\n"
+				if !strings.Contains(lintCfg, wantDeny) {
+					t.Errorf(".golangci.yml health-boundary missing %q:\n%s", wantDeny, lintCfg)
+				}
+			}
+			for _, path := range []string{"AGENTS.md", "docs/architecture/overview.md"} {
+				if !strings.Contains(string(byPath[path].Content), "`public-metadata`") {
+					t.Errorf("%s omits the production metadata boundary", path)
+				}
 			}
 		})
 	}

@@ -109,19 +109,44 @@ if [[ "$mode" == test ]]; then
 	fi
 	grep -q 'http returned .*Active.*want active=' "$work/key.log" || { cat "$work/key.log"; exit 1; }
 	mv "$work/api.go" internal/api/flags.go
+
+	# client is a sibling of cli. Only the latter and its children are forbidden.
+	mkdir -p internal/client internal/cli/child
+	for name in client cli/child; do
+		printf 'package %s\n\n// Result is a local response.\ntype Result struct{}\n' "${name##*/}" > "internal/$name/result.go"
+	done
+	cat > internal/flags/client.go <<'GO'
+package flags
+
+import "example.com/flag-service/internal/client"
+
+var _ client.Result
+GO
+	make lint
 	cat > internal/flags/leak.go <<'GO'
 package flags
 
-import "net/http"
+import (
+	"net/http"
 
-// Method is a deliberate transport dependency.
-const Method = http.MethodGet
+	"example.com/flag-service/internal/cli/child"
+)
+
+var _ = http.MethodGet
+var _ child.Result
 GO
+	make fmt-check build
 	if make lint > "$work/lint.log" 2>&1; then
-		echo "flags must reject HTTP dependencies" >&2
+		echo "flags must reject HTTP and CLI dependencies" >&2
 		exit 1
 	fi
-	grep -Eq 'flags/leak\.go:.*net/http.*flags-boundary.*depguard' "$work/lint.log" || { cat "$work/lint.log"; exit 1; }
+	for dependency in net/http example.com/flag-service/internal/cli/child; do
+		grep -F 'flags/leak.go:' "$work/lint.log" | grep -F "import '$dependency' is not allowed from list 'flags-boundary'" | grep -F '(depguard)' || {
+			echo "Missing flags-boundary diagnostic for $dependency" >&2
+			cat "$work/lint.log"
+			exit 1
+		}
+	done
 	echo 'Verified the running service, expiry boundary, JSON keys and flags-boundary'
 else
 	printf 'Explore the service in %s\n' "$app"

@@ -92,7 +92,7 @@ Prove the boundary works: add `import "net/http"` and `var _ = http.MethodGet` i
 
 ### Full CLI + HTTP + SQLite reference example
 
-The [complete example](https://github.com/opus-domini/sator/tree/main/examples/flag-service) wires the rule through a `flags.Reader` port, a SQLite adapter, a Cobra `flag` subcommand and `/api/v1/flags/{key}`. Run `make example` in a Sator checkout to inspect it. Run `make test-example` to verify that the tests catch an inclusive deadline, a renamed JSON key, an HTTP dependency in the domain and the two map mistakes below.
+The [complete example](https://github.com/opus-domini/sator/tree/main/examples/flag-service) wires the rule through a `flags.Reader` port, a SQLite adapter, a Cobra `flag` subcommand and `/api/v1/flags/{key}`. Run `make example` in a Sator checkout to inspect it. Run `make test-example` to verify that the tests catch an inclusive deadline, a renamed JSON key and the two map mistakes below. The same exercise accepts an import of `internal/client` in the domain and rejects both `internal/cli/child` and `net/http`.
 
 | Key | CLI (`flag <key> --json`) | HTTP (`GET /api/v1/flags/{key}`) |
 |---|---|---|
