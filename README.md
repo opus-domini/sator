@@ -39,7 +39,7 @@ An LLM can scaffold a repository in ten seconds. What breaks on commit one is th
 
 | What breaks first | What Sator puts in the repository |
 |---|---|
-| **Package boundaries.** Domain logic imports `net/http` or a SQL driver by commit three. | `depguard` rules in `.golangci.yml` (Go) and `no-restricted-imports` in `.oxlintrc.json` (TypeScript) reject boundary leaks during `make lint`. |
+| **Package boundaries.** Domain logic starts importing HTTP handlers or SQL drivers. | `make lint` runs `depguard` in Go and requires literal local imports in the TypeScript domains selected in `.oxlintrc.json`. |
 | **False-green tests.** A renamed test filter matches zero tests and exits `0`. | `scripts/go-test-nonempty.sh` and `scripts/test-nonempty.mjs` fail whenever no matching test passes or a test is skipped. |
 | **Leaky health checks.** A database outage fails liveness, or `/status` exposes connection strings. | Separate `/livez` (no DB call), `/readyz` (`503` on ping failure), and error-redacted `/api/v1/status` backed by mutation-tested handlers. |
 | **Template-replay lock-in.** Generator updates fight local edits across repositories. | One-shot generation with no update manifest and zero generator dependency in build, test, or CI. |

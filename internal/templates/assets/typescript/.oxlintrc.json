@@ -1,17 +1,12 @@
 {
   "categories": { "correctness": "error" },
+  "jsPlugins": ["./scripts/domain-imports.mjs"],
   "overrides": [
     {
       "files": ["src/health/**/*.ts"],
       "rules": {
-        "no-restricted-imports": ["error", {
-          "patterns": [
-            {
-              "regex": "^[^.]|^[.][.]/|/[.][.]/",
-              "message": "Keep health independent. Pass data in from HTTP or infrastructure."
-            }
-          ]
-        }]
+        "domain/local-imports": "error",
+        "typescript/no-require-imports": "error"
       }
     }
   ]

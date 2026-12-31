@@ -6,11 +6,10 @@ This example exercises the TypeScript (`--stack typescript`, preview) first-feat
 
 1. Generates a fresh `pulse` service with `sator new pulse --stack typescript`.
 2. Adds a pure flag-expiry rule (`src/flags/active.ts`) and exact-deadline unit test (`test/flags.test.ts`).
-3. Extends `.oxlintrc.json` to protect `src/flags/**/*.ts` with `no-restricted-imports`.
+3. Reads the domain list from the [feature guide](../../docs/guides/first-feature.md) and adds `src/flags/**/*.ts` to the existing health override in `.oxlintrc.json`.
 4. Runs `npm ci` and `make ci-full` (typecheck, Oxlint, non-empty tests, docs check, build, and compiled loopback process test).
-5. Proves the checks catch real bugs via two deliberate mutations:
-   - Changing `<` to `<=` fails the exact-deadline assertion in `npm test -- 'expiry'`.
-   - Importing `node:http` inside `src/flags/active.ts` fails `make lint` with `no-restricted-imports`.
+5. Changes `<` to `<=` and requires the exact-deadline assertion in `npm test -- 'expiry'` to fail.
+6. Imports `node:http` separately in `src/flags/active.ts` and `src/health/status.ts`. Each change must fail `make lint` with `domain(local-imports)` at the edited file. Restoring both files must restore a clean lint run.
 
 ## Run from the Sator repository root
 

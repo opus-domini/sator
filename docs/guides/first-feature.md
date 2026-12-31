@@ -155,13 +155,13 @@ Run `npm test -- 'expiry'`. Change `<` to `<=` and repeat—only the noon assert
 
 ### 3. Protect the directory in `.oxlintrc.json`
 
-Update the `files` array in the first override of `.oxlintrc.json` to cover your new domain:
+In `.oxlintrc.json`, find the override that protects `src/health/**/*.ts`. Extend its `files` array to cover both domains. Keep the plugin and rules in place.
 
 ```json
 ["src/health/**/*.ts", "src/flags/**/*.ts"]
 ```
 
-Prove the rule catches leaks: temporarily add `import 'node:http';` at the top of `src/flags/active.ts` and run `make lint`. Expect `no-restricted-imports` at that file. Remove the import and run `make ci-full`.
+Temporarily add `import 'node:http';` at the top of `src/flags/active.ts` and run `make lint`. Expect `domain(local-imports)` at that file. Remove the import, repeat the experiment in `src/health/status.ts`, then restore the file. Run `make ci-full` to finish. See the [allowed import forms and upgrade checks](../stacks/typescript.md#enforced-import-boundaries) before updating Oxlint.
 
 Want an automated reference copy? Sator also ships [`examples/pulse-service/`](https://github.com/opus-domini/sator/tree/main/examples/pulse-service), which verifies this expiry boundary and Oxlint domain rule alongside `examples/flag-service/` whenever you run `make test-example` in a Sator checkout.
 

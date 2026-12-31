@@ -88,6 +88,7 @@ func forTypeScript(c spec.ProjectConfig) bool { return c.Stack == spec.StackType
 
 var checkEntries = []entry{
 	{src: "assets/checks/scripts/docs-check.mjs", dst: fixed("scripts/docs-check.mjs"), when: forTypeScript, raw: true},
+	{src: "assets/checks/scripts/domain-imports.mjs", dst: fixed("scripts/domain-imports.mjs"), when: forTypeScript, raw: true},
 	{src: "assets/checks/scripts/test-nonempty.mjs", dst: fixed("scripts/test-nonempty.mjs"), when: forTypeScript, raw: true},
 	{src: "assets/checks/scripts/go-test-nonempty.sh", dst: fixed("scripts/go-test-nonempty.sh"), when: forGo, executable: true, raw: true},
 	{src: "assets/checks/contract/docs_test.go.tmpl", dst: fixed("internal/contract/docs_test.go"), when: forGo, raw: true},

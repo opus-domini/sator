@@ -92,10 +92,85 @@ check_project() {
 	rm docs/orphan.md
 	make docs-check
 
-	printf "import type { DatabaseSync } from 'node:sqlite';\nexport type DB = DatabaseSync;\n" > src/health/forbidden.ts
-	expect_failure 'no-restricted-imports' make lint
-	rm src/health/forbidden.ts
-	make lint
+	# Run each mutation alone so a rejected neighbor cannot hide a missed import.
+	reject_import() {
+		local file="$1" rule="${2:-domain(local-imports)}"
+		expect_failure "$rule" "${bare[@]}" make lint
+		grep -Fq "$file:" "$work/rejection" || { cat "$work/rejection" >&2; exit 1; }
+		rm "$file"
+	}
+	mkdir -p src/health/nested
+	probe=src/health/nested/forbidden.ts
+	while IFS= read -r statement; do
+		printf '%s\n' "$statement" > "$probe"
+		reject_import "$probe"
+	done <<'TS'
+export type Transport = import('node:http').Server;
+export const load = () => import(`node:http`);
+import type { DatabaseSync } from 'node:sqlite'; export type DB = DatabaseSync;
+export * from 'node:http';
+export { createServer } from 'node:http';
+export const load = () => import('node:http');
+export const load = (name: string) => import(name);
+export const load = (file: string) => import(`./${file}`);
+import '../status.ts';
+import './child/../../status.ts';
+import './..?x';
+import './..#x';
+import './.. ';
+import './%2e%2e/status.ts';
+import './..\\status.ts';
+import './.\t./status.ts';
+import './a\vb.ts';
+import './a\fb.ts';
+import './a\u0085b.ts';
+import './a\u2028b.ts';
+import './a\u2029b.ts';
+TS
+	printf "export const load = () => require('node:http');\n" > "$probe"
+	reject_import "$probe" 'typescript(no-require-imports)'
+
+	cat > src/health/allowed.ts <<'TS'
+import type { status } from './status.ts';
+export type Local = typeof status;
+export { status as check } from './status.ts';
+export * from './status.ts';
+export const load = () => import('./status.ts');
+export const template = () => import(`./status.ts`);
+const value = 'node:http';
+export { value };
+TS
+	echo "export type Transport = import('node:http').Server;" > src/http/allowed.ts
+	"${bare[@]}" make typecheck lint
+	rm src/health/allowed.ts src/http/allowed.ts
+
+	# Copy each upgrade probe from the actual localized overview.
+	"$binary" new pulse --stack typescript --dir "$work/pt" --lang pt-BR
+	for service in "$work/pulse" "$work/pt"; do
+		(
+			cd "$service"
+			if [[ "$service" == "$work/pt" ]]; then
+				"${bare[@]}" npm ci --no-audit --prefer-offline
+			fi
+			probe=src/health/import-check.ts
+			for block in 1 2; do
+				awk -v want="$block" '
+					/^```typescript$/ { n++; copying = n == want; next }
+					copying && /^```$/ { exit }
+					copying { print }
+				' docs/architecture/overview.md > "$probe"
+				test -s "$probe"
+				if [[ "$block" == 1 ]]; then
+					grep -Fq "typeof import('./status.ts').status" "$probe"
+					"${bare[@]}" make typecheck lint
+				else
+					grep -Fq "import('node:http').Server" "$probe"
+					reject_import "$probe"
+				fi
+			done
+			"${bare[@]}" make ci-full
+		)
+	done
 
 	# Verify the documented Day-2 portal handoff stays compatible with native docs-check.
 	faber docs init

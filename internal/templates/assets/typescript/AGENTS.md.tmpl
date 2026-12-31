@@ -12,7 +12,7 @@ Use as skills do Faber em `.agents/skills/` e siga `specs/README.md` para regist
 
 - `src/main.ts` conecta as dependências e gerencia o ciclo de vida do processo.
 - `src/http/` traduz requisições para decisões de domínio. Teste o comportamento HTTP via loopback.
-- `src/health/` recebe entradas explícitas. O Oxlint rejeita imports fora desse domínio. Nomeie novas pastas segundo o conceito de negócio e estenda a regra para cada domínio independente.
+- `src/health/` recebe entradas explícitas. O Oxlint exige imports locais literais nessa pasta. Estenda a lista em `.oxlintrc.json` para cada domínio independente. Ao atualizar o linter, siga os dois testes de `docs/architecture/overview.md`.
 - Mantenha a configuração de hospedagem com o time de implantação. O serviço deve iniciar localmente sem credenciais de provedor.
 
 ## Evidências
@@ -36,7 +36,7 @@ Use the Faber skills in `.agents/skills/` and follow `specs/README.md` for chang
 
 - `src/main.ts` wires dependencies and owns process lifecycle.
 - `src/http/` maps requests to domain decisions. Test HTTP behavior over loopback.
-- `src/health/` takes explicit inputs. Oxlint rejects imports from outside this domain. Name new folders after business concepts and extend the rule for each independent domain.
+- `src/health/` takes explicit inputs. Oxlint requires literal local imports in this directory. Extend the list in `.oxlintrc.json` for each independent domain. When upgrading the linter, run both probes in `docs/architecture/overview.md`.
 - Keep hosting configuration with the deployment team. The service must start locally without provider credentials.
 
 ## Evidence
