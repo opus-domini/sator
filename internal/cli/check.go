@@ -40,7 +40,12 @@ func newCheckCmd() *cobra.Command {
 			return runCheck(cmd, args, only)
 		},
 	}
-	cmd.Flags().StringArrayVar(&only, "only", nil, "Run just one `id` ("+check.DirectImportID+" or "+check.ToolchainID+")")
+	// An array flag would offer another --only. Validate the count at
+	// execution time because Cobra can parse flags twice during completion.
+	cmd.Flags().Func("only", "Run just one `id` ("+check.DirectImportID+" or "+check.ToolchainID+")", func(id string) error {
+		only = append(only, id)
+		return nil
+	})
 	_ = cmd.RegisterFlagCompletionFunc("only", cobra.FixedCompletions(
 		[]string{check.DirectImportID, check.ToolchainID}, cobra.ShellCompDirectiveNoFileComp))
 	return cmd

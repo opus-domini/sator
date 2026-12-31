@@ -326,4 +326,15 @@ func TestCheckOnlyCompletion(t *testing.T) {
 	if out != "go.direct-import\ngo.toolchain\n:4\n" {
 		t.Fatalf("expected both IDs and no file completion, got %q", out)
 	}
+	out, _ = runCLIForDoc(t, exitOK, "__complete", "check", "--o")
+	if !strings.Contains(out, "--only") {
+		t.Fatal("missing initial --only option")
+	}
+	for _, used := range [][]string{{"--only", "go.toolchain"}, {"--only=go.direct-import"}} {
+		args := append([]string{"__complete", "check"}, used...)
+		out, stderr := runCLIForDoc(t, exitOK, append(args, "--o")...)
+		if out != ":4\n" || strings.Contains(stderr, "[Error]") {
+			t.Fatalf("unexpected completion after %v: %q, stderr=%q", used, out, stderr)
+		}
+	}
 }

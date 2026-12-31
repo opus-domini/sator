@@ -21,12 +21,12 @@
 
 ### M01: Expose and verify a focused review
 
-- [x] M01.TASK01: Add selection in `internal/check` and `internal/cli` with independent mutation tests · [EV-001](#ev-001)
+- [x] M01.TASK01: Add selection in `internal/check` and `internal/cli` with independent mutation tests · [EV-004](#ev-004)
 - [x] M01.TASK02 (IMP-01): Update command help, README, Day 2 guide, CLI reference and proof table · [EV-001](#ev-001)
 - [x] M01.VAL01 (AC-01): Run `make test-short` on a missing, retitled, broken, stale and restored map · [EV-001](#ev-001)
-- [x] M01.VAL02 (AC-02): Run `make ci-fast` on JSON errors, flags, exact IDs and default coverage · [EV-001](#ev-001)
+- [x] M01.VAL02 (AC-02): Run `make ci-fast` on JSON errors, flags, exact IDs and default coverage · [EV-004](#ev-004)
 - [x] M01.VAL03 (AC-03): Observe opens for each selection and run with missing tools and broken inputs · [EV-001](#ev-001)
-- [x] M01.CLOSE01: `make ci-fast`, `make test-portal` and `git diff --check` pass · [EV-001](#ev-001)
+- [x] M01.CLOSE01: `make ci-fast`, `make test-portal` and `git diff --check` pass · [EV-004](#ev-004)
 
 ### M02: Apply the review to Sator itself
 
@@ -38,8 +38,8 @@
 
 ### FINAL: Final Validation
 
-- [x] FINAL01: Run `make ci-full` and recheck isolated reads on the integrated binary · [EV-002](#ev-002)
-- [x] FINAL02: Verify the rendered guide, import map and CLI reference against working commands · [EV-002](#ev-002)
+- [x] FINAL01: Run `make ci-full` and recheck isolated reads on the integrated binary · [EV-004](#ev-004)
+- [x] FINAL02: Verify the rendered guide, import map and CLI reference against working commands · [EV-004](#ev-004)
 
 ## 2. Evidence
 
@@ -65,3 +65,23 @@
 - **Passed** M02.CLOSE01: The first CI run caught a missing navigation category. Registered the architecture directory under the reference section. Three focused docs contract tests passed, including rejection of a misplaced map. `make ci-full` passed with 88.6% coverage and no lint issues. `make test-portal` and `git diff --check` passed.
 - **Passed** FINAL01: Full CI passed including installation, examples and the vulnerability scan. Inotify confirmed isolated reads again. On the 18 pilot exports and 182 two-file inputs each selected row matched the combined result exactly and produced the correct individual exit code. These test sets overlap.
 - **Passed** FINAL02: Read the guide, CLI reference, internals link and new map in the portal. Inspected the diagram inline at 1366 by 768 and in fullscreen. The documented command output passed in `TestDocumentedWorkflow`. The page explains that checking existing arrows cannot detect omissions.
+
+### EV-003
+
+**Align shell suggestions with the single-use selector**
+
+- **Recorded** 2026-12-31 on 9701a14
+- **Reopened** M01.TASK01, M01.VAL02 ([REV-001](review.md#rev-001)): Completion offered a second --only even though a second selection is invalid. Verify both value forms and preserve usage errors.
+- **Also reopened** M01.CLOSE01, FINAL01, FINAL02
+
+### EV-004
+
+**Offer the selector once and keep both ID completions**
+
+- **Recorded** 2026-12-31 on 9701a14, uncommitted
+- **Repairs** [EV-003](#ev-003)
+- **Done** M01.TASK01 ([REV-001](review.md#rev-001))
+- **Passed** M01.VAL02 ([REV-001](review.md#rev-001)): `TestCheckOnlyCompletion` failed when the flag was offered twice, then caught a parsing error caused by Cobra parsing twice during completion. The final callback collects values and validates only on execution. The completion, usage and selected-check tests passed through nonempty filters. The binary still suggests --json and rejects repeated --only with one JSON usage error and exit 64.
+- **Passed** M01.CLOSE01 ([REV-001](review.md#rev-001)): `make ci-full` included a passing `ci-fast` with 88.6% coverage and zero lint issues. `make test-portal` and `git diff --check` passed.
+- **Passed** FINAL01 ([REV-001](review.md#rev-001)): Integrated checks passed. Inotify confirmed separate input sets. Both selections matched their combined rows on the 200 test inputs. The map comparison and the two self-check mutations passed again in a detached checkout.
+- **Passed** FINAL02 ([REV-001](review.md#rev-001)): The unchanged rendered examples still match `TestDocumentedWorkflow`. The CLI lists a single --only ID and both value forms complete without advertising another selection or emitting parser diagnostics.
