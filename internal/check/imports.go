@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/opus-domini/sator/internal/safefs"
 )
@@ -132,6 +133,10 @@ func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, module
 		name := entry.Name()
 		if entry.IsDir() || !productionFile(name) {
 			continue
+		}
+		// JSON replaces invalid bytes with U+FFFD, which may name a different file.
+		if !utf8.ValidString(name) {
+			return nil, &Gap{Code: "invalid_filename", Path: dir, Message: "Rename the non-test Go file whose name is not valid UTF-8."}
 		}
 		file := path.Join(dir, name)
 		data, err := safefs.ReadRegularNoSymlink(root, file, min(b.bytes, maxFileBytes))

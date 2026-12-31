@@ -98,6 +98,10 @@ func testMapErrors(t *testing.T) {
 		{"map"}, {"map", "invalid", "--from", ".."}, {"map", "--from", "foo,bar"}, {"map", "--from"},
 		{"map", "--from=a", "--from", "a"}, {"map", "--from", "b", "--lang", "fr"},
 		{"map", "--from", "b", "--lang"}, {"map", "--from", "b", "--lang="},
+		{"map", "missing", "--from=.", "--lang", "fr", "--lang=en"},
+		{"map", "missing", "--from=.", "--lang=", "--lang", "en"},
+		{"map", "missing", "--from=.", "--lang", "--json", "--lang=en"},
+		{"map", "missing", "--from=.", "--lang=pt", "--lang=en"},
 		{"map", "--only", "go.direct-import"}, {"map", "--from=.", "one", "two"}, {"map", "--from=.", " "},
 	} {
 		raw, stderr := runCLIForDoc(t, exitUsage, append(args, "--json")...)

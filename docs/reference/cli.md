@@ -44,7 +44,7 @@ Run in a Go module or pass its root. The command reads the root `go.mod` and sel
 | Flag | Meaning |
 |---|---|
 | `--from <package>` | Required at least once. Use the [same package paths as `--exact`](#require-all-imports-from-a-package), including `.` for the root. |
-| `--lang <language>` | Use English (`en`, the default) or Portuguese (`pt` or `pt-BR`) for the diagram and instructions. The environment variables for generation have no effect. |
+| `--lang <language>` | Pass at most once. Use English (`en`, the default) or Portuguese (`pt` or `pt-BR`) for the diagram and instructions. The environment variables for generation have no effect. |
 | `--json` | Return the Markdown together with the module, sources and ordered import evidence. |
 
 Markdown includes a Mermaid block, a literal-path legend and the matching `sator check` invocation. Each arrow represents a distinct direct import from a selected source. A destination only has its own imports examined when you select it too. IDs can change when you add sources. Compare paths across previews.
@@ -164,7 +164,7 @@ A missing or unsupported minimum, missing file or non-exact pin gives no coverag
 
 ### Read limits
 
-The reader rejects symlinks below the chosen root and nonregular file inputs. It reads up to 2 MiB per file, 32 MiB of Go source and 10,000 directory entries across the referenced source packages. The diagram supports up to 256 nodes and 512 direct claims. Inputs beyond these limits require manual review.
+The reader rejects symlinks below the chosen root and nonregular file inputs. A non-test Go filename must be valid UTF-8 so JSON can identify the exact file. Rename an invalid file before reviewing that package. It reads up to 2 MiB per file, 32 MiB of Go source and 10,000 directory entries across the referenced source packages. The diagram supports up to 256 nodes and 512 direct claims. Inputs beyond these limits require manual review.
 
 ## sator new
 

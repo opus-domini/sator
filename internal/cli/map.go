@@ -13,8 +13,7 @@ import (
 )
 
 func newMapCmd() *cobra.Command {
-	var from []string
-	var lang string
+	var from, languages []string
 	cmd := &cobra.Command{
 		Use:   "map [dir] --from <package>",
 		Short: "Preview a Go import diagram for selected packages",
@@ -32,6 +31,13 @@ func newMapCmd() *cobra.Command {
 			dir, err := moduleDir(args)
 			if err != nil {
 				return err
+			}
+			lang := "en"
+			if len(languages) > 1 {
+				return fmt.Errorf("%w: pass --lang only once", sator.ErrUsage)
+			}
+			if len(languages) == 1 {
+				lang = languages[0]
 			}
 			switch lang {
 			case "en", "pt", "pt-BR":
@@ -56,7 +62,10 @@ func newMapCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringArrayVar(&from, "from", nil, "Source package relative to the module root (required, repeatable)")
-	cmd.Flags().StringVar(&lang, "lang", "en", "Diagram language (en, pt or pt-BR)")
+	cmd.Flags().Func("lang", "Diagram `language` (en, pt or pt-BR, default en)", func(value string) error {
+		languages = append(languages, value)
+		return nil
+	})
 	_ = cmd.RegisterFlagCompletionFunc("lang", cobra.FixedCompletions(
 		[]string{"en", "pt", "pt-BR"}, cobra.ShellCompDirectiveNoFileComp))
 	return cmd

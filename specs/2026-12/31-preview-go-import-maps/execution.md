@@ -20,17 +20,17 @@
 
 ### M01: Preview and verify a selected map
 
-- [x] M01.TASK01 (IMP-01): Collect direct imports, format a supported block and test its limits and round trip · [EV-001](#ev-001)
-- [x] M01.TASK02 (IMP-02): Expose `sator map`, help and the structured result and test both output modes · [EV-001](#ev-001)
-- [x] M01.TASK03 (IMP-03): Update README, Day-2 guide, architecture and reference pages · [EV-001](#ev-001)
-- [x] M01.VAL01 (AC-01, AC-02, AC-03, AC-04): Run `TestImportMap` with the nonempty test runner · [EV-001](#ev-001)
-- [x] M01.VAL02 (AC-01, AC-02, AC-03): Exercise `TestMapCommand` and `make test-short` · [EV-001](#ev-001)
-- [x] M01.VAL03 (AC-01, AC-02, AC-04): Try compiled previews against an independent parser inventory · [EV-001](#ev-001)
-- [x] M01.CLOSE01: `make ci-fast`, `faber docs check` and `git diff --check` pass · [EV-001](#ev-001)
+- [x] M01.TASK01 (IMP-01): Collect direct imports, format a supported block and test its limits and round trip · [EV-003](#ev-003)
+- [x] M01.TASK02 (IMP-02): Expose `sator map`, help and the structured result and test both output modes · [EV-003](#ev-003)
+- [x] M01.TASK03 (IMP-03): Update README, Day-2 guide, architecture and reference pages · [EV-003](#ev-003)
+- [x] M01.VAL01 (AC-01, AC-02, AC-03, AC-04): Run `TestImportMap` with the nonempty test runner · [EV-003](#ev-003)
+- [x] M01.VAL02 (AC-01, AC-02, AC-03): Exercise `TestMapCommand` and `make test-short` · [EV-003](#ev-003)
+- [x] M01.VAL03 (AC-01, AC-02, AC-04): Try compiled previews against an independent parser inventory · [EV-003](#ev-003)
+- [x] M01.CLOSE01: `make ci-fast`, `faber docs check` and `git diff --check` pass · [EV-003](#ev-003)
 
 ### FINAL: Final Validation
 
-- [x] FINAL01: Run `make test-portal` and inspect actual preview diagrams in both languages in a disposable portal · [EV-001](#ev-001)
+- [x] FINAL01: Run `make test-portal` and inspect actual preview diagrams in both languages in a disposable portal · [EV-003](#ev-003)
 
 ## 2. Evidence
 
@@ -47,3 +47,25 @@
 - **Passed** FINAL01: `make test-portal` passed. A separate portal at 1366 by 768 rendered an English preview, a Portuguese preview and an isolated leaf at natural widths with 1, 6 and 0 edges. A synthetic boundary case also rendered all 256 nodes and 512 arrows. Its 45,699-character diagram passed 640 exact claims but required zoom to read.
 
 Rendering within the text budget does not ensure readability. In a separate single-source experiment, 12 synthetic targets required 1,949 pixels of width in a top-down diagram and 377 pixels left to right. The current parser only accepts top-down import maps. Review other orientations separately.
+
+### EV-002
+
+**Reproduce invalid language masking and ambiguous JSON evidence**
+
+- **Recorded** 2026-12-31 on 87da27e
+- **Reopened** M01.TASK02, M01.VAL02 ([REV-001](review.md#rev-001)): An invalid or empty `--lang` followed by `--lang en` succeeded in an independent invocation. A later language should not override malformed input.
+- **Reopened** M01.TASK01, M01.TASK03, M01.VAL01, M01.VAL03 ([REV-002](review.md#rev-002)): Two different file names produced the same JSON path at line 2. Reject unrepresentable paths in the shared evidence reader and explain this limitation in the reference.
+- **Also reopened** M01.CLOSE01, FINAL01
+
+### EV-003
+
+**Keep malformed flags and unrepresentable paths out of the map**
+
+- **Recorded** 2026-12-31 on 87da27e, uncommitted
+- **Repairs** [EV-002](#ev-002)
+- **Done** M01.TASK01–TASK03
+- **Passed** M01.VAL01: `TestImportMap`, `TestNeverOpenFIFO` and `TestMapFilenameEvidence` passed through the nonempty runner. The Linux filename control failed before the fix. [REV-002](review.md#rev-002) now returns one operational error for a non-test Go filename with invalid UTF-8. A real replacement character in the name still maps to its exact file on line 2.
+- **Passed** M01.VAL02: The new language cases in `TestMapCommand` failed before the fix. The nonempty runner and `make test-short` passed after fixing [REV-001](review.md#rev-001). Invalid, empty and repeated valid values followed by another language now give exit 64 even with a missing root. Rechecked the corresponding JSON envelopes with the compiled CLI.
+- **Passed** M01.VAL03: The offline comparison against the independent parser passed again for 345 packages and 1,396 import pairs, including all individual additions and restorations. Ten larger proposals passed as well. The 702-pair request returned no proposal.
+- **Passed** M01.CLOSE01: `make ci-fast` passed with 90.1% coverage and no lint issues. `faber docs check` and `git diff --check` passed.
+- **Passed** FINAL01: `make test-portal` passed. The copied English, Portuguese and leaf proposals rendered again at natural width in a separate browser session.
