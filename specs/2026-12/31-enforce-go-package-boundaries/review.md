@@ -10,25 +10,28 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**The native gate now rejects forbidden imports in ordinary and generated Go files**
+**Fixture failures now reach the active subtest and leave its sibling runnable**
 
-- **Verdict** approved · [EVAL-002](#eval-002)
-- **Reviewed** 2026-12-31 on 42c42c5
-- **Limit** I tested Linux amd64 with the pinned tools, the default build and one custom build tag. I did not run other platforms or every supported build configuration.
+- **Verdict** approved · [EVAL-003](#eval-003)
+- **Reviewed** 2026-12-31 on 221b6df
+- **Limit** I checked Linux amd64 with the pinned tools. I reused the unchanged product and documentation evidence from [EVAL-002](#eval-002) for the handoff and metadata scenarios.
+- **Limit** I tested Linux amd64 with the pinned tools, the default build and one custom build tag. I did not run other platforms or every supported build configuration. · [EVAL-002](#eval-002)
 
 ### Findings
 
-- [ ] [REV-002](#rev-002) (minor): Fixture write errors are reported through the parent test
 - [x] [REV-001](#rev-001) (blocker): Files marked as generated escape the package rules · resolved in [EVAL-002](#eval-002)
+- [x] [REV-002](#rev-002) (minor): Fixture write errors are reported through the parent test · resolved in [EVAL-003](#eval-003)
 
 ### Criteria
 
-- **Passed** AC-01–AC-04
+- **Passed** AC-01
+- **Passed** AC-02–AC-04 · [EVAL-002](#eval-002)
 
 ### History
 
 | Evaluation | Reviewed | Verdict | Open |
 | --- | --- | --- | ---: |
+| [EVAL-003](#eval-003) Fixture failures now reach the active subtest and leave its sibling runnable | 2026-12-31 on 221b6df | approved | — |
 | [EVAL-002](#eval-002) The native gate now rejects forbidden imports in ordinary and generated Go files | 2026-12-31 on 42c42c5 | approved | 1 |
 | [EVAL-001](#eval-001) The native gate accepts forbidden imports in compiled files marked as generated | 2026-12-31 on 325de40 | blocked | 1 |
 
@@ -107,3 +110,28 @@ With `GOPROXY=off` and no Sator or Faber on PATH, four CLI projects and four sto
 I compared `325de40..42c42c5`, the approved records and [EV-003](execution.md#ev-003). In a detached worktree, `make ci-full` passed with 88.8% coverage, as did `make test-portal`, ShellCheck, `git diff --check` and seven focused non-empty suites. I inspected the three Go and feature guides and two generated overviews in a browser.
 
 With `GOPROXY=off`, four CLI projects and four storage profiles compiled, tested and rejected 216 deliberate import violations in total. I reran native lint after removing them. The documented `netbox/shared` prefix limitation remains reproducible.
+
+### EVAL-003
+
+**Fixture failures now reach the active subtest and leave its sibling runnable**
+
+- **Verdict** approved
+- **Reviewed** 2026-12-31 on 221b6df
+- **Limit** I checked Linux amd64 with the pinned tools. I reused the unchanged product and documentation evidence from [EVAL-002](#eval-002) for the handoff and metadata scenarios.
+
+<!-- faber:reviewed content sha256:45662645ee17d3845c5e0a6a1c90e8661e6017addc79aeb6e902bd78058bcd84 after EV-005 -->
+
+#### Findings
+
+- **Resolved** [REV-002](#rev-002): I reproduced the parent failure from [EVAL-002](#eval-002) on `42c42c5` for both `netbox` and `runtime`. With the repair in [EV-005](execution.md#ev-005), I separately blocked the ordinary file write, its directory creation and the generated file write. In all six cases the active subtest named the path, its sibling passed and the suite exited with a failure. No parent `FailNow` warning remained.
+
+#### Criteria
+
+- **Passed** AC-01: The unmodified `TestGoldenImportBoundaries` passed both modules, including legal siblings, exact CLI and child imports, HTTP, Cobra, SQL and driver controls in ordinary and generated files. All nine starter profiles passed.
+- **Carried** AC-02 from [EVAL-002](#eval-002): I compared the fixture sources, commands and expected diagnostics with [EVAL-002](#eval-002). They are unchanged. Only the helper and its five calls now pass the active test explicitly. The metadata controls passed again.
+- **Carried** AC-03 from [EVAL-002](#eval-002): The lesson, published rule and example runner are identical to [EVAL-002](#eval-002). The restored example passed again during full CI.
+- **Carried** AC-04 from [EVAL-002](#eval-002): The templates, both languages of the guides, native tools and scripts are identical to [EVAL-002](#eval-002). The repair changes a test helper in Sator alone.
+
+#### Checks
+
+I compared `42c42c5..221b6df` and the tree hashes for templates, guides, examples and build inputs. In separate copies of both revisions I injected path conflicts and checked each Go test event through the non-empty wrapper. The unmodified worktree passed seven focused suites, `make ci-full` with 88.8% coverage, `make test-portal`, ShellCheck and `git diff --check`.
