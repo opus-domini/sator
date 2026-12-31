@@ -61,10 +61,57 @@ func TestPageCommand(t *testing.T) {
 	if stderr != "" || !strings.Contains(out, fmt.Sprintf("%s:%d ", page, 1+strings.Count(lines, "\n"))) || strings.Contains(out, overviewPath) {
 		t.Fatalf("wrong arrow location: %q, %q", out, stderr)
 	}
+	testMixedPage(t, page, changed, 1+strings.Count(lines, "\n"), args)
 	summary, _ := checkJSON(t, exitOK, "check", "--json")
 	if len(summary.Checks) != 2 || summary.Checks[0].Checked != 5 || string(stackRead(t, ".", overviewPath)) != before ||
 		string(stackRead(t, ".", page)) != changed {
 		t.Fatal("default review or page contents changed", summary)
+	}
+}
+
+// Neither mistake involves the stale P1 --> P1 arrow. Exact review also
+// locates the import that lost its arrow when the diagram was edited.
+func testMixedPage(t *testing.T, page, changed string, line int, exact []string) {
+	t.Helper()
+	for _, edit := range []struct{ node, code string }{
+		{"P2 --> UNKNOWN", "unknown_node"},
+		{`P2("other")`, "ambiguous_node"},
+	} {
+		content := strings.Replace(changed, "  classDef entry", "  "+edit.node+"\n  classDef entry", 1)
+		if err := os.WriteFile(page, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, mode := range []struct {
+			args     []string
+			selected int
+		}{
+			{[]string{"check", "--page", page}, 0},
+			{exact, 1},
+		} {
+			report, raw := checkJSON(t, exitGeneric, append(mode.args, "--json")...)
+			got := report.Checks[0]
+			if report.Status != check.Incomplete || got.Status != check.Incomplete || len(got.Gaps) != 1 ||
+				got.Gaps[0].Code != edit.code || got.Gaps[0].Path != page || got.Gaps[0].Line != line+2 ||
+				len(got.Exact) != mode.selected || got.Checked != 2+mode.selected || len(got.Findings) != 1+mode.selected ||
+				got.Findings[0].Path != page || got.Findings[0].Line != line {
+				t.Fatalf("lost page evidence: %s", raw)
+			}
+			text, stderr := runCLIForDoc(t, exitGeneric, mode.args...)
+			if stderr != "" || !strings.Contains(text, got.Gaps[0].Message) || !strings.Contains(text, got.Findings[0].Message) ||
+				!strings.Contains(text, fmt.Sprintf("%s:%d ", page, line)) || !strings.Contains(text, fmt.Sprintf("%s:%d ", page, line+2)) {
+				t.Fatalf("missing independent evidence: %q %q", text, stderr)
+			}
+			if mode.selected == 1 && (got.Findings[1].Path != "internal/api/dto.go" || got.Findings[1].Line != 4 ||
+				!strings.Contains(text, "internal/api/dto.go:4 ")) {
+				t.Fatalf("missing import site: %q %q", text, raw)
+			}
+		}
+		if string(stackRead(t, ".", page)) != content {
+			t.Fatal("review changed the named page")
+		}
+	}
+	if err := os.WriteFile(page, []byte(changed), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -211,13 +211,10 @@ func (d diagram) claims(exact bool) (importGraph, *Gap) {
 		edges = append(edges, claim{from: parts[1], to: parts[2], line: pos})
 	}
 	g.resolveClaims(edges)
-	if !exact {
-		if len(g.gaps) != 0 {
-			return importGraph{}, &g.gaps[0]
-		}
-		if len(edges) == 0 {
-			return importGraph{}, diagramGap("empty_diagram", d.start, "No solid direct import arrows to check.")
-		}
+	// An unresolved endpoint invalidates its own arrow. Other resolved
+	// arrows still provide evidence in both ordinary and exact reviews.
+	if !exact && len(edges) == 0 && len(g.gaps) == 0 {
+		return importGraph{}, diagramGap("empty_diagram", d.start, "No solid direct import arrows to check.")
 	}
 	return g, nil
 }

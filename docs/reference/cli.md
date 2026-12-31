@@ -163,6 +163,8 @@ Use the starter's quoted node declarations and one plain `SOURCE --> TARGET` arr
 
 For each arrow, Sator looks for an exact import of the target in the source directory. The finding's `from` and `to` are resolved package directories. The check considers all build variants together, including platform-specific files. It excludes tests, filenames beginning with a dot or underscore, dashed wiring and, by default, undocumented imports. An import belongs to the map when its path equals the module name or starts with that name followed by a slash. A nested target module or an unusually short module name can make that match misleading. Sator does not resolve destinations, check whether the target builds or prove runtime reachability. A missing diagram gives no coverage. Unrecognized syntax in a selected diagram, a missing source package, a nested source module or unparseable source leaves a gap.
 
+An unknown endpoint or a duplicate node ID makes the review `incomplete`. In both ordinary and exact mode, Sator still checks arrows whose endpoints resolve independently. A problem with the whole diagram, such as an ambiguous legend or unsupported syntax, prevents checking any arrows on that page.
+
 ### Require all imports from a package
 
 ```bash
@@ -175,7 +177,7 @@ Pass a module-relative directory even when the map uses short labels. Both selec
 
 The check's `exact` array lists the selected paths in sorted order and appears only on request. Each evaluated selection adds one to `checked`, even for a leaf with no outgoing imports. An arrow-free map needs an explicit selection. A missing map gives `no_coverage`. A missing or ambiguous selected node or an unreadable package gives `incomplete`. All three conditions prevent success.
 
-An arrow without an import points to the overview. An import without an arrow points to its first occurrence in filename order, at the physical line of the import path. One selection can yield several findings, one per distinct missing target. At most 512 omissions can be reported. An unrepresentable target or an over-budget set leaves a gap. [Try removing an arrow](../guides/day-two.md#catch-an-undocumented-dependency).
+An arrow without an import points to its line on the selected page, which defaults to `docs/architecture/overview.md`. An import without an arrow points to its first occurrence in filename order, at the physical line of the import path. One selection can yield several findings, one per distinct missing target. At most 512 omissions can be reported. An unrepresentable target or an over-budget set leaves a gap. [Try removing an arrow](../guides/day-two.md#catch-an-undocumented-dependency).
 
 ### Go toolchain
 

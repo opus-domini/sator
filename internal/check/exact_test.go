@@ -145,8 +145,9 @@ ROOT --> P`)
 					r.Findings[0].Path != overview || r.Findings[0].Line != 6 || r.Findings[0].From != "b" {
 					t.Errorf("lost an independent claim or inferred a missing import for %q: %+v", edit, r)
 				}
-				if r := inspect(t, root, Incomplete); r.Checked != 0 || len(r.Findings) != 0 {
-					t.Errorf("ordinary review changed for %q: %+v", edit, r)
+				ordinary := inspect(t, root, Incomplete)
+				if ordinary.Checked != 1 || len(ordinary.Gaps) == 0 || !slices.Equal(ordinary.Findings, r.Findings) {
+					t.Errorf("ordinary review lost an independent claim for %q: %+v", edit, ordinary)
 				}
 			}
 		}

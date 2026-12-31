@@ -360,7 +360,7 @@ func TestCheckOnly(t *testing.T) {
 		checked                         int
 	}{
 		{"API --> HEALTH", "API --> ADAPTER", check.Findings, "internal/storage/sqlite", 5},
-		{"API --> HEALTH", "API --> UNKNOWN", check.Incomplete, "unknown_node", 0},
+		{"API --> HEALTH", "API --> UNKNOWN", check.Incomplete, "unknown_node", 4},
 		{"accTitle: Go imports", "accTitle: Service parts", check.NoCoverage, "no_diagram", 0},
 	} {
 		if err := os.WriteFile(overviewPath, []byte(strings.Replace(string(page), tc.before, tc.after, 1)), 0o600); err != nil {
