@@ -174,19 +174,26 @@ func checkModuleBoundary(root *os.Root, dir string) *Gap {
 }
 
 func (b *readBudget) list(root *os.Root, dir string) ([]os.DirEntry, *Gap) {
+	exhausted := &Gap{Code: "limit", Path: dir, Message: "Directory entries exceed the module review limit."}
+	if b.entries == 0 {
+		return nil, exhausted
+	}
 	d, err := root.Open(filepath.FromSlash(dir))
 	if err != nil {
 		return nil, &Gap{Code: "unavailable_package", Path: dir, Message: "Cannot open this package. Check the diagram's package mapping."}
 	}
 	defer func() { _ = d.Close() }()
+	// One extra entry distinguishes an exact fit from a partial directory.
+	// Charge the listing even when this package cannot be evaluated.
 	entries, err := d.ReadDir(b.entries + 1)
+	b.entries -= len(entries)
+	if b.entries < 0 {
+		b.entries = 0
+		return nil, exhausted
+	}
 	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, &Gap{Code: "unavailable_package", Path: dir, Message: "Cannot list this package directory."}
 	}
-	if len(entries) > b.entries {
-		return nil, &Gap{Code: "limit", Path: dir, Message: "Directory entries exceed the module review limit."}
-	}
-	b.entries -= len(entries)
 	slices.SortFunc(entries, func(a, b os.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
 	return entries, nil
 }

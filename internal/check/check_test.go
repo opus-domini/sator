@@ -213,3 +213,28 @@ func TestOperationalErrors(t *testing.T) {
 		}
 	}
 }
+func TestSharedEntryLimit(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "internal/a/a.go", "package a\n")
+	write(t, dir, "internal/b/b.go", "package b\n")
+	write(t, dir, "internal/b/notes", "also counts")
+	write(t, dir, "internal/c/c.go", "package c\n")
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	for _, limit := range []int{2, 3, 4} {
+		budget := readBudget{entries: limit, bytes: 1024}
+		for i, name := range []string{"internal/a", "internal/b", "internal/c"} {
+			got, gap := budget.readPackage(t.Context(), root, name, "example.org/orders/")
+			wantOK := limit >= []int{1, 3, 4}[i]
+			if wantOK && (got == nil || gap != nil) {
+				t.Fatalf("limit %d, failed before exhaustion at %s: %+v", limit, name, gap)
+			}
+			if !wantOK && (got != nil || gap == nil || gap.Code != "limit") {
+				t.Fatalf("limit %d, continued past exhaustion at %s: %+v, %+v", limit, name, got, gap)
+			}
+		}
+	}
+}

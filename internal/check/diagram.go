@@ -1,9 +1,13 @@
 package check
 
 import (
+	"bytes"
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/yuin/goldmark/v2/ast"
+	"github.com/yuin/goldmark/v2/parser"
 )
 
 const (
@@ -35,41 +39,34 @@ var (
 	portugueseLegend = regexp.MustCompile("^`pkg` representa `(pkg/[a-zA-Z0-9_-]+)`[.] Os demais pacotes abaixo de `(cmd/[a-zA-Z0-9_-]+)` ficam em `internal/`[.] Setas sólidas representam imports diretos entre pacotes Go[.]")
 )
 
+var markdown = parser.New()
+
 func readDiagram(data []byte) ([]claim, *Gap) {
 	if !utf8.Valid(data) {
 		return nil, diagramGap("invalid_document", 0, "The architecture overview is not valid UTF-8.")
 	}
-	lines := strings.Split(string(data), "\n")
+	doc := markdown.Parse(data)
 	var selected diagram
-	for i := 0; i < len(lines); i++ {
-		if strings.HasPrefix(strings.TrimSpace(lines[i]), "<!--") {
-			i = endComment(lines, i)
-			continue
-		}
-		fence, info := openingFence(lines[i])
-		if fence == "" {
-			continue
-		}
-		start := i + 1
-		i = closingFence(lines, start, fence)
-		if info != "mermaid" {
-			continue
-		}
-		legend, ambiguous := importTitle(lines[start:i])
+	for _, block := range mermaidBlocks(doc, data) {
+		lines := strings.Split(block.Value.Str(data), "\n")
+		legend, ambiguous := importTitle(lines)
 		if legend == nil {
 			continue
 		}
-		if ambiguous || selected.lines != nil {
-			return nil, diagramGap("ambiguous_diagram", start, "Keep a single titled Go import diagram.")
+		// Keep the physical line in the original file even after other fences.
+		segments := block.Value.Segments()
+		start := bytes.Count(data[:segments[0].Start], []byte("\n")) + 1
+		if ambiguous || selected.lines != nil || block.Parent() != doc {
+			return nil, diagramGap("ambiguous_diagram", start-1, "Keep a single titled Go import diagram at the top level.")
 		}
-		if i == len(lines) {
-			return nil, diagramGap("unclosed_diagram", start, "Close the Go import diagram fence.")
+		if segments[len(segments)-1].Stop >= len(data) {
+			return nil, diagramGap("unclosed_diagram", start-1, "Close the Go import diagram fence.")
 		}
-		pkg, cmd, ok := packageMapping(lines[i+1:], legend)
+		pkg, cmd, ok := packageMapping(block.NextSibling(), data, legend)
 		if !ok {
-			return nil, diagramGap("unknown_mapping", i+1, "The Go diagram needs its explicit package and solid-arrow legend.")
+			return nil, diagramGap("unknown_mapping", start-1, "Use one unambiguous package and solid-arrow legend after the diagram.")
 		}
-		selected = diagram{lines: lines[start:i], start: start + 1, public: pkg, command: cmd}
+		selected = diagram{lines: lines, start: start, public: pkg, command: cmd}
 	}
 	if selected.lines == nil {
 		return nil, diagramGap("no_diagram", 0, "No supported Go imports diagram in the overview.")
@@ -77,40 +74,19 @@ func readDiagram(data []byte) ([]claim, *Gap) {
 	return selected.claims()
 }
 
-func endComment(lines []string, start int) int {
-	for i := start; i < len(lines); i++ {
-		if strings.Contains(lines[i], "-->") {
-			return i
+// Include nested blocks in the ambiguity check without treating quoted
+// examples as the authoritative diagram.
+func mermaidBlocks(doc ast.Node, data []byte) []*ast.CodeBlock {
+	var blocks []*ast.CodeBlock
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if block, ok := n.(*ast.CodeBlock); entering && ok && block.CodeBlockKind == ast.CodeBlockKindFenced {
+			if language, _ := block.Language(data); language == "mermaid" {
+				blocks = append(blocks, block)
+			}
 		}
-	}
-	return len(lines)
-}
-
-func indentedCode(line string) bool {
-	return strings.HasPrefix(line, "    ") || strings.HasPrefix(strings.TrimLeft(line, " "), "\t")
-}
-
-// Skip other fenced blocks, including a longer fence around an example.
-func openingFence(line string) (string, string) {
-	if indentedCode(line) {
-		return "", ""
-	}
-	line = strings.TrimSpace(line)
-	if !strings.HasPrefix(line, "```") && !strings.HasPrefix(line, "~~~") {
-		return "", ""
-	}
-	rest := strings.TrimLeft(line, line[:1])
-	return line[:len(line)-len(rest)], strings.TrimSpace(rest)
-}
-
-func closingFence(lines []string, start int, fence string) int {
-	for i := start; i < len(lines); i++ {
-		line := strings.TrimSpace(lines[i])
-		if !indentedCode(lines[i]) && strings.HasPrefix(line, fence) && strings.Trim(line, fence[:1]) == "" {
-			return i
-		}
-	}
-	return len(lines)
+		return ast.WalkContinue, nil
+	})
+	return blocks
 }
 
 func importTitle(lines []string) (*regexp.Regexp, bool) {
@@ -131,16 +107,25 @@ func importTitle(lines []string) (*regexp.Regexp, bool) {
 	return legend, titles > 1
 }
 
-func packageMapping(lines []string, legend *regexp.Regexp) (string, string, bool) {
-	for _, line := range lines {
-		if line = strings.TrimSpace(line); line != "" {
-			if parts := legend.FindStringSubmatch(line); parts != nil && len(parts[1]) <= 128 && len(parts[2]) <= 128 {
-				return parts[1], parts[2], true
-			}
+func packageMapping(node ast.Node, data []byte, legend *regexp.Regexp) (string, string, bool) {
+	var prose strings.Builder
+	for ; node != nil; node = node.NextSibling() {
+		paragraph, ok := node.(*ast.Paragraph)
+		if !ok {
 			break
 		}
+		for _, seg := range paragraph.Source() {
+			prose.Write(seg.Bytes(data))
+			prose.WriteByte(' ')
+		}
 	}
-	return "", "", false
+	text := strings.Join(strings.Fields(prose.String()), " ")
+	parts := legend.FindStringSubmatch(text)
+	mappings := strings.Count(text, "`pkg` stands for ") + strings.Count(text, "`pkg` representa ")
+	if parts == nil || mappings != 1 || len(parts[1]) > 128 || len(parts[2]) > 128 {
+		return "", "", false
+	}
+	return parts[1], parts[2], true
 }
 
 const nodeID = `[A-Za-z][A-Za-z0-9_]{0,63}`

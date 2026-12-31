@@ -21,6 +21,9 @@ func TestDiagramSelection(t *testing.T) {
 		{"other charts", unrelated, "no_diagram"},
 		{"fenced example", quoted, "no_diagram"},
 		{"hidden example", "<!--\n" + demo + "-->\n", "no_diagram"},
+		{"literal example", "<pre>\n" + demo + "</pre>\n", "no_diagram"},
+		{"indented comment", demo + "\n    <!--\n\n" + demo, "ambiguous_diagram"},
+		{"additional quoted diagram", demo + "\n> " + strings.ReplaceAll(demo, "\n", "\n> "), "ambiguous_diagram"},
 		{"indented example", "    " + strings.ReplaceAll(demo, "\n", "\n    "), "no_diagram"},
 		{"duplicate blocks", demo + demo, "ambiguous_diagram"},
 		{"two titles", overviewWith("accTitle: Other\n" + simple), "ambiguous_diagram"},
@@ -74,4 +77,17 @@ func FuzzReadDiagram(f *testing.F) {
 			}
 		}
 	})
+}
+func TestConflictingLegends(t *testing.T) {
+	page := overviewWith(simple)
+	other := strings.Replace(legend, "pkg/orders", "pkg/alternative", 1)
+	for _, sep := range []string{" ", "\n", "\n\n"} {
+		for _, pair := range [][2]string{{legend, other}, {other, legend}} {
+			data := strings.Replace(page, legend, strings.Join(pair[:], sep), 1)
+			edges, gap := readDiagram([]byte(data))
+			if len(edges) > 0 || gap == nil || gap.Code != "unknown_mapping" {
+				t.Fatalf("contradictory legends separated by %q: got %v, %+v", sep, edges, gap)
+			}
+		}
+	}
 }

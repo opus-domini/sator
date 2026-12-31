@@ -97,6 +97,8 @@ linters:
             - "**/internal/check/**"
           allow:
             - $gostd
+            - github.com/yuin/goldmark/v2/ast
+            - github.com/yuin/goldmark/v2/parser
             - golang.org/x/mod/modfile
             - golang.org/x/mod/module
             - github.com/opus-domini/sator/internal/safefs

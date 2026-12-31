@@ -69,7 +69,7 @@ A completed review always prints its report, including on exit 1. Inspect the ov
 
 ### Go direct imports
 
-`go.direct-import` reads a single Mermaid `flowchart TB` in `docs/architecture/overview.md` titled `Go imports` or `Dependências em Go`. Keep the starter's package legend immediately after the fence. It identifies `cmd/<name>`, the package represented by `pkg` and the meaning of solid arrows. Other short labels such as `storage/sqlite` resolve under `internal/`. Use the starter's quoted node declarations and one plain `SOURCE --> TARGET` arrow per line. Node IDs may change and declarations may follow their uses.
+`go.direct-import` reads a single top-level Mermaid `flowchart TB` in `docs/architecture/overview.md` titled `Go imports` or `Dependências em Go`. Keep one unambiguous starter package legend immediately after the fence. It identifies `cmd/<name>`, the package represented by `pkg` and the meaning of solid arrows. Other short labels such as `storage/sqlite` resolve under `internal/`. Use the starter's quoted node declarations and one plain `SOURCE --> TARGET` arrow per line. Node IDs may change and declarations may follow their uses.
 
 For each arrow, Sator looks for an exact import of the target in the source directory. The finding's `from` and `to` are resolved package directories. The check considers all build variants together, including platform-specific files. It excludes tests, filenames beginning with a dot or underscore, dashed wiring and undocumented imports. It does not resolve dependencies, check whether the target builds or prove runtime reachability. A missing diagram gives no coverage. Unrecognized syntax in a selected diagram, a missing source package, a nested source module or unparseable source leaves a gap.
 
