@@ -13,6 +13,8 @@
 
 Use as skills do Faber em `.agents/skills/` e siga `specs/README.md` para registrar mudanças. Rode `faber check` para verificar o fluxo e os testes nativos para verificar a aplicação.
 
+Ao mover código entre pacotes, revise `docs/architecture/overview.md`. Se o Sator estiver disponível, `sator check --only go.direct-import` ajuda a conferir as setas. Nunca adicione um import só para satisfazer o desenho.
+
 ## Estrutura e Fronteiras Arquiteturais
 
 As fronteiras abaixo são impostas mecanicamente por `depguard` em `.golangci.yml`:
@@ -78,6 +80,8 @@ As fronteiras abaixo são impostas mecanicamente por `depguard` em `.golangci.ym
 ## Engineering workflow
 
 Use the Faber skills in `.agents/skills/` and follow `specs/README.md` for change records. Run `faber check` for the workflow and the native tests for application behavior.
+
+When moving code between packages, review `docs/architecture/overview.md`. If Sator is available, `sator check --only go.direct-import` can verify the arrows. Never add an import just to satisfy the drawing.
 
 ## Architecture & Enforced Boundaries
 

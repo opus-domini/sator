@@ -1043,7 +1043,22 @@ func TestStarterWorkflowOwnership(t *testing.T) {
 					t.Errorf("Sator template owns workflow file %s", file.Path)
 				}
 				text := string(file.Content)
+				if (stack != spec.StackGo || !strings.HasSuffix(file.Path, ".md")) && strings.Contains(strings.ToLower(text), "sator check") {
+					t.Errorf("%s/%s %s uses the Go review outside Go guides", stack, lang, file.Path)
+				}
+				if stack == spec.StackGo && file.Path == "docs/architecture/overview.md" {
+					limit := "omitted imports"
+					if lang == "pt-BR" {
+						limit = "imports omitidos"
+					}
+					if !strings.Contains(text, "sator check --only go.direct-import") || !strings.Contains(text, limit) {
+						t.Errorf("%s overview omits the optional review or its scope", lang)
+					}
+				}
 				if file.Path == "AGENTS.md" || file.Path == "README.md" {
+					if stack == spec.StackGo && !strings.Contains(text, "sator check") {
+						t.Errorf("%s/%s %s omits the optional review", stack, lang, file.Path)
+					}
 					if !strings.Contains(text, "faber check") || !strings.Contains(text, "specs/README.md") {
 						t.Errorf("%s/%s %s omits the installed workflow", stack, lang, file.Path)
 					}

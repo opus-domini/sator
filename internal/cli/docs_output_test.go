@@ -325,6 +325,39 @@ func TestDocumentedWorkflow(t *testing.T) {
 		checkDocumentedUpgrade(t, ordersDir, raw)
 	})
 
+	t.Run("Adopt a map in an existing module", func(t *testing.T) {
+		overview := extractFencedAfter(t, repo, "docs/guides/day-two.md", "~~~mermaid")
+		t.Setenv("PATH", "")
+		t.Chdir(t.TempDir())
+		for path, content := range map[string]string{
+			"go.mod":             "module example.org/orders\n",
+			"cmd/orders/main.go": "package main\nimport \"example.org/orders/pkg/orders\"\nfunc main() { println(orders.Name) }\n",
+			"pkg/orders/name.go": "package orders\nconst Name = \"orders\"\n",
+			overviewPath:         overview,
+		} {
+			if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		args := []string{"check", "--only", "go.direct-import", "--json"}
+		report, _ := checkJSON(t, exitOK, args...)
+		if len(report.Checks) != 1 || report.Checks[0].Checked != 1 {
+			t.Fatalf("expected one verified arrow: %+v", report)
+		}
+		reversed := strings.Replace(overview, "CMD --> PKG", "PKG --> CMD", 1)
+		if err := os.WriteFile(overviewPath, []byte(reversed), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		bad, _ := checkJSON(t, exitGeneric, args...)
+		findings := bad.Checks[0].Findings
+		if len(findings) != 1 || findings[0].From != "pkg/orders" || findings[0].To != "cmd/orders" {
+			t.Fatalf("expected the reversed arrow to be reported: %+v", bad)
+		}
+	})
+
 	t.Run("version JSON contract", func(t *testing.T) {
 		got, stderr := runCLIForDoc(t, exitOK, "version", "--json")
 		if stderr != "" {

@@ -92,7 +92,7 @@ Prove the boundary works: add `import "net/http"` and `var _ = http.MethodGet` i
 
 ### Full CLI + HTTP + SQLite reference example
 
-Want to see the same rule wired end-to-end through a `flags.Reader` port, a SQLite adapter, a Cobra `flag` subcommand, and `/api/v1/flags/{key}`? Sator ships a complete executable example at [`examples/flag-service/`](https://github.com/opus-domini/sator/tree/main/examples/flag-service) (run `make example` in a Sator checkout to inspect it, or `make test-example` to verify all three mutation controls fail).
+The [complete example](https://github.com/opus-domini/sator/tree/main/examples/flag-service) wires the rule through a `flags.Reader` port, a SQLite adapter, a Cobra `flag` subcommand and `/api/v1/flags/{key}`. Run `make example` in a Sator checkout to inspect it. Run `make test-example` to verify that the tests catch an inclusive deadline, a renamed JSON key, an HTTP dependency in the domain and the two map mistakes below.
 
 | Key | CLI (`flag <key> --json`) | HTTP (`GET /api/v1/flags/{key}`) |
 |---|---|---|
@@ -100,6 +100,23 @@ Want to see the same rule wired end-to-end through a `flags.Reader` port, a SQLi
 | `expired` or `disabled` | Exit 0, `active: false` | `200`, same decision |
 | `unknown` | Exit 1, `flag not found` | `404` |
 | Existing DB missing the table | Exit 1, `lookup failed` | `500` |
+
+### Review the feature imports
+
+The full example adds three direct imports of `internal/flags`. The seven original arrows can still pass because the diagram says nothing about this new package. Inspect the imports of `internal/cli`, `internal/api` and `internal/storage/sqlite`. The first two call the domain logic. The adapter uses its types and errors.
+
+In the full example, `make example` already inserts these lines in the Go diagram in `docs/architecture/overview.md` before the first `classDef`. If you wired the feature yourself, add only the relationships your code uses.
+
+```text
+  FLAGS("flags"):::core
+  CLI --> FLAGS
+  API --> FLAGS
+  ADAPTER --> FLAGS
+```
+
+In the generated example directory, run `sator check --only go.direct-import`. Expect ten checked arrows. Reverse `API --> FLAGS` and repeat. The review now points to that line because the domain does not import the HTTP package. Restore the arrow. Move the overview aside and repeat once more. The review exits 1 for missing coverage even though `sator check --only go.toolchain` still passes. Restore the page.
+
+Use the [Day-2 guide](day-two.md) to adapt this review to an existing module. The service's own tests, lint and build remain independent of Sator.
 
 ## TypeScript (preview): add `src/flags` in your service
 

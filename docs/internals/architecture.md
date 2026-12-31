@@ -88,6 +88,8 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Every pinned toolchain, CI action and starter version is listed once, stays in sync across copies and is never hardcoded in living prose | `TestEveryWrittenVersionIsListed`, `TestCopiesOfAVersionAgree` and `TestDocsNameNoPinnedVersion` (`internal/versions`) |
 | `THIRD_PARTY_NOTICES` matches every Go module linked into the `sator` binary | `TestNoticesCoverWhatTheBinaryLinks` (`internal/versions`) |
 
-In addition to Go tests, `make ci-full` executes `scripts/test-install.sh` (installer checksum and tamper protection), `scripts/test-generated.sh` (clean `env -i` Go, embedded web and TypeScript verification plus `faber adr check 0001`, `faber docs init`, `faber docs check` and 7 negative controls), `examples/flag-service/run.sh` (the `flags-boundary` YAML rule and 3 Go mutations) and `examples/pulse-service/run.sh` (the TypeScript expiry boundary and Oxlint domain rule mutations).
+In addition to Go tests, `make ci-full` exercises the installer checksum and tamper checks in `scripts/test-install.sh`. The generated projects run under `env -i` in `scripts/test-generated.sh`, including Go, embedded web and TypeScript verification, `faber adr check 0001`, `faber docs init`, `faber docs check` and negative controls.
+
+The [feature guide](../guides/first-feature.md) supplies the new import arrows for `examples/flag-service/run.sh`. That lesson exercises a reversed import and a missing diagram alongside the deadline, JSON key and `flags-boundary` mutations. The TypeScript lesson in `examples/pulse-service/run.sh` tests the expiry boundary and Oxlint domain rule.
 
 **Next:** [Releasing and verification](releasing.md) · [Architecture decisions](adr/)

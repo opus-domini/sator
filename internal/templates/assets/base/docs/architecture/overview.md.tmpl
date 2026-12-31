@@ -86,6 +86,8 @@ flowchart TB
 [[if .DocsIsPTBR -]]
 `pkg` representa `pkg/[[.PackageName]]`. Os demais pacotes abaixo de `cmd/[[.Name]]` ficam em `internal/`. Setas sólidas representam imports diretos entre pacotes Go.[[- if and .HasStorage (or .Daemon .HasHTTP (not .CLI))]] Setas tracejadas (`abre`) marcam os composition roots que inicializam o adapter concreto [[.StorageDisplayName]] (que implementa `health.Pinger`).[[- end]] O pacote `internal/contract` (`TestDocsSidebar`) valida `docs/` fora do grafo de runtime, sem importar pacotes da aplicação.
 
+Após mover uma responsabilidade entre pacotes, você pode rodar `sator check --only go.direct-import` na raiz do módulo. A revisão é opcional. Ela confere as setas sólidas com o código fora dos testes. Um resultado limpo não detecta imports omitidos no mapa. Decida quais relações novas merecem uma seta e use `make lint` para verificar as fronteiras.
+
 ## Fronteiras Verificadas em Lint (`depguard`)
 
 | Regra | Escopo | Garantia mecânica e motivo |
@@ -137,6 +139,8 @@ Os ativos do plugin Quickshell `[[.OmarchyPluginID]]` (`manifest.json`, `Service
 [[- end]]
 [[else -]]
 `pkg` stands for `pkg/[[.PackageName]]`. Other packages below `cmd/[[.Name]]` live under `internal/`. Solid arrows represent direct Go package imports.[[- if and .HasStorage (or .Daemon .HasHTTP (not .CLI))]] Dashed arrows (`opens`) mark the composition roots that initialize the concrete [[.StorageDisplayName]] adapter (implementing `health.Pinger`).[[- end]] The `internal/contract` package (`TestDocsSidebar`) verifies `docs/` out of band without importing application packages.
+
+After moving a responsibility between packages, you can run `sator check --only go.direct-import` at the module root. This optional review checks solid arrows against non-test source. A clean result says nothing about omitted imports. Decide which new relationships deserve an arrow and use `make lint` to enforce boundaries.
 
 ## Lint-Enforced Boundaries (`depguard`)
 

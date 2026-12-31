@@ -42,6 +42,31 @@ awk 'NR==FNR { rule = rule $0 ORS; next }
 	END { if (inserted != 1) exit 1 }
 ' "$work/rule.yml" .golangci.yml > "$work/lint.yml"
 mv "$work/lint.yml" .golangci.yml
+
+# Apply the guide's import map to the full example, then review it offline.
+overview=docs/architecture/overview.md
+awk '
+	/^### Review the feature imports$/ { section=1; next }
+	section && /^```text$/ { copying=1; next }
+	copying && /^```$/ { closed=1; exit }
+	copying { print }
+	END { if (!closed) { print "Missing feature map in the guide" > "/dev/stderr"; exit 1 } }
+' "$example/../../docs/guides/first-feature.md" > "$work/arrows"
+for caller in CLI API ADAPTER; do
+	grep -Fxq "  $caller --> FLAGS" "$work/arrows" || { echo "Missing $caller --> FLAGS in the feature guide" >&2; exit 1; }
+done
+awk 'NR==FNR { arrows = arrows $0 ORS; next }
+	/^  classDef entry / { print arrows; inserted++ }
+	{ print }
+	END { if (inserted != 1) exit 1 }
+' "$work/arrows" "$overview" > "$work/extended.md"
+mv "$work/extended.md" "$overview"
+review_imports() {
+	env -i PATH="" "$binary" check --only go.direct-import
+}
+review_imports | tee "$work/clean.log"
+grep -Fxq '  go.direct-import · clean · 10 checked · 0 findings' "$work/clean.log"
+
 make tidy ci-fast
 ./scripts/go-test-nonempty.sh TestExpiry -count=1 -run '^TestExpiry$' ./internal/flags
 ./scripts/go-test-nonempty.sh TestFlagDecisions -count=1 -run '^TestFlagDecisions$' ./internal/cli
@@ -49,6 +74,24 @@ make tidy ci-fast
 ./scripts/go-test-nonempty.sh TestFlagService -count=1 -run '^TestFlagService$' ./internal/cli
 
 if [[ "$mode" == test ]]; then
+	cp "$overview" "$work/original.md"
+	sed 's/API --> FLAGS/FLAGS --> API/' "$work/original.md" > "$overview"
+	status=0
+	review_imports > "$work/reversed.log" || status=$?
+	[[ $status == 1 ]]
+	grep -Fxq '  go.direct-import · findings · 10 checked · 1 finding' "$work/reversed.log"
+	line="$(grep -Fn 'FLAGS --> API' "$overview" | cut -d: -f1)"
+	grep -F "$overview:$line  No direct import of internal/api in internal/flags" "$work/reversed.log"
+	mv "$overview" "$work/reversed.md"
+	status=0
+	review_imports > "$work/missing.log" || status=$?
+	[[ $status == 1 ]]
+	grep -Fx '  go.direct-import · no coverage · 0 checked · 0 findings' "$work/missing.log"
+	grep -Fq 'No architecture overview to check.' "$work/missing.log"
+	env -i PATH="" "$binary" check --only go.toolchain
+	mv "$work/original.md" "$overview"
+	review_imports | cmp "$work/clean.log" -
+
 	# Equality is the only instant that distinguishes these two policies.
 	cp internal/flags/flags.go "$work/strict.go"
 	sed 's/now.Before(\*f.ExpiresAt)/!now.After(*f.ExpiresAt)/' "$work/strict.go" > internal/flags/flags.go

@@ -35,6 +35,27 @@ example.com/orders · clean
 
 Try moving the overview out of the way in the scratch copy. The selected command now exits 1 with no coverage. Restore the file and it passes again. For a Go upgrade, use `sator check ./orders --only go.toolchain`. Run the two commands separately if you require evidence from both.
 
+### Adopt a map in an existing module
+
+Start small. Pick a dependency you expect to keep after a refactor. Suppose `cmd/orders/main.go` imports `example.org/orders/pkg/orders` in the module `example.org/orders`. Copy the entire block below into `docs/architecture/overview.md`, including the legend after the diagram. Keep any other sections of your page.
+
+```markdown
+~~~mermaid
+flowchart TB
+  accTitle: Go imports
+  accDescr: The orders command imports its public package.
+  CMD(["cmd/orders"])
+  PKG("pkg")
+  CMD --> PKG
+~~~
+
+`pkg` stands for `pkg/orders`. Other packages below `cmd/orders` live under `internal/`. Solid arrows represent direct Go package imports.
+```
+
+Adapt the command label and both paths in the legend to your module. Leave `pkg` as the short label. From the module root run `sator check --only go.direct-import`. For the example above, expect one checked arrow. Reversing it to `PKG --> CMD` should report a missing import. Restore the arrow after the experiment.
+
+You can start with an existing `go.mod` and Go source. No generation history, Faber files or `mise.toml` are needed. If your layout does not fit the [supported mapping](../reference/cli.md#sator-check), keep your existing diagram and use the checks that apply to your project.
+
 ## Ownership boundaries
 
 ```mermaid

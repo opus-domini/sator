@@ -18,8 +18,10 @@ Starting from a fresh `sator new flag-service --cli --api --storage` scaffold, `
 # Build a disposable working copy under .work/tmp/ and keep it to explore
 make example
 
-# Run the full verification + 3 deliberate mutations (deadline, JSON key, illegal net/http import)
+# Verify the service, three application mutations and two map mistakes
 make test-example
 ```
 
-In `test` mode, `make test-example` verifies that `make tidy ci-fast` passes, then injects three broken mutations — changing exclusive expiry `<` to `<=`, renaming JSON `"active"` to `"Active"`, and importing `net/http` inside `internal/flags` — and requires every mutation to fail for its exact expected reason before cleaning up `.work/tmp/`.
+The harness inserts the three new import arrows from the [feature guide](../../docs/guides/first-feature.md) into the generated overview. From the directory printed by `make example`, run `sator check --only go.direct-import` to verify all ten arrows. The service itself needs neither Sator nor Faber for `make ci-fast`.
+
+In test mode the harness reverses the HTTP arrow, removes the overview with a working toolchain pin, then restores the original report. It also changes exclusive expiry `<` to `<=`, renames JSON `"active"` to `"Active"` and imports `net/http` inside `internal/flags`. Every mutation must fail for its expected reason before the harness removes the disposable service.
