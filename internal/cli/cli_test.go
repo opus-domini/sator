@@ -127,6 +127,50 @@ func TestCLIUsageExitCodesAndCompletion(t *testing.T) {
 	}
 }
 
+func TestCLIModuleCollision(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "orders")
+	t.Run("no Faber required", func(t *testing.T) {
+		t.Setenv("PATH", "")
+		args := []string{"new", "orders", "--module", "net", "--dir", root, "--api", "--json"}
+		for _, flags := range [][]string{args, append(args, "--dry-run")} {
+			out, stderr := runCLIForDoc(t, exitUsage, flags...)
+			var env cliErrorEnvelope
+			if err := json.Unmarshal([]byte(out), &env); err != nil || stderr != "" ||
+				env.OK || env.Error.Code != "usage_error" || env.Error.ExitCode != exitUsage ||
+				!strings.Contains(env.Error.Message, `"net"`) || !strings.Contains(env.Error.Message, "--module example.com/orders") {
+				t.Fatalf("expected actionable usage error, got %q and %q", out, stderr)
+			}
+			if _, err := os.Lstat(root); !os.IsNotExist(err) {
+				t.Fatalf("target created or inaccessible: %v", err)
+			}
+		}
+	})
+	t.Run("force preserves existing files", func(t *testing.T) {
+		target := t.TempDir()
+		keep := filepath.Join(target, "README.md")
+		if err := os.WriteFile(keep, []byte("keep"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("SATOR_MODULE_PREFIX", "github.com")
+		out, stderr := runCLIForDoc(t, exitUsage, "new", "jackc", "--dir", target, "--storage=postgres", "--force")
+		if out != "" || !strings.Contains(stderr, `"github.com/jackc"`) ||
+			!strings.Contains(stderr, `"github.com/jackc/pgx/v5/pgxpool"`) ||
+			!strings.Contains(stderr, "--module example.com/jackc") {
+			t.Fatalf("expected driver conflict, got %q and %q", out, stderr)
+		}
+		files, err := os.ReadDir(target)
+		if err != nil || len(files) != 1 {
+			t.Fatalf("unexpected target contents: %v, %v", files, err)
+		}
+		if content, err := os.ReadFile(keep); err != nil || string(content) != "keep" {
+			t.Fatalf("existing file changed: %q, %v", content, err)
+		}
+	})
+	runCLIForDoc(t, exitOK, "new", "orders", "--module", "example.com/orders", "--api", "--dir", root)
+	t.Setenv("PATH", "")
+	checkJSON(t, exitOK, "check", root, "--exact", "internal/api", "--json")
+}
+
 func TestCLINewUsesEnvPrefixAndAuthor(t *testing.T) {
 	t.Setenv("SATOR_MODULE_PREFIX", "github.com/my-org/")
 	t.Setenv("SATOR_AUTHOR", "Acme Platform")

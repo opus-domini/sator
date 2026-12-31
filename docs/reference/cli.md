@@ -194,6 +194,12 @@ sator new [name] [flags]
 | `--docs-lang <tag>` | Resolved via [Languages](#languages) | BCP-47 language for living documentation (`docs/`). |
 | `--specs-lang <tag>` | Resolved via [Languages](#languages) | BCP-47 language for Faber specs (`specs/`). |
 
+### Choosing a Go module path
+
+Use a distinct path such as `sator new orders --api --module example.com/orders`. The optional import review treats the module path and its slash-separated children as local. If that would include an external import used by the selected starter, both `--dry-run` and creation exit with code `64` before the Faber probe or any writes. An explicit `--module` overrides `SATOR_MODULE_PREFIX`.
+
+For example, `--module net --api` overlaps the standard library and `--module github.com/jackc --storage=postgres` overlaps a driver. These choices can compile with Go. Sator rejects them to keep the initial diagram accurate. `netbox` works with the API and `net` works in the minimal starter. Imports used only in tests have no effect. See [the generation decision](../internals/adr/0007-classify-starter-imports.md).
+
 ### Go capability flags
 
 TypeScript already includes HTTP and rejects all Go-only flags (`--module`, `--go-version`, `--cli`, `--api`, `--storage`, `--web`, `--daemon`, `--omarchy`) with exit code `64`.

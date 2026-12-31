@@ -7,7 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"io/fs"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -237,8 +240,47 @@ func RenderProject(cfg spec.ProjectConfig) ([]File, error) {
 		files = append(files, rendered)
 	}
 
+	if cfg.Stack == spec.StackGo {
+		if err := validateGoImports(cfg, files); err != nil {
+			return nil, err
+		}
+	}
 	sortFiles(files)
 	return files, nil
+}
+
+// Only the generator knows the complete set of packages it is about to write.
+// A path under the module that does not belong to that set would make an
+// external import appear local in the starter's exact review.
+func validateGoImports(cfg spec.ProjectConfig, files []File) error {
+	local := make(map[string]bool)
+	var sources []File
+	for _, f := range files {
+		if strings.HasSuffix(f.Path, ".go") && !strings.HasSuffix(f.Path, "_test.go") {
+			local[path.Join(cfg.Module, path.Dir(f.Path))] = true
+			sources = append(sources, f)
+		}
+	}
+
+	for _, f := range sources {
+		src, err := parser.ParseFile(token.NewFileSet(), f.Path, f.Content, parser.ImportsOnly)
+		if err != nil {
+			return fmt.Errorf("parse imports in %s: %w", f.Path, err)
+		}
+		for _, imp := range src.Imports {
+			name, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				return fmt.Errorf("decode import in %s: %w", f.Path, err)
+			}
+			if local[name] {
+				continue
+			}
+			if err := cfg.ValidateExternalImport(name); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func renderEntry(e entry, cfg spec.ProjectConfig, data templateData) (File, error) {

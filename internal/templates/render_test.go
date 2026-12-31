@@ -15,6 +15,39 @@ import (
 	"github.com/opus-domini/sator/internal/templates"
 )
 
+func TestRenderProjectModuleCollisions(t *testing.T) {
+	for _, tc := range []struct {
+		module   string
+		api      bool
+		storage  spec.StorageKind
+		conflict string
+	}{
+		{"time", false, spec.StorageNone, "time"},
+		{"net", true, spec.StorageNone, "net"},
+		{"net/http", true, spec.StorageNone, "net/http"},
+		{"github.com/jackc", false, spec.StoragePostgres, "github.com/jackc/pgx/v5/pgxpool"},
+		{"modernc.org/sqlite", false, spec.StorageSQLite, "modernc.org/sqlite"},
+		{"net", false, spec.StorageNone, ""},
+		{"netbox", true, spec.StorageNone, ""},
+		{"testing", true, spec.StorageSQLite, ""},
+		{"github.com/jackc", true, spec.StorageMySQL, ""},
+		{"github.com/jackc-tools", false, spec.StoragePostgres, ""},
+	} {
+		cfg := spec.Default("orders")
+		cfg.Module, cfg.API, cfg.Storage = tc.module, tc.api, tc.storage
+		files, err := templates.RenderProject(cfg)
+		if tc.conflict == "" {
+			if err != nil || len(files) == 0 {
+				t.Errorf("module %q with %s: files=%d, err=%v", tc.module, tc.storage, len(files), err)
+			}
+			continue
+		}
+		if len(files) != 0 || err == nil || !strings.Contains(err.Error(), strconv.Quote(tc.conflict)) {
+			t.Errorf("module %q: expected conflict with %q, got %d files and %v", tc.module, tc.conflict, len(files), err)
+		}
+	}
+}
+
 func TestRenderProjectBase(t *testing.T) {
 	cfg := spec.Default("acme-core")
 	files, err := templates.RenderProject(cfg)
