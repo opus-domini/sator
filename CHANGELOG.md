@@ -2,10 +2,17 @@
 
 ## [0.0.5](https://github.com/opus-domini/sator/compare/v0.0.4...v0.0.5) (2026-12-31)
 
+Run `sator check` in an existing Go module after a refactor or a Go upgrade. It reads local files offline, reports the evidence it checked and leaves the project untouched. The [Day-2 guide](https://opus-domini.github.io/sator/#/guides/day-two) shows how to start with one arrow.
 
 ### Features
 
-* check Go import maps and toolchain pins after scaffolding ([#26](https://github.com/opus-domini/sator/issues/26)) ([735d660](https://github.com/opus-domini/sator/commit/735d660f9638da0a7b2ce4cc99a2d3e517742ff3))
+- **Review documented Go imports.** Compare solid arrows in `docs/architecture/overview.md` with direct imports in non-test Go files. Use `sator check --only go.direct-import` to require architecture evidence. A combined check can pass on the Go pin alone ([#26](https://github.com/opus-domini/sator/pull/26)).
+- **Catch outdated Go pins.** Compare an exact `[tools].go` version in `mise.toml` with the minimum in `go.mod`. Use `--json` to see findings and gaps for each check ([#26](https://github.com/opus-domini/sator/pull/26)).
+
+### Bug Fixes
+
+- **Go starters.** Import rules now distinguish package trees from similarly named siblings, cover public metadata and check generated Go files in the active build. Embedded web builds keep generated assets out of Git ([#26](https://github.com/opus-domini/sator/pull/26)).
+- **Standalone TypeScript starters.** Oxlint now checks protected domain files for nonlocal imports, including type queries, re-exports and dynamic imports. The rule ships with the generated service ([#26](https://github.com/opus-domini/sator/pull/26)).
 
 ## [0.0.4](https://github.com/opus-domini/sator/compare/v0.0.3...v0.0.4) (2026-12-18)
 
