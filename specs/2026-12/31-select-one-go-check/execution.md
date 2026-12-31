@@ -1,0 +1,55 @@
+<!-- faber:execution v8 en -->
+
+# Execution — select one go check
+
+- **Requirements** [requirements.md](requirements.md)
+- **Plan** [plan.md](plan.md)
+
+<!-- faber:baseline
+     requirements.md sha256:844b0f9602dc7a8279e9de24f3252ea102c7939aac9951001fda45581b32107a
+     plan.md sha256:3c37069eb698ffa43f047001926c7be67defef11c57221c148b56035aecc64b9 -->
+
+## 1. Progress
+
+<!-- Faber computes this section from the plan and section 2. -->
+
+| Milestone | Done | Open |
+| --- | ---: | --- |
+| M01: Expose and verify a focused review | 6 of 6 | — |
+| M02: Apply the review to Sator itself | 0 of 5 | M02.TASK01, M02.TASK02, M02.VAL01, M02.VAL02, M02.CLOSE01 |
+| FINAL: Final Validation | 0 of 2 | FINAL01, FINAL02 |
+
+### M01: Expose and verify a focused review
+
+- [x] M01.TASK01: Add selection in `internal/check` and `internal/cli` with independent mutation tests · [EV-001](#ev-001)
+- [x] M01.TASK02 (IMP-01): Update command help, README, Day 2 guide, CLI reference and proof table · [EV-001](#ev-001)
+- [x] M01.VAL01 (AC-01): Run `make test-short` on a missing, retitled, broken, stale and restored map · [EV-001](#ev-001)
+- [x] M01.VAL02 (AC-02): Run `make ci-fast` on JSON errors, flags, exact IDs and default coverage · [EV-001](#ev-001)
+- [x] M01.VAL03 (AC-03): Observe opens for each selection and run with missing tools and broken inputs · [EV-001](#ev-001)
+- [x] M01.CLOSE01: `make ci-fast`, `make test-portal` and `git diff --check` pass · [EV-001](#ev-001)
+
+### M02: Apply the review to Sator itself
+
+- [ ] M02.TASK01 (IMP-03): Replace the chart with `docs/architecture/overview.md` and update navigation
+- [ ] M02.TASK02 (IMP-02): Wire Makefile, `AGENTS.md` and `scripts/test-generated.sh` to the current binary
+- [ ] M02.VAL01 (AC-04): Compare the map to `go list` and mutate a disposable copy in `make self-check`
+- [ ] M02.VAL02 (AC-03, AC-04): Run `make test-generated` and verify native builds remain independent
+- [ ] M02.CLOSE01: `make ci-fast`, `make test-portal` and `git diff --check` pass
+
+### FINAL: Final Validation
+
+- [ ] FINAL01: Run `make ci-full` and recheck isolated reads on the integrated binary
+- [ ] FINAL02: Verify the rendered guide, import map and CLI reference against working commands
+
+## 2. Evidence
+
+### EV-001
+
+**Require evidence from a single named check without reading unrelated inputs**
+
+- **Recorded** 2026-12-31 on e37d47e, uncommitted
+- **Done** M01.TASK01, M01.TASK02
+- **Passed** M01.VAL01: `TestCheckOnly` initially failed with exit 64. `make test-short` now passes the generated API and storage exercise. A stale arrow yields findings, a broken target yields incomplete, and a removed or retitled diagram gives no coverage. Restoring the map reproduced the original clean report even with malformed TOML.
+- **Passed** M01.VAL02: `make ci-fast` passed, including the default combined matrix, both exact IDs, completions and all usage errors. The missing value in `check --only --json` initially swallowed the JSON flag. It now returns one usage envelope with exit 64. A valid pin can still satisfy the general review when the diagram is absent.
+- **Passed** M01.VAL03: Observed actual file opens with inotify on an isolated starter and empty PATH. The toolchain selection opened the root, go.mod and mise.toml only. The import selection opened the module, overview and relevant production sources without opening mise.toml. Separate malformed-input controls did not affect the other check.
+- **Passed** M01.CLOSE01: `make ci-fast` passed with 88.6% coverage and no lint issues after extracting the module reader. `make test-portal` and `git diff --check` passed.

@@ -40,7 +40,7 @@ func newModule(t *testing.T) string {
 
 func inspect(t *testing.T, root, status string) Result {
 	t.Helper()
-	report, err := Run(t.Context(), root)
+	report, err := Run(t.Context(), root, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestSourceBudget(t *testing.T) {
 func TestOperationalErrors(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := Run(ctx, t.TempDir()); !errors.Is(err, context.Canceled) {
+	if _, err := Run(ctx, t.TempDir(), ""); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled: %v", err)
 	}
 	for _, content := range []string{"", "go 1.25", "module ../../escape", "module example.org/ok\nSECRET_VALUE", strings.Repeat("x", maxFileBytes+1)} {
@@ -207,12 +207,13 @@ func TestOperationalErrors(t *testing.T) {
 		if content != "" {
 			write(t, dir, "go.mod", content)
 		}
-		r, err := Run(t.Context(), dir)
+		r, err := Run(t.Context(), dir, "")
 		if err == nil || strings.Contains(err.Error(), "SECRET_VALUE") || !reflect.DeepEqual(r, Report{}) {
 			t.Fatalf("invalid module returned %+v, %v", r, err)
 		}
 	}
 }
+
 func TestSharedEntryLimit(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "internal/a/a.go", "package a\n")

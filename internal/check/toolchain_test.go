@@ -10,7 +10,7 @@ import (
 
 func inspectToolchain(t *testing.T, root, status string) Result {
 	t.Helper()
-	report, err := Run(t.Context(), root)
+	report, err := Run(t.Context(), root, "")
 	if err != nil || report.Status != status || len(report.Checks) != 2 {
 		t.Fatalf("want %s with two checks, got %+v, err=%v", status, report, err)
 	}

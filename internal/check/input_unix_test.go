@@ -20,7 +20,7 @@ func TestNeverOpenFIFO(t *testing.T) {
 	var report Report
 	var runErr error
 	go func() {
-		report, runErr = Run(t.Context(), root)
+		report, runErr = Run(t.Context(), root, "")
 		close(done)
 	}()
 	select {

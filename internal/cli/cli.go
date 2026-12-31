@@ -136,8 +136,14 @@ func outputFlagsFirst(root *cobra.Command, args []string) []string {
 			rest = append(rest, args[i:]...)
 			break
 		}
-		if arg == "--json" || strings.HasPrefix(arg, "--json=") {
+		if isOutputFlag(arg) {
 			flags = append(flags, arg)
+			continue
+		}
+		// A check ID cannot start with a flag. Keep a missing --only
+		// value invalid even after moving --json to the front.
+		if cmd.Name() == "check" && arg == "--only" && i+1 < len(args) && isOutputFlag(args[i+1]) {
+			rest = append(rest, "--only=")
 			continue
 		}
 		rest = append(rest, arg)
@@ -147,6 +153,10 @@ func outputFlagsFirst(root *cobra.Command, args []string) []string {
 		}
 	}
 	return append(flags, rest...)
+}
+
+func isOutputFlag(arg string) bool {
+	return arg == "--json" || strings.HasPrefix(arg, "--json=")
 }
 
 // takesValue reports whether this command declares arg as a flag that consumes
@@ -308,7 +318,7 @@ func newCommandIndex(args []string) int {
 		if arg == "--" {
 			return -1
 		}
-		if arg == "--json" || strings.HasPrefix(arg, "--json=") {
+		if isOutputFlag(arg) {
 			continue
 		}
 		if arg == "new" {

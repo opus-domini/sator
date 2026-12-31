@@ -223,3 +223,107 @@ func TestCheckUsageAndCoverage(t *testing.T) {
 		t.Fatalf("unsafe parse error: %q", out)
 	}
 }
+
+func TestCheckOnly(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "orders")
+	runCLIForDoc(t, exitOK, "new", "orders", "--api", "--storage", "--dir", root)
+	t.Chdir(root)
+	t.Setenv("PATH", "")
+	page, err := os.ReadFile(overviewPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	imports := func(exit int, status string, checked int) string {
+		t.Helper()
+		report, raw := checkJSON(t, exit, "check", "--only", "go.direct-import", "--json")
+		if report.Status != status || len(report.Checks) != 1 || strings.Contains(raw, "go.toolchain") {
+			t.Fatalf("wrong selection: %s", raw)
+		}
+		r := report.Checks[0]
+		if r.Status != status || r.ID != "go.direct-import" || r.Checked != checked {
+			t.Fatalf("bad import result: %+v", r)
+		}
+		body, stderr := runCLIForDoc(t, exit, "check", root, "--only=go.direct-import")
+		if stderr != "" || strings.Contains(body, "go.toolchain") ||
+			!strings.Contains(body, "go.direct-import · "+strings.ReplaceAll(status, "_", " ")) {
+			t.Fatalf("wrong text selection: %q, %q", body, stderr)
+		}
+		return raw
+	}
+	initial := imports(exitOK, check.Clean, 4)
+	for _, tc := range []struct {
+		before, after, status, evidence string
+		checked                         int
+	}{
+		{"API --> HEALTH", "API --> ADAPTER", check.Findings, "internal/storage/sqlite", 4},
+		{"API --> HEALTH", "API --> UNKNOWN", check.Incomplete, "unknown_node", 0},
+		{"accTitle: Go imports", "accTitle: Service parts", check.NoCoverage, "no_diagram", 0},
+	} {
+		if err := os.WriteFile(overviewPath, []byte(strings.Replace(string(page), tc.before, tc.after, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if raw := imports(exitGeneric, tc.status, tc.checked); !strings.Contains(raw, tc.evidence) {
+			t.Fatalf("missing evidence %q: %s", tc.evidence, raw)
+		}
+	}
+	if err := os.Remove(overviewPath); err != nil {
+		t.Fatal(err)
+	}
+	if raw := imports(exitGeneric, check.NoCoverage, 0); !strings.Contains(raw, "no_overview") {
+		t.Fatalf("missing overview not identified: %s", raw)
+	}
+	all, _ := checkJSON(t, exitOK, "check", "--json")
+	if len(all.Checks) != 2 || all.Checks[0].Status != check.NoCoverage || all.Checks[1].Checked != 1 {
+		t.Fatalf("default changed: %+v", all)
+	}
+
+	// A directory in place of the document would make a combined review incomplete.
+	if err := os.Mkdir(overviewPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	pin, raw := checkJSON(t, exitOK, "--json", "check", "--only=go.toolchain", root)
+	if len(pin.Checks) != 1 || pin.Checks[0].ID != "go.toolchain" || pin.Checks[0].Checked != 1 || strings.Contains(raw, "go.direct-import") {
+		t.Fatalf("wrong toolchain scope: %s", raw)
+	}
+	if err := os.Remove(overviewPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(overviewPath, page, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("mise.toml", []byte("tools.go ="), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if restored := imports(exitOK, check.Clean, 4); restored != initial {
+		t.Fatal("restored review differs with an unrelated broken pin")
+	}
+}
+
+func TestCheckOnlyUsage(t *testing.T) {
+	t.Chdir(t.TempDir()) // Bad selectors must fail before looking for go.mod.
+	for _, flags := range [][]string{
+		{"--only"}, {"--only="}, {"--only", "go"}, {"--only=Go.Toolchain"},
+		{"--only", "go.direct-import,go.toolchain"},
+		{"--only", "go.toolchain", "--only", "go.direct-import"},
+		{"--only=go.toolchain", "--only=go.toolchain"},
+	} {
+		out, stderr := runCLIForDoc(t, exitUsage, append([]string{"check", "--json"}, flags...)...)
+		var envelope cliErrorEnvelope
+		if err := json.Unmarshal([]byte(out), &envelope); err != nil || stderr != "" || envelope.OK ||
+			envelope.Error.Code != "usage_error" || envelope.Error.ExitCode != 64 || !strings.Contains(envelope.Error.Message, "--only") {
+			t.Fatalf("wrong usage error for %v: %s, stderr=%q", flags, out, stderr)
+		}
+	}
+	out, stderr := runCLIForDoc(t, exitUsage, "check", "--only", "--json")
+	var envelope cliErrorEnvelope
+	if err := json.Unmarshal([]byte(out), &envelope); err != nil || stderr != "" || envelope.Error.ExitCode != 64 {
+		t.Fatalf("missing ID swallowed --json: %q, stderr=%q", out, stderr)
+	}
+}
+
+func TestCheckOnlyCompletion(t *testing.T) {
+	out, _ := runCLIForDoc(t, exitOK, "__complete", "check", "--only", "")
+	if out != "go.direct-import\ngo.toolchain\n:4\n" {
+		t.Fatalf("expected both IDs and no file completion, got %q", out)
+	}
+}

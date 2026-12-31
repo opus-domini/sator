@@ -26,7 +26,7 @@ Every command prints its own help with `--help`. This page documents all command
 | Command | Purpose |
 |---|---|
 | [`sator new [name]`](#sator-new) | Generate a Go project or standalone TypeScript service and initialize Faber. |
-| [`sator check [dir]`](#sator-check) | Review explicit claims in a Go module without writing files or running project code. |
+| [`sator check [dir] [--only id]`](#sator-check) | Review explicit claims in a Go module without writing files or running project code. |
 | [`sator version`](#sator-version) | Print the Sator version, commit and Go runtime (`sator -v` and `sator --version` print the short line). |
 | [`sator completion <shell>`](#sator-completion) | Print a shell completion script for `bash`, `zsh` or `fish`. |
 | `sator help [command]` | Show help for a command. Exits `64` on an unknown topic. |
@@ -75,6 +75,15 @@ A completed review always prints its report, including on exit 1. Inspect the ov
 | `clean` | 0 | At least one claim was checked. No contradiction or incomplete check remains. |
 
 The table describes the whole report. An incomplete check takes priority over findings. A check with `no_coverage` contributes no evidence and leaves other checks' results intact. A clean report can cover just one check. Look up results by `id` and verify each required check's `status` and `checked` count.
+
+### Select one check
+
+```bash
+sator check ./orders --only go.direct-import
+sator check --only go.toolchain ./orders --json
+```
+
+Use `--only` once with one exact ID. Only the selected check runs and appears in `checks`. A missing diagram therefore gives exit 1 for `--only go.direct-import`, regardless of the pin. A malformed overview cannot affect `--only go.toolchain`. Both require a valid root `go.mod`. An empty, unknown or repeated selection gives a usage error and exit 64 before any file is read. See [the focused example](../guides/day-two.md#require-architecture-evidence).
 
 ### Go direct imports
 

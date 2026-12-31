@@ -23,6 +23,18 @@ Now raise the patch number on the `go` line of the scratch module's `go.mod`. Le
 
 **Read both rows.** Even a project without a diagram can pass the toolchain check. If you see `go.direct-import · no coverage`, the review has verified no architecture claims. Read the [scope, gaps and JSON contract](../reference/cli.md#sator-check) before using the result in a script.
 
+### Require architecture evidence
+
+When reviewing a refactor, select the import check. It reads only the module, the overview and the source packages needed for the arrows.
+
+```text
+$ sator check ./orders --only go.direct-import
+example.com/orders · clean
+  go.direct-import · clean · 4 checked · 0 findings
+```
+
+Try moving the overview out of the way in the scratch copy. The selected command now exits 1 with no coverage. Restore the file and it passes again. For a Go upgrade, use `sator check ./orders --only go.toolchain`. Run the two commands separately if you require evidence from both.
+
 ## Ownership boundaries
 
 ```mermaid

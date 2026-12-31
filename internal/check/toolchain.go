@@ -26,7 +26,7 @@ func stable(v string) bool {
 }
 
 func checkToolchain(root *os.Root, directive *modfile.Go) Result {
-	result := newResult("go.toolchain")
+	result := newResult(ToolchainID)
 	if directive == nil || !stable(directive.Version) || version.Compare("go"+directive.Version, "go1.21") < 0 {
 		return result.withGap(NoCoverage, Gap{Code: "no_minimum", Path: "go.mod", Message: "No supported stable Go minimum to compare."})
 	}

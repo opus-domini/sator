@@ -7,12 +7,22 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 
 	"github.com/opus-domini/sator/internal/safefs"
 )
+
+// Check IDs are used in both the report and the optional selection.
+const (
+	DirectImportID = "go.direct-import"
+	ToolchainID    = "go.toolchain"
+)
+
+// ErrUnknownCheck means the requested check cannot be run.
+var ErrUnknownCheck = errors.New("unknown check")
 
 // Only Clean represents a nonempty review without outstanding problems.
 const (
@@ -88,9 +98,12 @@ func overallStatus(checks []Result) string {
 	return status
 }
 
-// Run checks a single module root. Failure to identify that module is an
-// operational error. Missing or unreadable evidence belongs in the report.
-func Run(ctx context.Context, dir string) (Report, error) {
+// Run checks a single module root. An empty selection runs both checks.
+// Missing or unreadable evidence belongs in the report.
+func Run(ctx context.Context, dir, only string) (Report, error) {
+	if only != "" && only != DirectImportID && only != ToolchainID {
+		return Report{}, ErrUnknownCheck
+	}
 	if err := ctx.Err(); err != nil {
 		return Report{}, err
 	}
@@ -100,27 +113,40 @@ func Run(ctx context.Context, dir string) (Report, error) {
 	}
 	defer func() { _ = root.Close() }()
 
-	data, err := safefs.ReadRegularNoSymlink(root, "go.mod", maxFileBytes)
-	if errors.Is(err, fs.ErrNotExist) {
-		return Report{}, errors.New("no go.mod found: choose the root of a Go module")
-	}
+	mod, err := readModule(root)
 	if err != nil {
-		return Report{}, fmt.Errorf("read go.mod: %w", err)
-	}
-	mod, err := modfile.Parse("go.mod", data, nil)
-	if err != nil || mod.Module == nil || module.CheckImportPath(mod.Module.Mod.Path) != nil {
-		// A parser error can echo arbitrary lines (including private replace URLs).
-		return Report{}, errors.New("invalid go.mod: check the module directive and file syntax")
+		return Report{}, err
 	}
 
 	name := mod.Module.Mod.Path
-	imports := checkImports(ctx, root, name)
-	if err := ctx.Err(); err != nil {
-		return Report{}, err
+	var checks []Result
+	if only == "" || only == DirectImportID {
+		checks = append(checks, checkImports(ctx, root, name))
 	}
-	checks := []Result{imports, checkToolchain(root, mod.Go)}
+	if only == "" || only == ToolchainID {
+		if err := ctx.Err(); err != nil {
+			return Report{}, err
+		}
+		checks = append(checks, checkToolchain(root, mod.Go))
+	}
 	if err := ctx.Err(); err != nil {
 		return Report{}, err
 	}
 	return Report{Module: name, Status: overallStatus(checks), Checks: checks}, nil
+}
+
+func readModule(root *os.Root) (*modfile.File, error) {
+	data, err := safefs.ReadRegularNoSymlink(root, "go.mod", maxFileBytes)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, errors.New("no go.mod found: choose the root of a Go module")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read go.mod: %w", err)
+	}
+	mod, err := modfile.Parse("go.mod", data, nil)
+	if err != nil || mod.Module == nil || module.CheckImportPath(mod.Module.Mod.Path) != nil {
+		// A parser error can echo arbitrary lines (including private replace URLs).
+		return nil, errors.New("invalid go.mod: check the module directive and file syntax")
+	}
+	return mod, nil
 }

@@ -294,6 +294,11 @@ func TestDocumentedWorkflow(t *testing.T) {
 			t.Fatalf("unexpected check stderr: %s", stderr)
 		}
 		assertTextMatchesDoc(t, "docs/guides/day-two.md", "$ sator check ./orders", out, ordersDir, false, repo)
+		focused, stderr := runCLIForDoc(t, exitOK, "check", "./orders", "--only", "go.direct-import")
+		if stderr != "" {
+			t.Fatalf("unexpected selected check stderr: %s", stderr)
+		}
+		assertTextMatchesDoc(t, "docs/guides/day-two.md", "$ sator check ./orders --only go.direct-import", focused, ordersDir, false, repo)
 		_, raw := checkJSON(t, exitOK, "check", "./orders", "--json")
 		page := "docs/reference/cli.md"
 		assertJSONSubset(t, page, extractJSONBlockAfter(t, repo, page, "sator check ./orders --json"), raw, ordersDir)

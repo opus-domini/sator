@@ -18,25 +18,42 @@ import (
 // break consumers that read one JSON document from stdout.
 var errCheckReported = errors.New("check reported an outstanding issue")
 
+var errOnly = fmt.Errorf("%w: --only expects one check ID (%s or %s)", sator.ErrUsage, check.DirectImportID, check.ToolchainID)
+
 func newCheckCmd() *cobra.Command {
-	return &cobra.Command{
+	var only []string
+	cmd := &cobra.Command{
 		Use:   "check [dir]",
 		Short: "Review documented Go imports and the local Go toolchain pin",
 		Long: "Check direct imports in docs/architecture/overview.md against Go source.\n" +
 			"Compare the exact Go pin in mise.toml with the go.mod minimum.\n" +
 			"Select one module root (default .). Inspection is read-only and offline.\n" +
-			"Each check reports its own coverage. No project tools are required.\n\n" +
+			"Each check reports its own coverage. No project tools are required.\n" +
+			"Use --only to require evidence from a single check. Other inputs are skipped.\n\n" +
 			"EXIT CODES:\n" +
 			"  0   At least one checked claim, no findings or incomplete checks\n" +
 			"  1   Findings, incomplete review, no coverage or operational error\n" +
 			"  64  Invalid arguments or flags",
-		Example: "  sator check\n  sator check ./orders --json",
+		Example: "  sator check\n  sator check ./orders --json\n  sator check --only go.direct-import ./orders",
 		Args:    atMostOneArg,
-		RunE:    runCheck,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runCheck(cmd, args, only)
+		},
 	}
+	cmd.Flags().StringArrayVar(&only, "only", nil, "Run just one `id` ("+check.DirectImportID+" or "+check.ToolchainID+")")
+	_ = cmd.RegisterFlagCompletionFunc("only", cobra.FixedCompletions(
+		[]string{check.DirectImportID, check.ToolchainID}, cobra.ShellCompDirectiveNoFileComp))
+	return cmd
 }
 
-func runCheck(cmd *cobra.Command, args []string) error {
+func runCheck(cmd *cobra.Command, args, only []string) error {
+	var selected string
+	if len(only) > 0 {
+		if len(only) != 1 || only[0] == "" {
+			return errOnly
+		}
+		selected = only[0]
+	}
 	dir := "."
 	if len(args) == 1 {
 		dir = args[0]
@@ -44,7 +61,10 @@ func runCheck(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("%w: expected a nonempty module directory", sator.ErrUsage)
 		}
 	}
-	report, err := check.Run(cmd.Context(), dir)
+	report, err := check.Run(cmd.Context(), dir, selected)
+	if errors.Is(err, check.ErrUnknownCheck) {
+		return errOnly
+	}
 	if err != nil {
 		return err
 	}

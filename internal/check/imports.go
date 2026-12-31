@@ -24,7 +24,7 @@ const (
 )
 
 func checkImports(ctx context.Context, root *os.Root, module string) Result {
-	result := newResult("go.direct-import")
+	result := newResult(DirectImportID)
 	data, err := safefs.ReadRegularNoSymlink(root, overview, maxFileBytes)
 	if errors.Is(err, fs.ErrNotExist) {
 		return result.withGap(NoCoverage, Gap{Code: "no_overview", Path: overview, Message: "No architecture overview to check."})

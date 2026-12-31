@@ -25,12 +25,13 @@ Sator is a single Go binary that generates runnable Go projects (stdlib `net/htt
 
 ```bash
 sator check ./orders
+sator check ./orders --only go.direct-import
 sator check ./orders --json
 ```
 
 After a refactor, find the exact line of a diagram that still claims a direct import. After a Go upgrade, catch a `mise.toml` pin below the minimum in `go.mod`. The [offline review](https://opus-domini.github.io/sator/#/guides/day-two?id=review-a-go-module) works even on a module created by hand. It leaves the files alone and needs no installed Go, Git, mise or Faber.
 
-Each check shows its coverage. A project with no supported evidence gets an explicit `no_coverage` result. Only a review with at least one checked claim and no findings or incomplete checks exits successfully.
+Each check shows its coverage. Only a review with at least one checked claim and no findings or incomplete checks exits successfully. When you need architecture evidence, use `--only go.direct-import`. A missing import diagram then gives `no_coverage` and exit 1 even with a healthy pin.
 
 ## Why
 
