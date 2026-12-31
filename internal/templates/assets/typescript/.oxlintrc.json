@@ -3,7 +3,7 @@
   "jsPlugins": ["./scripts/domain-imports.mjs"],
   "overrides": [
     {
-      "files": ["src/health/**/*.ts"],
+      "files": ["src/health/**/*.{ts,cts,mts}"],
       "rules": {
         "domain/local-imports": "error",
         "typescript/no-require-imports": "error"
