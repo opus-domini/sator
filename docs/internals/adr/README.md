@@ -8,4 +8,4 @@ These records explain choices that constrain how Sator generates and verifies pr
 | 0002 | [Initialize Faber in every scaffold](0002-require-faber.md) | Accepted | 2026-12-13 | Extends [0001](0001-starter-ownership.md) |
 | 0003 | [Confined atomic writes for generated trees](0003-confined-filesystem-writes.md) | Accepted | 2026-12-13 | Foundation |
 | 0004 | [Opinionated stdlib-first stacks over generic templates](0004-opinionated-starter-stacks.md) | Accepted | 2026-12-13 | Extends [0001](0001-starter-ownership.md) |
-| 0005 | [Review explicit Go claims without taking ownership](0005-inspect-live-go-claims.md) | Proposed | 2026-12-31 | Extends [0001](0001-starter-ownership.md) |
+| 0005 | [Review explicit Go claims without taking ownership](0005-inspect-live-go-claims.md) | Accepted | 2026-12-31 | Extends [0001](0001-starter-ownership.md) |
