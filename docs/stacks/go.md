@@ -65,7 +65,7 @@ atlas/                            All 6 Go capabilities composed
 │   ├── cli/                      Grouped Cobra commands, JSON errors and completions
 │   ├── api/                      Stdlib net/http server, probes and DTO mapping
 │   ├── storage/sqlite/           Isolated SQLite adapter (or postgres, mysql, mariadb)
-│   ├── ui/                       //go:embed wrapper serving web/dist
+│   ├── ui/                       //go:embed wrapper serving internal/ui/dist
 │   ├── daemon/                   Signal-driven background lifecycle
 │   ├── omarchy/                  Embedded QML bar plugin (@APP_BIN@)
 │   ├── health/                   Pure domain check + storage Pinger contract

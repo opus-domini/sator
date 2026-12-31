@@ -10,6 +10,13 @@ mkdir -p .work/tmp
 work="$(mktemp -d "$PWD/.work/tmp/generated.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
+# Both Go guides should point to the directory exercised by the web build below.
+dist=internal/ui/dist
+if ! grep -Eq "ui/ +//go:embed .*$dist$" docs/stacks/go.md || ! grep -Fq "$dist/.gitkeep" docs/stacks/go-recipes.md; then
+	echo "Go layout and recipe must name the embedded output $dist" >&2
+	exit 1
+fi
+
 # Exercise the exact copyable lab, including a direct visit without its setup.
 awk '
 	/^## / { lab = ($0 == "## Break a link") }
@@ -132,7 +139,6 @@ check_project cobra --cli --api --storage
 check_project time --web --daemon --omarchy --storage --specs-lang pt-BR
 (
 	cd time
-	dist=internal/ui/dist
 	test -s "$dist/index.html"
 	compgen -G "$dist/assets/*.js" >/dev/null
 	git add -A -- .
