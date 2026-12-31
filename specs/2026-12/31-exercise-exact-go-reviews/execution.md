@@ -21,16 +21,16 @@
 ### M01: Exercise the complete review in two working projects
 
 - [x] M01.TASK01 (IMP-01): Select eight production sources in the self-check and explain the policy · [EV-001](#ev-001)
-- [x] M01.TASK02 (IMP-02): Exercise the three additions, extend the printed command and test a legal import · [EV-001](#ev-001)
+- [x] M01.TASK02 (IMP-02): Exercise the three additions, extend the printed command and test a legal import · [EV-003](#ev-003)
 - [x] M01.TASK03 (IMP-03): Align the feature guide and example instructions with both reviews · [EV-001](#ev-001)
 - [x] M01.VAL01 (AC-01): Run `make self-check` before, during and after independent mutations · [EV-001](#ev-001)
-- [x] M01.VAL02 (AC-02, AC-03): Run `make test-example` and `make example` · [EV-001](#ev-001)
-- [x] M01.VAL03 (AC-02, AC-03): Run `make docs-check` and verify the native application in isolation · [EV-001](#ev-001)
-- [x] M01.CLOSE01: `make ci-fast`, `faber docs check` and `git diff --check` pass · [EV-001](#ev-001)
+- [x] M01.VAL02 (AC-02, AC-03): Run `make test-example` and `make example` · [EV-003](#ev-003)
+- [x] M01.VAL03 (AC-02, AC-03): Run `make docs-check` and verify the native application in isolation · [EV-003](#ev-003)
+- [x] M01.CLOSE01: `make ci-fast`, `faber docs check` and `git diff --check` pass · [EV-003](#ev-003)
 
 ### FINAL: Final Validation
 
-- [x] FINAL01: Run `make test-portal` and check that the retained overview renders the new package · [EV-001](#ev-001)
+- [x] FINAL01: Run `make test-portal` and check that the retained overview renders the new package · [EV-003](#ev-003)
 
 ## 2. Evidence
 
@@ -45,3 +45,23 @@
 - **Passed** M01.VAL03: `make docs-check` passed within `make ci-fast`. `make test-generated` passed. The retained Go service passed its own `make ci-fast` using `GOPROXY=off` and `GOTOOLCHAIN=local` with neither Sator nor Faber on PATH. Both previews matched the feature imports and the new leaf.
 - **Passed** M01.CLOSE01: `make ci-fast` passed with 90.2% coverage, zero lint issues and nineteen self-check claims. ShellCheck, `faber docs check`, `faber check` and `git diff --check` passed.
 - **Passed** FINAL01: `make test-portal` passed. In a browser the retained service rendered the seven packages and eleven arrows, including the flags node and its three incoming dependencies. The optional command was present.
+
+### EV-002
+
+**Check the shell structure of the feature command**
+
+- **Recorded** 2026-12-31 on 588c37b
+- **Reopened** M01.TASK02, M01.VAL02, M01.VAL03 ([REV-001](review.md#rev-001)): The selection reader still accepted all flags when the new line lacked a continuation. A damaged copy of the harness passed its test mode while the command would stop early.
+- **Also reopened** M01.CLOSE01, FINAL01
+
+### EV-003
+
+**Verify the feature selection as one command**
+
+- **Recorded** 2026-12-31 on 588c37b, uncommitted
+- **Repairs** [EV-002](#ev-002)
+- **Done** M01.TASK02
+- **Passed** M01.VAL02: For [REV-001](review.md#rev-001), the damaged harness passed before the fix and now rejects the missing continuation. An isolated trial rejected all six deleted continuations and nine extra-token or extra-line edits before invoking Sator. The valid input preserved its arguments. `make test-example` and `make example` passed, including the three callers, the client import and restoration. The copied command returned the same eighteen-claim report.
+- **Passed** M01.VAL03: `make test-generated` and `make docs-check` within `make ci-fast` passed. The retained application passed its own fast gate offline without Sator or Faber on PATH.
+- **Passed** M01.CLOSE01: `make ci-fast` passed with 90.2% coverage, zero lint issues and nineteen claims. ShellCheck, `faber docs check`, `faber check` and `git diff --check` passed.
+- **Passed** FINAL01: `make test-portal` passed. The new retained example rendered seven nodes, eleven edges and the review command in its native portal.

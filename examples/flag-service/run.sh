@@ -50,13 +50,19 @@ review_imports() {
 
 # Read the source arguments from the overview without executing Markdown.
 review_selected() {
-	local -a selection
-	mapfile -t selection < <(awk '
-		/^sator check --exact / { print "--exact=" $4; command=1; next }
-		command && /^```$/ { exit }
-		command && $1 == "--exact" { print "--exact=" $2 }
-	' "$overview")
-	env -i PATH="" "$binary" check "${selection[@]}"
+	local -a args
+	local fence='' expected='^sator check( --exact [a-z0-9/-]+)+$'
+	{
+		# Let read join the escaped newlines in this single command.
+		# shellcheck disable=SC2162
+		read -a args
+		IFS= read -r fence || fence=""
+	} < <(sed -n '/^sator check --exact /,/^```$/p' "$overview")
+	if [[ "$fence" != '```' || ! "${args[*]}" =~ $expected ]]; then
+		echo 'Incomplete review command in the feature overview' >&2
+		return 1
+	fi
+	env -i PATH="" "$binary" check "${args[@]:2}"
 }
 
 # All original arrows still hold, but three callers gained an import.
