@@ -10,17 +10,17 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**Independent findings now survive both repairs, with one root label to clarify**
+**Diagnostics name the module root and keep its path in the report**
 
-- **Verdict** approved · [EVAL-002](#eval-002)
-- **Reviewed** 2026-12-31 on 4da4cec
-- **Limit** I ran local Linux fixtures on a stable checkout. I did not reproduce the private survey in [EV-003](execution.md#ev-003) or concurrent filesystem changes.
+- **Verdict** approved · [EVAL-003](#eval-003)
+- **Reviewed** 2026-12-31 on 5759b43
+- **Limit** I used stable Linux fixtures. I did not repeat the private inventory in [EV-005](execution.md#ev-005) or simulate concurrent filesystem changes.
 
 ### Findings
 
-- [ ] [REV-003](#rev-003) (minor): The root marker runs into the final period of the omission message
 - [x] [REV-001](#rev-001) (blocker): Deleting one selected node hides an unrelated stale arrow · resolved in [EVAL-002](#eval-002)
 - [x] [REV-002](#rev-002) (blocker): One unrepresentable target erases a proven omission in a fully readable source · resolved in [EVAL-002](#eval-002)
+- [x] [REV-003](#rev-003) (minor): The root marker runs into the final period of the omission message · resolved in [EVAL-003](#eval-003)
 
 ### Criteria
 
@@ -30,6 +30,7 @@
 
 | Evaluation | Reviewed | Verdict | Open |
 | --- | --- | --- | ---: |
+| [EVAL-003](#eval-003) Diagnostics name the module root and keep its path in the report | 2026-12-31 on 5759b43 | approved | — |
 | [EVAL-002](#eval-002) Independent findings now survive both repairs, with one root label to clarify | 2026-12-31 on 4da4cec | approved | 1 |
 | [EVAL-001](#eval-001) A missing node and an unsupported destination each hide independent findings | 2026-12-31 on 0d022d8 | blocked | 2 |
 
@@ -118,3 +119,29 @@ Selecting the module root produced the sentence `Undocumented direct import of c
 #### Checks
 
 I read [EV-002](execution.md#ev-002) and [EV-003](execution.md#ev-003) and compared `0d022d8..4da4cec`. I reran `TestExactImports`, `TestDiagramSelection`, `TestNeverOpenFIFO`, `TestCheckExact` and `TestCheckExactUsage` through the nonempty runner. `make test-short`, `make ci-fast` (89.2% coverage, zero lint issues), `make test-portal`, `faber adr check 0006`, `faber docs check` and `git diff --check` passed. Independent compiled CLI tests asserted status, exact counts, restored findings and rejection of a 513th diagram arrow.
+
+### EVAL-003
+
+**Diagnostics name the module root and keep its path in the report**
+
+- **Verdict** approved
+- **Reviewed** 2026-12-31 on 5759b43
+- **Limit** I used stable Linux fixtures. I did not repeat the private inventory in [EV-005](execution.md#ev-005) or simulate concurrent filesystem changes.
+
+<!-- faber:reviewed content sha256:dcdec38ecdf3400b7f905675709f3c1d20fdc7371bae8d7d5cc7adc5cfd3c0a8 after EV-005 -->
+
+#### Findings
+
+- **Resolved** [REV-003](#rev-003): I reproduced `Undocumented direct import of c in ..` on `4da4cec`. With the [EV-005](execution.md#ev-005) repair, both literal legends yielded `Undocumented direct import of c in the module root.` on physical line 4. The terminal and JSON also named the root as a destination and in the missing node diagnostic. The `exact`, `from` and `to` fields retained `.`.
+
+#### Criteria
+
+- **Passed** AC-01: Removing `CHECK --> SAFEFS` left ten true summary arrows and one selected omission at `internal/check/check.go:15`. Restoring it recovered the original report. Reversing three selectors kept the output stable, and both modes kept two stale arrows.
+- **Passed** AC-02: English and Portuguese maps with two commands gave the same source and target paths, overview lines and physical import lines. Duplicates, test files, a similar module prefix and a line directive did not distort the findings. The parser tests rejected unsafe labels and conflicting legends and verified starter shorthand.
+- **Passed** AC-03: The declared leaf passed until its first module import. Missing and duplicate root nodes retained the independent stale arrow and command omission. Unreadable source and a missing map prevented success, including the CLI control with a valid toolchain pin.
+- **Passed** AC-04: Eight invalid argument lists against an absent directory returned 64 in both output modes. Each JSON error decoded once. Valid selections ignored a toolchain pipe with an empty PATH. The CLI tests also exercised the matching check, argument order and excess selectors.
+- **Passed** AC-05: The source tests rejected partial evidence for symlinks, a pipe, a nested module and exhausted budgets. Cancellation returned an error and incomplete sets shared the 512 omission limit. File hashes and modification times stayed unchanged across the compiled comparisons.
+
+#### Checks
+
+I verified the delegated approvals and reviewed `4da4cec..5759b43` against [EV-004](execution.md#ev-004) and [EV-005](execution.md#ev-005). The nonempty runner passed `TestExactImports`, `TestDiagramSelection`, `TestNeverOpenFIFO`, `TestCheckExact` and `TestCheckExactUsage`. A Go overlay ran the new test against `4da4cec` and failed only the root diagnostic subtest. I compared both binaries offline, checking status, text and every JSON field outside the message changes. `make test-short`, `make ci-fast` (89.3% coverage, zero lint issues), `make test-portal`, `faber adr check 0006`, `faber docs check` and `git diff --check` passed.
