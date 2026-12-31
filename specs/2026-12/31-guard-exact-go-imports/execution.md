@@ -20,17 +20,17 @@
 
 ### M01: Require complete outgoing imports for selected sources
 
-- [x] M01.TASK01 (IMP-01): Extend `internal/check` and its diagram, source and confinement tests · [EV-003](#ev-003)
+- [x] M01.TASK01 (IMP-01): Extend `internal/check` and its diagram, source and confinement tests · [EV-005](#ev-005)
 - [x] M01.TASK02 (IMP-02): Wire selector parsing and reports in `internal/cli` and cover usage errors · [EV-001](#ev-001)
 - [x] M01.TASK03 (IMP-03): Update the CLI reference, Day-2 guide and ADR catalog with ADR 0006 · [EV-001](#ev-001)
-- [x] M01.VAL01 (AC-01, AC-03, AC-04): Exercise the command with `make test-short` · [EV-003](#ev-003)
-- [x] M01.VAL02 (AC-02, AC-05): Run `TestExactImports` through `scripts/go-test-nonempty.sh` · [EV-003](#ev-003)
-- [x] M01.VAL03 (AC-01, AC-02, AC-03, AC-04, AC-05): Run `make ci-fast` and a compiled mutation · [EV-003](#ev-003)
-- [x] M01.CLOSE01: `make ci-fast`, `faber adr check 0006` and `git diff --check` pass · [EV-003](#ev-003)
+- [x] M01.VAL01 (AC-01, AC-03, AC-04): Exercise the command with `make test-short` · [EV-005](#ev-005)
+- [x] M01.VAL02 (AC-02, AC-05): Run `TestExactImports` through `scripts/go-test-nonempty.sh` · [EV-005](#ev-005)
+- [x] M01.VAL03 (AC-01, AC-02, AC-03, AC-04, AC-05): Run `make ci-fast` and a compiled mutation · [EV-005](#ev-005)
+- [x] M01.CLOSE01: `make ci-fast`, `faber adr check 0006` and `git diff --check` pass · [EV-005](#ev-005)
 
 ### FINAL: Final Validation
 
-- [x] FINAL01: Run `make test-portal` and verify all criteria against the final diff · [EV-003](#ev-003)
+- [x] FINAL01: Run `make test-portal` and verify all criteria against the final diff · [EV-005](#ev-005)
 
 ## 2. Evidence
 
@@ -66,3 +66,24 @@
 - **Passed** M01.VAL03: `make ci-fast` passed with 89.2% coverage and zero lint issues. Repeating all four [EV-002](#ev-002) cases with the compiled CLI preserved each finding. Deleting the Sator arrow still gave 10 true arrows and one selected omission. An offline trial in copies of 11 modules with independent maps detected a synthetic dependency in each of 345 sources and returned to the original report after each restoration.
 - **Passed** M01.CLOSE01: `make ci-fast`, `faber adr check 0006`, `faber docs check` and `git diff --check` passed on the repair.
 - **Passed** FINAL01: `make test-portal` passed. Compared AC-01 through AC-05 with the revised checks, including unknown endpoints, mixed targets and the shared budget.
+
+### EV-004
+
+**Disambiguate the module root in diagnostic sentences**
+
+- **Recorded** 2026-12-31 on 31086b2
+- **Reopened** M01.TASK01, M01.VAL01, M01.VAL02 ([REV-003](review.md#rev-003)): The literal source marker and the sentence terminator read as a parent path. Keep the directory marker in structured fields and clarify the diagnostic text.
+- **Also reopened** M01.CLOSE01, FINAL01
+
+### EV-005
+
+**Describe the root in prose while keeping its selector in structured paths**
+
+- **Recorded** 2026-12-31 on 31086b2, uncommitted
+- **Repairs** [EV-004](#ev-004)
+- **Done** M01.TASK01
+- **Passed** M01.VAL01: `make test-short`, `TestCheckExact` and `TestCheckExactUsage` passed. With an empty PATH, the CLI now says “in the module root.” and reports `from` as `.` in JSON. Both runs exited 1 for the missing arrow.
+- **Passed** M01.VAL02: The root diagnostic test failed on the old sentence. `TestExactImports` then passed through the nonempty runner, covering root sources, destinations and missing nodes for [REV-003](review.md#rev-003).
+- **Passed** M01.VAL03: After an interrupted run, `make ci-fast` completed with 89.3% coverage and zero lint issues. The original Sator mutation, four partial evidence controls and 345 offline checks with individual mutations and restorations passed again.
+- **Passed** M01.CLOSE01: `make ci-fast`, `faber adr check 0006`, `faber docs check` and `git diff --check` passed.
+- **Passed** FINAL01: `make test-portal` passed and a final comparison against AC-01 through AC-05 confirmed that the change only clarifies text.

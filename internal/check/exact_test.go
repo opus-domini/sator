@@ -73,6 +73,23 @@ ROOT --> P`)
 		}
 	})
 
+	t.Run("describe the root without changing paths", func(t *testing.T) {
+		root := newModule(t)
+		write(t, root, "root.go", "package lib\nimport \"example.org/orders/c\"\n")
+		write(t, root, "c/c.go", "package c\n")
+		write(t, root, overview, literalMap("A(\".\")\nC(\"c\")\nC --> A"))
+		r := requireExact(t, root, Findings, ".")
+		if len(r.Findings) != 2 || r.Findings[0].To != "." || !strings.Contains(r.Findings[0].Message, "of the module root in c") ||
+			r.Findings[1].From != "." || r.Findings[1].Message != "Undocumented direct import of c in the module root." {
+			t.Fatalf("ambiguous module root: %+v", r.Findings)
+		}
+		write(t, root, overview, literalMap(`C("c")`))
+		r = requireExact(t, root, Incomplete, ".")
+		if len(r.Gaps) != 1 || !strings.Contains(r.Gaps[0].Message, "the module root") {
+			t.Fatal(r.Gaps)
+		}
+	})
+
 	t.Run("leaf or absent node", func(t *testing.T) {
 		root := newModule(t)
 		write(t, root, overview, overviewWith(`LEAF("leaf")`))

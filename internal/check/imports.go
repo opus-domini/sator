@@ -68,7 +68,7 @@ func checkImports(ctx context.Context, root *os.Root, module string, exact []str
 		if _, ok := src.imports[edge.to]; !ok {
 			result.Findings = append(result.Findings, Finding{
 				Path: overview, Line: edge.line, From: edge.from, To: edge.to,
-				Message: fmt.Sprintf("No direct import of %s in %s (%d non-test Go %s checked).", edge.to, edge.from, src.files, fileNoun(src.files)),
+				Message: fmt.Sprintf("No direct import of %s in %s (%d non-test Go %s checked).", packageLabel(edge.to), packageLabel(edge.from), src.files, fileNoun(src.files)),
 				Hint:    "Remove or correct the solid arrow if the dependency changed. Test imports do not count.",
 			})
 		}
@@ -81,6 +81,13 @@ func checkImports(ctx context.Context, root *os.Root, module string, exact []str
 		result.Status = Findings
 	}
 	return result
+}
+
+func packageLabel(dir string) string {
+	if dir == "." {
+		return "the module root"
+	}
+	return dir
 }
 
 func fileNoun(n int) string {

@@ -53,7 +53,7 @@ func (r *Result) checkExact(g importGraph, read func(string) *source) {
 		if !g.declaredOnce(dir) {
 			r.Gaps = append(r.Gaps, Gap{
 				Code: "exact_node", Path: overview,
-				Message: fmt.Sprintf("Declare exactly one node for selected package %s.", dir),
+				Message: fmt.Sprintf("Declare exactly one node for %s.", packageLabel(dir)),
 			})
 			continue
 		}
@@ -103,7 +103,7 @@ func (g importGraph) omissions(dir string, src *source, remaining int) ([]Findin
 		}
 		missing = append(missing, Finding{
 			Path: loc.path, Line: loc.line, From: dir, To: target,
-			Message: fmt.Sprintf("Undocumented direct import of %s in %s.", target, dir),
+			Message: fmt.Sprintf("Undocumented direct import of %s in %s.", packageLabel(target), packageLabel(dir)),
 			Hint:    "Add the missing solid arrow if intentional, or reconsider the dependency.",
 		})
 	}
