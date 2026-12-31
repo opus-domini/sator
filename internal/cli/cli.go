@@ -97,6 +97,9 @@ func execute(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, arg
 	root.SetArgs(outputFlagsFirst(root, normalizeArgs(args)))
 
 	if command, err := root.ExecuteContextC(ctx); err != nil {
+		if errors.Is(err, errCheckReported) {
+			return exitGeneric
+		}
 		code := ExitCode(err)
 		errCode, hint := errorCodeAndHint(err, command)
 		if asJSON(root) {
@@ -123,6 +126,9 @@ func execute(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, arg
 // Parse the output flag before other flags so even an early parser error has
 // the requested format. Cobra remains the sole parser for boolean values.
 func outputFlagsFirst(root *cobra.Command, args []string) []string {
+	// Only the selected command can consume "--json" as a flag value.
+	// For example, --dir takes a value on new and is an error on check.
+	cmd, _, _ := root.Find(args)
 	var flags, rest []string
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -135,7 +141,7 @@ func outputFlagsFirst(root *cobra.Command, args []string) []string {
 			continue
 		}
 		rest = append(rest, arg)
-		if takesValue(root, arg) && i+1 < len(args) {
+		if takesValue(cmd, arg) && i+1 < len(args) {
 			i++
 			rest = append(rest, args[i])
 		}
@@ -143,7 +149,7 @@ func outputFlagsFirst(root *cobra.Command, args []string) []string {
 	return append(flags, rest...)
 }
 
-// takesValue reports whether any command declares arg as a flag that consumes
+// takesValue reports whether this command declares arg as a flag that consumes
 // the next argument, so a value spelled --json is never read as the flag.
 func takesValue(cmd *cobra.Command, arg string) bool {
 	local, inherited := cmd.Flags(), cmd.PersistentFlags()
@@ -159,11 +165,6 @@ func takesValue(cmd *cobra.Command, arg string) bool {
 			return true
 		}
 		if f := inherited.ShorthandLookup(arg[1:]); f != nil && f.NoOptDefVal == "" {
-			return true
-		}
-	}
-	for _, child := range cmd.Commands() {
-		if takesValue(child, arg) {
 			return true
 		}
 	}
@@ -208,13 +209,13 @@ func errorCodeAndHint(err error, cmd *cobra.Command) (code, hint string) {
 func newRoot(deps runtimeDeps) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "sator",
-		Short: "Scaffold Go projects and TypeScript services with enforced boundaries",
-		Long: "Sator generates one-shot Go projects and TypeScript services with enforced\n" +
-			"import boundaries, mutation-tested checks, and the Faber engineering workflow.\n\n" +
+		Short: "Scaffold Go and TypeScript projects and check Go architecture claims",
+		Long: "Sator creates Go projects and TypeScript services with native checks.\n" +
+			"Use sator check to review a Go module's documented imports offline.\n\n" +
 			"Preview any scaffold with --dry-run (even before installing Faber).\n" +
 			"Real generation runs faber init and hands full ownership to your team.\n\n" +
-			"Exit codes: 0 success, 1 operational error, 64 usage error.",
-		Example: "  sator new orders --api --storage --dry-run\n  sator new orders --api --storage\n  sator new pulse --stack typescript --dry-run --json",
+			"Exit codes: 0 success, 1 non-clean review or operational error, 64 usage error.",
+		Example: "  sator new orders --api --storage --dry-run\n  sator new orders --api --storage\n  sator check ./orders\n  sator new pulse --stack typescript --dry-run --json",
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			if asJSON(cmd) && cmd.Name() == "completion" {
 				return fmt.Errorf("%w: %s produces native shell scripts only", sator.ErrUsage, cmd.CommandPath())
@@ -238,7 +239,7 @@ func newRoot(deps runtimeDeps) *cobra.Command {
 	root.SetCompletionCommandGroupID(groupAdditional)
 	applyHelpStyle(root)
 
-	addGrouped(root, groupCore, newNewCmd(deps.stdinIsTTY, deps.stdoutIsTTY))
+	addGrouped(root, groupCore, newNewCmd(deps.stdinIsTTY, deps.stdoutIsTTY), newCheckCmd())
 	addGrouped(root, groupAdditional, newVersionCmd(), newCompletionCmd())
 
 	root.SuggestionsMinimumDistance = 2

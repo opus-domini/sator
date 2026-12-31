@@ -25,7 +25,7 @@ Template engines that keep an update manifest in every generated repository forc
 
 Sator and [Faber](https://opus-domini.github.io/faber/) divide the lifecycle cleanly across two single-purpose CLIs:
 
-- **Sator** sows Day 0 once—generating the runnable application, import boundaries, tests, and CI, then stepping out of the way.
+- **Sator** writes the starter once. Use [the optional Go review](../guides/day-two.md#review-a-go-module) to check documented claims after refactors.
 - **Faber** stays for Day 2+—maintaining `.agents/skills/faber-*/`, `specs/README.md`, `.faber.json`, and optional `docs/assets/faber/` while your team keeps dated requirements, plans, execution evidence, and reviews under `specs/` (browsable locally with `faber ui`).
 
 Neither CLI ever enters your application's runtime, build, or test path. See [Day-2 ownership and Faber](../guides/day-two.md) and [ADR 0002](../internals/adr/0002-require-faber.md).

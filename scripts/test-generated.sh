@@ -36,6 +36,8 @@ check_project() {
 	test ! -e "$name/.git"
 	faber -C "$name" check
 	faber -C "$name" adr check 0001
+	# Inspect the untouched Go sources without any external tools or dependencies.
+	env -i PATH="" "$binary" check "$name"
 	make -C "$name" tidy
 	if [[ -f "$name/internal/ui/embed.go" ]]; then
 		test ! -e "$name/internal/ui/dist/index.html"

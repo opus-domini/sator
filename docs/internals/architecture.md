@@ -32,6 +32,7 @@ sequenceDiagram
 | `cmd/sator` | Thin entrypoint; delegates directly to `internal/cli.Execute(ctx)` |
 | `pkg/sator` | Public version, commit and `ErrUsage` sentinel error; never imports `internal/` |
 | `internal/cli` | Cobra commands, flag parsing, TTY wizard, human/JSON formatting and exit codes (`0`, `1`, `64`) |
+| `internal/check` | Offline review of explicit claims, bounded reads via `safefs`, local Go parsing and structured evidence |
 | `internal/scaffold` | Target readiness checks, refusal of targets that already use Faber (`ErrTargetAdopted`), cross-stack `--force` guard, confined batch write, optional Git init and Faber handoff |
 | `internal/templates` | Embedded Go and TypeScript templates (`[[ ]]` delimiters, `missingkey=error`, `go/format.Source`, deterministic sort) |
 | `internal/spec` | Pure configuration defaults, Go/TS naming and module validation, Go version floors and BCP-47 normalization |
@@ -42,7 +43,7 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   accTitle: Imports point down
-  accDescr: Four layers of packages enforced by depguard in golangci.yml. cmd/sator delegates to internal/cli. internal/scaffold coordinates templates, spec and safefs without importing cli. spec, safefs and pkg/sator form the dependency-free leaf foundation.
+  accDescr: The entrypoint delegates to cli. Generation uses scaffold and templates. Inspection uses check and reads through safefs without calling the generator.
   subgraph ENTRY["Entry"]
     direction LR
     CMD("<b>cmd/sator</b><br/>main"):::entry --> CLI("<b>internal/cli</b><br/>Commands, wizard, JSON"):::entry
@@ -50,6 +51,7 @@ flowchart TB
   subgraph ORCH["Orchestration"]
     direction LR
     SCF("<b>internal/scaffold</b><br/>Target checks, Git, Faber"):::action --> TPL("<b>internal/templates</b><br/>Embedded Go & TS starters"):::action
+    CHK("<b>internal/check</b><br/>Read-only review"):::action
   end
   subgraph DOMAIN["Domain & I/O"]
     direction LR
@@ -76,6 +78,10 @@ Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enfor
 - **AST-verified diagrams:** Every generated Go project includes `docs/architecture/overview.md` with a Mermaid dependency graph. A contract test renders all `2^6 = 64` Go capability combinations, parses every generated non-test `.go` file with `go/parser.ParseFile(..., ImportsOnly)` and asserts 1-to-1 equality between the real Go imports and the rendered Mermaid edges.
 - **Mutation-tested starters:** Sator does not merely assert that templates compile. Golden tests inject compiling illegal imports (confirming `depguard` rejects each with the exact rule ID), mutate health handlers seven ways (confirming generated tests catch liveness/readiness/redaction regressions) and run generated TypeScript checks under `env -i` with no `sator` or `faber` binary on `PATH`.
 
+## Review after handoff
+
+The [check command](../reference/cli.md#sator-check) goes from the CLI to `internal/check` without passing through scaffold, templates or generation defaults. It reads the module's own declarations and keeps gaps separate from contradictions. A stale import arrow can be reported even if another package could not be read. The independent generator test still requires complete graph equality. [ADR 0005](adr/0005-inspect-live-go-claims.md) describes the boundary and its trade-offs.
+
 ## Claims and their proofs
 
 Every claim this documentation makes about Sator's mechanics is backed by a Go test or fuzzer that fails if the invariant breaks.
@@ -83,6 +89,9 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Claim | Proof |
 |---|---|
 | All 64 Go capability combinations generate Mermaid diagrams matching real `go/parser` imports | `TestRenderProjectArchitectureOverviewAllCombinations` (`internal/templates`) |
+| The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |
+| A test-only import cannot support a production claim and gaps preserve independent findings | `TestStaleImports` and `TestIndependentEvidence` (`internal/check`) |
+| Unsafe, oversized and ambiguous inputs cannot earn a clean diagram review | `TestMissingAndUnsafeInput`, `TestSourceBudget` and `TestDiagramSelection` (`internal/check`) |
 | Generated Go profiles across all 4 SQL engines and full capabilities compile, test and pass `golangci-lint` | `TestGoldenGeneratedProjectsCompileTestAndLint` (`internal/scaffold`) |
 | Compiling illegal imports in `internal/health`, `internal/api` and `pkg/` fail the exact generated `depguard` rule | `TestGoldenImportBoundaries` (`internal/scaffold`) |
 | Seven mutations to `/livez`, `/readyz` and `/api/v1/status` (including DB error leaks) are caught by generated tests | `TestGoldenHealthContract` (`internal/scaffold`) |

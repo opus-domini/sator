@@ -1,0 +1,148 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/opus-domini/sator/internal/check"
+)
+
+const overviewPath = "docs/architecture/overview.md"
+
+func checkJSON(t *testing.T, exit int, args ...string) (check.Report, string) {
+	t.Helper()
+	text, stderr := runCLIForDoc(t, exit, args...)
+	var report check.Report
+	if err := json.Unmarshal([]byte(text), &report); err != nil || stderr != "" || report.Module == "" || len(report.Checks) == 0 {
+		t.Fatalf("expected one report on stdout: %q, stderr=%q, error=%v", text, stderr, err)
+	}
+	return report, text
+}
+
+func TestCheckGeneratedProjects(t *testing.T) {
+	// Exercise all six switches in both languages and vary the concrete adapter.
+	stores := []string{"sqlite", "postgres", "mysql", "mariadb"}
+	for _, lang := range []string{"en", "pt-BR"} {
+		for mask := range 64 {
+			t.Run(fmt.Sprintf("%s/%02d", lang, mask), func(t *testing.T) {
+				root := filepath.Join(t.TempDir(), "orders-api")
+				args := []string{"new", "orders-api", "--module", "example.org/shop/v2", "--dir", root, "--docs-lang", lang}
+				for bit, flag := range []string{"--cli", "--api", "--daemon", "--web", "--omarchy", "--storage=" + stores[mask%len(stores)]} {
+					if mask&(1<<bit) != 0 {
+						args = append(args, flag)
+					}
+				}
+				runCLIForDoc(t, exitOK, args...)
+				page, err := os.ReadFile(filepath.Join(root, overviewPath))
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := strings.Count(string(page), " --> ")
+				report, _ := checkJSON(t, exitOK, "check", root, "--json")
+				r := report.Checks[0]
+				if want == 0 || report.Status != check.Clean || report.Module != "example.org/shop/v2" ||
+					r.ID != "go.direct-import" || r.Checked != want || len(r.Gaps)+len(r.Findings) != 0 {
+					t.Fatalf("expected all %d solid claims in %v, got %+v", want, args, report)
+				}
+			})
+		}
+	}
+}
+
+func TestCheckAfterHandoff(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "project with spaces")
+	runCLIForDoc(t, exitOK, "new", "orders", "--api", "--dir", root, "--module", "example.org/orders", "--lang", "en")
+	// Remove generator-adjacent evidence and force a stale claim in a real overview.
+	if err := os.Remove(filepath.Join(root, ".faber.json")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(root)
+	t.Setenv("PATH", "")
+	t.Setenv("SATOR_MODULE_PREFIX", "invalid value")
+	report, first := checkJSON(t, exitOK, "--json", "check")
+	if report.Status != check.Clean || report.Checks[0].Checked != 3 {
+		t.Fatalf("initial review: %+v", report)
+	}
+	_, second := checkJSON(t, exitOK, "check", root, "--json")
+	if first != second || strings.Contains(first, root) {
+		t.Fatalf("working directory changed the report: %s / %s", first, second)
+	}
+	original, err := os.ReadFile(overviewPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.Replace(string(original), "API --> HEALTH", "API --> CMD", 1)
+	if err := os.WriteFile(overviewPath, []byte(changed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bad, raw := checkJSON(t, exitGeneric, "check", "--json")
+	if bad.Status != check.Findings || len(bad.Checks[0].Findings) != 1 || strings.Contains(raw, "\"error\"") {
+		t.Fatalf("unexpected findings report: %s", raw)
+	}
+	f := bad.Checks[0].Findings[0]
+	if f.From != "internal/api" || f.To != "cmd/orders" || f.Path != overviewPath || f.Line <= 0 || f.Hint == "" {
+		t.Fatalf("incomplete evidence: %+v", f)
+	}
+	out, stderr := runCLIForDoc(t, exitGeneric, "check")
+	if stderr != "" || !strings.Contains(out, fmt.Sprintf("%s:%d", overviewPath, f.Line)) || !strings.Contains(out, f.Hint) || !strings.Contains(out, f.Message) {
+		t.Fatalf("human evidence diverges from JSON: %q, stderr=%q", out, stderr)
+	}
+	after, err := os.ReadFile(overviewPath)
+	if err != nil || string(after) != changed {
+		t.Fatalf("review changed the page: %v", err)
+	}
+	if _, err := os.Lstat(".faber.json"); !os.IsNotExist(err) {
+		t.Fatal("review wrote a manifest")
+	}
+
+	if err := os.WriteFile(overviewPath, []byte(strings.Replace(changed, "API --> CMD", "API --> UNKNOWN", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	partial, _ := checkJSON(t, exitGeneric, "check", "--json")
+	if partial.Status != check.Incomplete || len(partial.Checks[0].Gaps) != 1 || len(partial.Checks[0].Findings) != 0 {
+		t.Fatalf("unexpected partial result: %+v", partial)
+	}
+	out, stderr = runCLIForDoc(t, exitGeneric, "check")
+	if stderr != "" || !strings.Contains(out, partial.Checks[0].Gaps[0].Message) {
+		t.Fatalf("missing gap: %q %q", out, stderr)
+	}
+}
+
+func TestCheckUsageAndCoverage(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, tc := range []struct {
+		args []string
+		exit int
+		code string
+	}{
+		{[]string{"check", "--json"}, 1, "operational_error"},
+		{[]string{"check", "--force", "--json"}, 64, "usage_error"},
+		{[]string{"check", "--dir", "--json"}, 64, "usage_error"},
+		{[]string{"--json", "check", ".", "other"}, 64, "usage_error"},
+		{[]string{"check", "--json", "  "}, 64, "usage_error"},
+	} {
+		out, stderr := runCLIForDoc(t, tc.exit, tc.args...)
+		var envelope cliErrorEnvelope
+		if err := json.Unmarshal([]byte(out), &envelope); err != nil || stderr != "" || envelope.OK || envelope.Error.Code != tc.code || envelope.Error.ExitCode != tc.exit {
+			t.Fatalf("bad error envelope for %v: %q %q", tc.args, out, stderr)
+		}
+	}
+	if err := os.WriteFile("go.mod", []byte("module local\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	empty, _ := checkJSON(t, exitGeneric, "check", "--json")
+	if empty.Status != check.NoCoverage || empty.Checks[0].Checked != 0 || len(empty.Checks[0].Gaps) != 1 || empty.Checks[0].Gaps[0].Code != "no_overview" {
+		t.Fatalf("no evidence must not pass: %+v", empty)
+	}
+	if err := os.WriteFile("go.mod", []byte("invalid privateValue\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, stderr := runCLIForDoc(t, exitGeneric, "check", "--json")
+	if stderr != "" || strings.Contains(out, "privateValue") || !strings.Contains(out, "operational_error") {
+		t.Fatalf("unsafe parse error: %q", out)
+	}
+}

@@ -285,6 +285,39 @@ func TestDocumentedWorkflow(t *testing.T) {
 			failOut, ordersDir)
 	})
 
+	t.Run("Go module review", func(t *testing.T) {
+		runCLIForDoc(t, exitOK, "new", "orders", "--api", "--storage")
+		t.Setenv("PATH", "")
+		out, stderr := runCLIForDoc(t, exitOK, "check", "./orders")
+		if stderr != "" {
+			t.Fatalf("unexpected check stderr: %s", stderr)
+		}
+		assertTextMatchesDoc(t, "docs/guides/day-two.md", "$ sator check ./orders", out, ordersDir, false, repo)
+		_, raw := checkJSON(t, exitOK, "check", "./orders", "--json")
+		page := "docs/reference/cli.md"
+		assertJSONSubset(t, page, extractJSONBlockAfter(t, repo, page, "sator check ./orders --json"), raw, ordersDir)
+		name := filepath.Join(ordersDir, overviewPath)
+		original, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit := bytes.Replace(original, []byte("API --> HEALTH"), []byte("API --> ADAPTER"), 1)
+		if err := os.WriteFile(name, edit, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		report, _ := checkJSON(t, exitGeneric, "check", "./orders", "--json")
+		findings := report.Checks[0].Findings
+		if len(findings) != 1 || findings[0].From != "internal/api" || findings[0].To != "internal/storage/sqlite" {
+			t.Fatalf("the guide's edit no longer demonstrates a stale arrow: %+v", report)
+		}
+		if err := os.WriteFile(name, original, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, restored := checkJSON(t, exitOK, "check", "./orders", "--json"); restored != raw {
+			t.Fatal("restoring the documented arrow did not restore the original review")
+		}
+	})
+
 	t.Run("version JSON contract", func(t *testing.T) {
 		got, stderr := runCLIForDoc(t, exitOK, "version", "--json")
 		if stderr != "" {

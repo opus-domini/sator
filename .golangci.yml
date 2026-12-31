@@ -110,6 +110,7 @@ linters:
             - $gostd
             - github.com/spf13/cobra
             - github.com/spf13/pflag
+            - github.com/opus-domini/sator/internal/check
             - github.com/opus-domini/sator/internal/scaffold
             - github.com/opus-domini/sator/internal/spec
             - github.com/opus-domini/sator/pkg/sator
