@@ -2,19 +2,25 @@
 
 ## [0.1.0](https://github.com/opus-domini/sator/compare/v0.0.5...v0.1.0) (2026-12-31)
 
+After a refactor, check whether a package gained a dependency that its diagram leaves out. In a Go module, try `sator map --from internal/api` with a package you own. Inspect the proposed arrows before copying the Markdown. Save the printed `sator check` command for future reviews. Both commands run offline and leave the project untouched. See the [day-two guide](https://opus-domini.github.io/sator/#/guides/day-two?id=preview-your-first-map) and [#28](https://github.com/opus-domini/sator/pull/28).
 
-### ⚠ BREAKING CHANGES
+### Breaking Changes
 
-* sator new rejects Go module paths that overlap external imports in the chosen starter. Use a distinct path such as example.com/orders. Import checks also reject overview pages inside nested Go modules.
+- Choose a module path distinct from the external imports used by the selected Go starter. For example, `sator new orders --api --module net` now exits 64 before writing files. Use `--module example.com/orders` or your own repository path. This also applies to previews.
+- Keep the import page in the Go module being reviewed. An overview inside a nested module now produces an incomplete review. Check that module separately from its own root.
 
 ### Features
 
-* preview Go import maps and review selected packages for drift ([#28](https://github.com/opus-domini/sator/issues/28)) ([1cca84a](https://github.com/opus-domini/sator/commit/1cca84ab9d766bad36df8973c5240d158b21b227))
-
+- **Preview a map.** Repeat `--from` to select sources or use `.` for the root. Add `--lang pt-BR` for Portuguese or `--json` to see the first file and line for each direct import. Wider maps stack destinations vertically.
+- **Check for new dependencies.** Run `sator check --exact internal/api` to require all direct module imports from the API. Repeat `--exact` for more packages, including those with no outgoing imports. New Go projects include a complete review command.
+- **Keep a concise overview.** Use `--page docs/architecture/api.md` with both commands for a [separate review](https://opus-domini.github.io/sator/#/guides/day-two?id=keep-a-separate-detail-page). Each command covers one page.
 
 ### Bug Fixes
 
-* **check:** distinguish import diagrams across named pages ([#30](https://github.com/opus-domini/sator/issues/30)) ([88b5db8](https://github.com/opus-domini/sator/commit/88b5db848fc474fc4aa629ae867554b7e3cd89ee))
+- Named previews now include the page path in the Mermaid title so a portal can distinguish maps by title. After moving the page, update `accTitle`, the sidebar link and the saved check command ([#30](https://github.com/opus-domini/sator/pull/30)).
+- Ordinary Go reviews retain independent findings when another arrow has a missing or duplicate endpoint. The review remains incomplete until the ambiguity is resolved.
+- Fresh Go diagrams show direct imports of storage adapters and the isolated Omarchy package when selected.
+- Standalone TypeScript services now enforce domain import rules in `.mts`, `.cts` and their declarations. Projects with the existing plugin can extend their Oxlint override to `src/health/**/*.{ts,cts,mts}`. Existing services keep their files.
 
 ## [0.0.5](https://github.com/opus-domini/sator/compare/v0.0.4...v0.0.5) (2026-12-31)
 
