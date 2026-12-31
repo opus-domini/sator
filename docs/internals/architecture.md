@@ -91,6 +91,8 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | All 64 Go capability combinations generate Mermaid diagrams matching real `go/parser` imports | `TestRenderProjectArchitectureOverviewAllCombinations` (`internal/templates`) |
 | The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |
 | A test-only import cannot support a production claim and gaps preserve independent findings | `TestStaleImports` and `TestIndependentEvidence` (`internal/check`) |
+| An exact Go pin below the module minimum is a finding. A newer release passes and floating selectors stay unassessed | `TestGoToolchain`, `TestToolchainInputs` and `TestToolchainMinimum` (`internal/check`) |
+| Reviewers can distinguish skipped, contradicted and incomplete checks in the same report | `TestCheckToolchainCoverage` and `TestCheckMixedResults` (`internal/cli`) |
 | Unsafe, oversized and ambiguous inputs cannot earn a clean diagram review | `TestMissingAndUnsafeInput`, `TestSourceBudget` and `TestDiagramSelection` (`internal/check`) |
 | Generated Go profiles across all 4 SQL engines and full capabilities compile, test and pass `golangci-lint` | `TestGoldenGeneratedProjectsCompileTestAndLint` (`internal/scaffold`) |
 | Compiling illegal imports in `internal/health`, `internal/api` and `pkg/` fail the exact generated `depguard` rule | `TestGoldenImportBoundaries` (`internal/scaffold`) |

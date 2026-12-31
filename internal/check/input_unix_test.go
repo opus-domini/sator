@@ -25,7 +25,7 @@ func TestNeverOpenFIFO(t *testing.T) {
 	}()
 	select {
 	case <-done:
-		if runErr != nil || report.Status != Incomplete || len(report.Checks) != 1 {
+		if runErr != nil || report.Status != Incomplete || len(report.Checks) != 2 {
 			t.Fatalf("expected incomplete review, got %+v, %v", report, runErr)
 		}
 		got := report.Checks[0]

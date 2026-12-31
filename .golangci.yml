@@ -97,6 +97,7 @@ linters:
             - "**/internal/check/**"
           allow:
             - $gostd
+            - github.com/pelletier/go-toml/v2
             - github.com/yuin/goldmark/v2/ast
             - github.com/yuin/goldmark/v2/parser
             - golang.org/x/mod/modfile

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -316,6 +317,7 @@ func TestDocumentedWorkflow(t *testing.T) {
 		if _, restored := checkJSON(t, exitOK, "check", "./orders", "--json"); restored != raw {
 			t.Fatal("restoring the documented arrow did not restore the original review")
 		}
+		checkDocumentedUpgrade(t, ordersDir, raw)
 	})
 
 	t.Run("version JSON contract", func(t *testing.T) {
@@ -450,4 +452,35 @@ func TestDocumentedWorkflow(t *testing.T) {
 		assertTextMatchesDoc(t, "README.md", "$ make lint", got, dir, false, repo)
 		assertTextMatchesDoc(t, "docs/README.md", "$ make lint", got, dir, false, repo)
 	})
+}
+
+func checkDocumentedUpgrade(t *testing.T, root, clean string) {
+	t.Helper()
+	name := filepath.Join(root, "go.mod")
+	original, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := spec.DefaultGoVersion
+	start := strings.LastIndexByte(pin, '.') + 1
+	patch, err := strconv.Atoi(pin[start:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	minimum := pin[:start] + strconv.Itoa(patch+1)
+	edited := bytes.Replace(original, []byte("go "+pin), []byte("go "+minimum), 1)
+	if err := os.WriteFile(name, edited, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	report, _ := checkJSON(t, exitGeneric, "check", root, "--json")
+	findings := report.Checks[1].Findings
+	if len(findings) != 1 || findings[0].Minimum != minimum || findings[0].Pinned != pin {
+		t.Fatalf("the guide's module upgrade no longer reveals a lower pin: %+v", report)
+	}
+	if err := os.WriteFile(name, original, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, restored := checkJSON(t, exitOK, "check", root, "--json"); restored != clean {
+		t.Fatal("restoring the go directive did not restore the original review")
+	}
 }

@@ -44,7 +44,7 @@ func inspect(t *testing.T, root, status string) Result {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Module != "example.org/orders" || report.Status != status || len(report.Checks) != 1 {
+	if report.Module != "example.org/orders" || report.Status != status || len(report.Checks) != 2 || report.Checks[1].Status != NoCoverage {
 		t.Fatalf("expected %s report, got %+v", status, report)
 	}
 	got := report.Checks[0]

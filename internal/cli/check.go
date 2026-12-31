@@ -21,10 +21,11 @@ var errCheckReported = errors.New("check reported an outstanding issue")
 func newCheckCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "check [dir]",
-		Short: "Review documented Go imports against local source",
-		Long: "Check explicit Go import arrows in docs/architecture/overview.md.\n" +
+		Short: "Review documented Go imports and the local Go toolchain pin",
+		Long: "Check direct imports in docs/architecture/overview.md against Go source.\n" +
+			"Compare the exact Go pin in mise.toml with the go.mod minimum.\n" +
 			"Select one module root (default .). Inspection is read-only and offline.\n" +
-			"No Faber, Git, Go installation or Sator history is required.\n\n" +
+			"Each check reports its own coverage. No project tools are required.\n\n" +
 			"EXIT CODES:\n" +
 			"  0   At least one checked claim, no findings or incomplete checks\n" +
 			"  1   Findings, incomplete review, no coverage or operational error\n" +
@@ -69,7 +70,8 @@ func printCheck(out io.Writer, report check.Report) error {
 		if len(result.Findings) == 1 {
 			noun = "finding"
 		}
-		fmt.Fprintf(&b, "  %s · %d checked · %d %s\n", result.ID, result.Checked, len(result.Findings), noun)
+		status := strings.ReplaceAll(result.Status, "_", " ")
+		fmt.Fprintf(&b, "  %s · %s · %d checked · %d %s\n", result.ID, status, result.Checked, len(result.Findings), noun)
 		for _, finding := range result.Findings {
 			fmt.Fprintf(&b, "    %s:%d  %s\n      %s\n", finding.Path, finding.Line, finding.Message, finding.Hint)
 		}

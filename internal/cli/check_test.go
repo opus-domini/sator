@@ -43,12 +43,89 @@ func TestCheckGeneratedProjects(t *testing.T) {
 				}
 				want := strings.Count(string(page), " --> ")
 				report, _ := checkJSON(t, exitOK, "check", root, "--json")
+				if len(report.Checks) != 2 || report.Checks[1].ID != "go.toolchain" ||
+					report.Checks[1].Status != check.Clean || report.Checks[1].Checked != 1 {
+					t.Fatalf("generated toolchain was not verified: %+v", report)
+				}
 				r := report.Checks[0]
 				if want == 0 || report.Status != check.Clean || report.Module != "example.org/shop/v2" ||
 					r.ID != "go.direct-import" || r.Checked != want || len(r.Gaps)+len(r.Findings) != 0 {
 					t.Fatalf("expected all %d solid claims in %v, got %+v", want, args, report)
 				}
 			})
+		}
+	}
+}
+
+func TestCheckToolchainCoverage(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("PATH", "")
+	if err := os.WriteFile("go.mod", []byte("module example.org/orders\n\ngo 1.25.5\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	review := func(config string, exit int, status string) (check.Result, string, string) {
+		t.Helper()
+		if err := os.WriteFile("mise.toml", []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		report, raw := checkJSON(t, exit, "check", "--json")
+		out, stderr := runCLIForDoc(t, exit, "check")
+		if report.Status != status || len(report.Checks) != 2 || report.Checks[0].Status != check.NoCoverage ||
+			report.Checks[1].Status != status || stderr != "" || !strings.Contains(out, "go.direct-import · no coverage") ||
+			!strings.Contains(out, "go.toolchain · "+strings.ReplaceAll(status, "_", " ")) {
+			t.Fatalf("unexpected report: %s, text=%q, stderr=%q", raw, out, stderr)
+		}
+		return report.Checks[1], out, raw
+	}
+	review("tools.go = '1.26.0'", exitOK, check.Clean)
+	review("tools.go = 'latest'", exitGeneric, check.NoCoverage)
+	r, out, raw := review("tools.go = '1.25.4'", exitGeneric, check.Findings)
+	if len(r.Findings) != 1 || r.Findings[0].Pinned != "1.25.4" || r.Findings[0].Minimum != "1.25.5" ||
+		!strings.Contains(out, "go.mod:3") || !strings.Contains(out, r.Findings[0].Message) ||
+		!strings.Contains(out, r.Findings[0].Hint) || strings.Contains(raw, `"from"`) || strings.Contains(raw, `"to"`) {
+		t.Fatalf("wrong toolchain evidence: %s, text=%q", raw, out)
+	}
+	_, out, raw = review("tools.go = '1.25.4'\nenv.SECRET = privateValue", exitGeneric, check.Incomplete)
+	if strings.Contains(out+raw, "privateValue") {
+		t.Fatal("revealed malformed TOML data")
+	}
+}
+
+func TestCheckMixedResults(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "orders")
+	runCLIForDoc(t, exitOK, "new", "orders", "--api", "--dir", root)
+	t.Chdir(root)
+	t.Setenv("PATH", "")
+	original, err := os.ReadFile(overviewPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ arrow, toml, status, imports, pin string }{
+		{"CMD", "tools.go='1.21.0'", check.Findings, check.Findings, check.Findings},
+		{"UNKNOWN", "tools.go='1.21.0'", check.Incomplete, check.Incomplete, check.Findings},
+		{"CMD", "tools.go=", check.Incomplete, check.Findings, check.Incomplete},
+		{"HEALTH", "tools.go='latest'", check.Clean, check.Clean, check.NoCoverage},
+		{"CMD", "tools.go='latest'", check.Findings, check.Findings, check.NoCoverage},
+	} {
+		changed := strings.Replace(string(original), "API --> HEALTH", "API --> "+tc.arrow, 1)
+		if err := os.WriteFile(overviewPath, []byte(changed), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile("mise.toml", []byte(tc.toml), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		exit := exitGeneric
+		if tc.status == check.Clean {
+			exit = exitOK
+		}
+		got, _ := checkJSON(t, exit, "check", "--json")
+		if got.Status != tc.status || len(got.Checks) != 2 || got.Checks[0].Status != tc.imports || got.Checks[1].Status != tc.pin {
+			t.Fatalf("wrong scope for %+v: %+v", tc, got)
+		}
+		for _, r := range got.Checks {
+			if (r.Status == check.Findings) != (len(r.Findings) == 1) || (r.Status == check.Incomplete && len(r.Gaps) != 1) {
+				t.Fatalf("lost evidence: %+v", got)
+			}
 		}
 	}
 }

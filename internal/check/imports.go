@@ -24,26 +24,20 @@ const (
 )
 
 func checkImports(ctx context.Context, root *os.Root, module string) Result {
-	result := Result{ID: "go.direct-import", Status: Clean, Findings: []Finding{}, Gaps: []Gap{}}
+	result := newResult("go.direct-import")
 	data, err := safefs.ReadRegularNoSymlink(root, overview, maxFileBytes)
 	if errors.Is(err, fs.ErrNotExist) {
-		result.Status = NoCoverage
-		result.Gaps = append(result.Gaps, Gap{Code: "no_overview", Path: overview, Message: "No architecture overview to check."})
-		return result
+		return result.withGap(NoCoverage, Gap{Code: "no_overview", Path: overview, Message: "No architecture overview to check."})
 	}
 	if err != nil {
-		result.Status = Incomplete
-		result.Gaps = append(result.Gaps, readGap(overview, err))
-		return result
+		return result.withGap(Incomplete, readGap(overview, err))
 	}
 	edges, gap := readDiagram(data)
 	if gap != nil {
-		result.Status = Incomplete
 		if gap.Code == "no_diagram" {
-			result.Status = NoCoverage
+			return result.withGap(NoCoverage, *gap)
 		}
-		result.Gaps = append(result.Gaps, *gap)
-		return result
+		return result.withGap(Incomplete, *gap)
 	}
 
 	packages := make(map[string]*source)

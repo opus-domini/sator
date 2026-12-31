@@ -211,7 +211,7 @@ func newRoot(deps runtimeDeps) *cobra.Command {
 		Use:   "sator",
 		Short: "Scaffold Go and TypeScript projects and check Go architecture claims",
 		Long: "Sator creates Go projects and TypeScript services with native checks.\n" +
-			"Use sator check to review a Go module's documented imports offline.\n\n" +
+			"Use sator check to review documented imports and the Go toolchain pin offline.\n\n" +
 			"Preview any scaffold with --dry-run (even before installing Faber).\n" +
 			"Real generation runs faber init and hands full ownership to your team.\n\n" +
 			"Exit codes: 0 success, 1 non-clean review or operational error, 64 usage error.",

@@ -4,19 +4,24 @@
 
 ## Review a Go module
 
-Use `sator check` after moving responsibilities between packages. Start with a module created by `sator new orders --api --storage`. You can run the review even before `make tidy`.
+Use `sator check` after moving responsibilities between packages or raising the minimum Go version. Start with a module created by `sator new orders --api --storage`. You can run the review even before `make tidy`.
 
 ```text
 $ sator check ./orders
 example.com/orders · clean
-  go.direct-import · 4 checked · 0 findings
+  go.direct-import · clean · 4 checked · 0 findings
+  go.toolchain · clean · 1 checked · 0 findings
 ```
 
 Try a reversible mistake in a scratch copy. In `docs/architecture/overview.md`, change `API --> HEALTH` to `API --> ADAPTER`. Run the same command. The API relies on an interface, so the new arrow to the concrete storage package has no direct import to support it. The report identifies the line and exits 1. Restore the original arrow and check again.
 
 During a real review, inspect the source before changing the diagram. If the dependency moved, correct or remove the arrow. If the code changed unintentionally, fix the code and run the native tests and linter. Adding an import just to satisfy the drawing can introduce a dependency your design forbids.
 
-The review checks plain solid arrows in the supported Go overview. Dashed wiring, imports in tests and relationships left out of the drawing do not count. A summary can omit packages. A green result covers only the claims the report counted. Read the [scope, gaps and JSON contract](../reference/cli.md#sator-check) before using the result in a script.
+The review checks plain solid arrows in the supported Go overview. Dashed wiring, imports in tests and relationships left out of the drawing do not count. A summary can omit packages.
+
+Now raise the patch number on the `go` line of the scratch module's `go.mod`. Leave the exact version under `[tools]` in `mise.toml` untouched. Run the check again. It points to the new minimum and names the older pin. Restore the original minimum to finish the exercise. For a real upgrade, choose a pin that meets the new minimum and verify the build. A newer patch is fine.
+
+**Read both rows.** Even a project without a diagram can pass the toolchain check. If you see `go.direct-import · no coverage`, the review has verified no architecture claims. Read the [scope, gaps and JSON contract](../reference/cli.md#sator-check) before using the result in a script.
 
 ## Ownership boundaries
 

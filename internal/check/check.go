@@ -38,12 +38,14 @@ type Result struct {
 	Gaps     []Gap     `json:"gaps"`
 }
 
-// Finding identifies a claim contradicted by complete source evidence.
+// Finding identifies a contradicted claim with the evidence for its check.
 type Finding struct {
 	Path    string `json:"path"`
 	Line    int    `json:"line"`
-	From    string `json:"from"`
-	To      string `json:"to"`
+	From    string `json:"from,omitempty"`
+	To      string `json:"to,omitempty"`
+	Pinned  string `json:"pinned,omitempty"`
+	Minimum string `json:"minimum,omitempty"`
 	Message string `json:"message"`
 	Hint    string `json:"hint"`
 }
@@ -57,6 +59,34 @@ type Gap struct {
 }
 
 const maxFileBytes = 2 << 20
+
+func newResult(id string) Result {
+	return Result{ID: id, Status: Clean, Findings: []Finding{}, Gaps: []Gap{}}
+}
+
+func (r Result) withGap(status string, gap Gap) Result {
+	r.Status = status
+	r.Gaps = append(r.Gaps, gap)
+	return r
+}
+
+// A skipped check neither supplies evidence nor invalidates another check.
+func overallStatus(checks []Result) string {
+	status := NoCoverage
+	for _, r := range checks {
+		switch r.Status {
+		case Incomplete:
+			return Incomplete
+		case Findings:
+			status = Findings
+		case Clean:
+			if status == NoCoverage && r.Checked > 0 {
+				status = Clean
+			}
+		}
+	}
+	return status
+}
 
 // Run checks a single module root. Failure to identify that module is an
 // operational error. Missing or unreadable evidence belongs in the report.
@@ -88,5 +118,9 @@ func Run(ctx context.Context, dir string) (Report, error) {
 	if err := ctx.Err(); err != nil {
 		return Report{}, err
 	}
-	return Report{Module: name, Status: imports.Status, Checks: []Result{imports}}, nil
+	checks := []Result{imports, checkToolchain(root, mod.Go)}
+	if err := ctx.Err(); err != nil {
+		return Report{}, err
+	}
+	return Report{Module: name, Status: overallStatus(checks), Checks: checks}, nil
 }
