@@ -32,6 +32,8 @@ func TestDiagramSelection(t *testing.T) {
 		{"conceptual", strings.Replace(demo, "direct Go package imports", "runtime calls", 1), "unknown_mapping"},
 		{"bad bytes", demo + "\xff", "invalid_document"},
 		{"not closed", strings.TrimSuffix(demo, "\n```\n\n"+legend+"\n"), "unclosed_diagram"},
+		{"other direction", strings.Replace(demo, "flowchart TB", "flowchart RL", 1), "unsupported_diagram"},
+		{"extra statement", strings.Replace(demo, "flowchart TB", "flowchart LR; A --> B", 1), "unsupported_diagram"},
 		{"sequence", strings.Replace(demo, "flowchart TB", "sequenceDiagram", 1), "unsupported_diagram"},
 		{"no solid arrows", overviewWith(`A -. "opens" .-> B`), "empty_diagram"},
 		{"unknown target", overviewWith(simple + "\nPUB --> UNKNOWN"), "unknown_node"},
@@ -55,6 +57,7 @@ func TestDiagramSelection(t *testing.T) {
 
 func FuzzReadDiagram(f *testing.F) {
 	f.Add(overviewWith(simple))
+	f.Add(strings.Replace(overviewWith(simple), "flowchart TB", "flowchart LR", 1))
 	f.Add(strings.Replace(overviewWith(internalMap), legend, internalLegend, 1))
 	f.Add(strings.Replace(overviewWith(internalMap), legend, internalLegend+"\n\n"+internalLegendPT, 1))
 	f.Add(overviewWith(simple + "\nPUB --> UNKNOWN"))

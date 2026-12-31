@@ -178,8 +178,9 @@ var (
 )
 
 func (d diagram) claims(exact bool) (importGraph, *Gap) {
-	if strings.TrimSpace(d.lines[0]) != "flowchart TB" {
-		return importGraph{}, diagramGap("unsupported_diagram", d.start, "Expected a Go imports flowchart TB.")
+	header := strings.TrimSpace(d.lines[0])
+	if header != "flowchart TB" && header != "flowchart LR" {
+		return importGraph{}, diagramGap("unsupported_diagram", d.start, "Expected flowchart TB or flowchart LR for Go imports.")
 	}
 	g := importGraph{nodes: make(map[string]string), unresolved: make(map[string]bool)}
 	var edges []claim

@@ -87,14 +87,12 @@ func (m ImportMap) render(portuguese bool) (string, error) {
 		instruction = "Confira a partir da raiz do módulo com"
 	}
 
-	var b strings.Builder
-	fmt.Fprintf(&b, "```mermaid\nflowchart TB\n  %s\n  accDescr: %s\n", title, description)
 	// Number sources first. Short IDs keep long paths out of the arrow list.
 	ids := make(map[string]int)
 	for _, dir := range m.From {
 		ids[dir] = len(ids) + 1
-		fmt.Fprintf(&b, "  P%d([\"%s\"]):::entry\n", ids[dir], dir)
 	}
+	var targets []string
 	for _, edge := range m.Imports {
 		if ids[edge.To] != 0 {
 			continue
@@ -103,7 +101,21 @@ func (m ImportMap) render(portuguese bool) (string, error) {
 			return "", errMapSize
 		}
 		ids[edge.To] = len(ids) + 1
-		fmt.Fprintf(&b, "  P%d(\"%s\"):::core\n", ids[edge.To], edge.To)
+		targets = append(targets, edge.To)
+	}
+
+	direction := "TB"
+	if len(targets) >= 6 {
+		// Stack destinations vertically to avoid shrinking long rows of paths.
+		direction = "LR"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "```mermaid\nflowchart %s\n  %s\n  accDescr: %s\n", direction, title, description)
+	for _, dir := range m.From {
+		fmt.Fprintf(&b, "  P%d([\"%s\"]):::entry\n", ids[dir], dir)
+	}
+	for _, dir := range targets {
+		fmt.Fprintf(&b, "  P%d(\"%s\"):::core\n", ids[dir], dir)
 	}
 	for _, edge := range m.Imports {
 		fmt.Fprintf(&b, "  P%d --> P%d\n", ids[edge.From], ids[edge.To])

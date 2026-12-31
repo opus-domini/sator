@@ -88,6 +88,8 @@ sator map --from internal/api --from internal/health --json
 
 The first command prints Markdown. Rounded blue capsules identify the sources you selected. Arrows point to their direct imports within the module. A source without an arrow makes a useful claim too. The second command shows each pair's first occurrence. For example, in the `orders` starter the API imports `internal/health` in `internal/api/dto.go` and `pkg/orders` in `internal/api/server.go`.
 
+When the selected sources import at least six distinct packages outside the selection, the diagram runs left to right. This gives paths more room but can require vertical scrolling. Try switching `flowchart LR` to `flowchart TB` or vice versa. For dense maps or narrow screens, zoom in or preview fewer sources.
+
 1. Read the import sites. If a package now depends on something it should avoid, fix the code and run your project's tests.
 2. If the relationships belong in the documentation, copy the diagram, legend and review command into `docs/architecture/overview.md`. Keep one supported import map per page. Preserve the rest of the page. When it already has a map, compare the proposals by package path and edit the existing diagram by hand.
 3. Run the printed command from the module root. For these two sources, run `sator check --exact internal/api --exact internal/health`. With the preview alone in `orders`, that checks two arrows and two selections. With the full starter map, the same command checks seven claims.

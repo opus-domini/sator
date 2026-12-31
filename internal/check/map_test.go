@@ -70,7 +70,8 @@ import (
 		root := newModule(t)
 		write(t, root, "version.go", "package lib\n")
 		m, err := Preview(t.Context(), root, []string{"."}, false)
-		if err != nil || m.Imports == nil || len(m.Imports) != 0 || strings.Contains(m.Markdown, "-->") {
+		if err != nil || m.Imports == nil || len(m.Imports) != 0 || strings.Contains(m.Markdown, "-->") ||
+			!strings.Contains(m.Markdown, "flowchart TB\n") {
 			t.Fatalf("invented imports: %+v, %v", m, err)
 		}
 		write(t, root, overview, m.Markdown)
@@ -82,6 +83,53 @@ import (
 	})
 	t.Run("no partial proposals", testPreviewFailures)
 	t.Run("node and arrow budgets", testPreviewSize)
+}
+
+func TestImportMapLayout(t *testing.T) {
+	root := newModule(t)
+	const prefix = "package p\n"
+	imports := ""
+	for i := range 5 {
+		imports += fmt.Sprintf("import _ \"example.org/orders/d%d\"\n", i)
+	}
+	write(t, root, "b/b.go", prefix+imports)
+	from := []string{"b", "a"}
+	for _, direction := range []string{"TB", "LR"} {
+		a := prefix + "import _ \"example.org/orders/b\"\n" + imports
+		arrows := 11 // One selected destination and five shared targets.
+		if direction == "LR" {
+			a += "import _ \"example.org/orders/d5\"\n"
+			arrows++
+		}
+		for _, pt := range []bool{false, true} {
+			write(t, root, "a/a.go", a)
+			got, err := Preview(t.Context(), root, from, pt)
+			if err != nil || !strings.Contains(got.Markdown, "flowchart "+direction+"\n") ||
+				len(got.Imports) != arrows || !strings.Contains(got.Markdown, "  P1 --> P2\n  P1 --> P3\n") {
+				t.Fatalf("want %s with %d arrows, got %+v, %v", direction, arrows, got, err)
+			}
+			again, err := Preview(t.Context(), root, []string{"a", "b"}, pt)
+			if err != nil || !reflect.DeepEqual(again, got) {
+				t.Fatalf("unstable %s preview: %+v, %v", direction, again, err)
+			}
+			write(t, root, overview, got.Markdown)
+			if inspect(t, root, Clean).Checked != arrows || requireExact(t, root, Clean, from...).Checked != arrows+2 {
+				t.Fatal("missing claims")
+			}
+			write(t, root, "a/a.go", strings.Replace(a, "/d0", "/new", 1))
+			ordinary := inspect(t, root, Findings)
+			exact := requireExact(t, root, Findings, from...)
+			if len(ordinary.Findings) != 1 || len(exact.Findings) != 2 {
+				t.Fatalf("expected one stale and one new import: %+v, %+v", ordinary, exact)
+			}
+			other := strings.NewReplacer("flowchart TB", "flowchart LR", "flowchart LR", "flowchart TB")
+			write(t, root, overview, other.Replace(got.Markdown))
+			if !reflect.DeepEqual(inspect(t, root, Findings), ordinary) ||
+				!reflect.DeepEqual(requireExact(t, root, Findings, from...), exact) {
+				t.Fatal("orientation changed findings")
+			}
+		}
+	}
 }
 
 func testPreviewFailures(t *testing.T) {

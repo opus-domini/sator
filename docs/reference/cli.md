@@ -49,6 +49,8 @@ Run in a Go module or pass its root. The command reads the root `go.mod` and sel
 
 Markdown includes a Mermaid block, a literal-path legend and the matching `sator check` invocation. Each arrow represents a distinct direct import from a selected source. A destination only has its own imports examined when you select it too. IDs can change when you add sources. Compare paths across previews.
 
+With six or more distinct destinations outside the selected sources, the preview uses `flowchart LR` to stack targets vertically. Smaller previews use `flowchart TB`. You can switch between the two headers without changing what Sator checks.
+
 The following excerpt omits only the `markdown` string, which equals the normal output including the final newline.
 
 ```bash
@@ -126,7 +128,7 @@ Use `--only` once with one exact ID. Only the selected check runs and appears in
 
 ### Go direct imports
 
-`go.direct-import` reads a single top-level Mermaid `flowchart TB` in `docs/architecture/overview.md` titled `Go imports` or `Dependências em Go`. Keep one unambiguous legend immediately after the fence. The starter legend identifies `cmd/<name>`, the `internal/` directory and the meaning of solid arrows. Short labels such as `storage/sqlite` resolve under `internal/`. If a node uses the label `pkg`, even an unused node, the legend must start by naming its public package. Sator never infers that directory.
+`go.direct-import` reads a single top-level Mermaid `flowchart TB` or `flowchart LR` in `docs/architecture/overview.md` titled `Go imports` or `Dependências em Go`. Keep one unambiguous legend immediately after the fence. The starter legend identifies `cmd/<name>`, the `internal/` directory and the meaning of solid arrows. Short labels such as `storage/sqlite` resolve under `internal/`. If a node uses the label `pkg`, even an unused node, the legend must start by naming its public package. Sator never infers that directory.
 
 For a custom layout, use full module-relative labels for **every** node, including `.` for a package in the root. For example, `CLI("internal/cli")` and `LIB("pkg")` now mean those literal directories. Pair the English title with the first legend below or the Portuguese title with the second. Keep only the matching sentence pair.
 
