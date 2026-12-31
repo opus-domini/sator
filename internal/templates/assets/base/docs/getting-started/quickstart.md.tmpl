@@ -94,8 +94,10 @@ A SPA Vite + React + TypeScript vive em `web/` e é embarcada no binário Go via
 ```bash
 make dev-web    # Servidor de desenvolvimento Vite com hot reload
 make test-web   # Executa testes da SPA (Vitest)
-make build-web  # Compila ativos embarcados em internal/ui/dist (já incluído em make build e make ci-fast)
+make build-web  # Compila a SPA (incluído em make run, make build e make ci-fast)
 ```
+
+Versione `web/package-lock.json` e os dois arquivos `.gitkeep`. O Git ignora os arquivos compilados. Após `make clean`, `internal/ui/dist/.gitkeep` permite testar Go sem compilar a SPA.
 [[- end]]
 [[- if .Omarchy]]
 
@@ -203,8 +205,10 @@ The Vite + React + TypeScript SPA lives in `web/` and is embedded in the Go bina
 ```bash
 make dev-web    # Vite dev server with hot reload
 make test-web   # Run SPA tests (Vitest)
-make build-web  # Build embedded assets into internal/ui/dist (included in make build and make ci-fast)
+make build-web  # Build the SPA (included in make run, make build and make ci-fast)
 ```
+
+Commit `web/package-lock.json` and both `.gitkeep` files. Git ignores the bundle. After `make clean`, `internal/ui/dist/.gitkeep` lets you test Go without building the SPA.
 [[- end]]
 [[- if .Omarchy]]
 

@@ -7,7 +7,8 @@ coverage.*
 *.test
 [[- if .Web]]
 web/node_modules/
-web/dist/
+/internal/ui/dist/*
+!/internal/ui/dist/.gitkeep
 [[- end]]
 [[- if and .HasSQLite (or .HasHTTP .Daemon)]]
 

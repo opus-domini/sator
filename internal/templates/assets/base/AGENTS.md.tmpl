@@ -31,7 +31,7 @@ As fronteiras abaixo são impostas mecanicamente por `depguard` em `.golangci.ym
 - `internal/storage/[[.StoragePackage]]/`: único pacote de produção autorizado a importar `database/sql` e `[[.StorageDriverModule]]`.
 [[- end]]
 [[- if .Web]]
-- `web/` e `internal/ui/`: SPA Vite/React/TS embarcada no binário via `//go:embed`.
+- `web/` e `internal/ui/`: `make run` e `make build` compilam a SPA antes de embarcá-la no binário. Em `internal/ui/dist/`, versione apenas `.gitkeep`.
 [[- end]]
 [[- if .Daemon]]
 - `internal/daemon/` e `packaging/systemd/`: ciclo de vida de daemon e unit systemd de usuário.
@@ -97,7 +97,7 @@ The package boundaries below are mechanically enforced by `depguard` in `.golang
 - `internal/storage/[[.StoragePackage]]/`: the only production package permitted to import `database/sql` and `[[.StorageDriverModule]]`.
 [[- end]]
 [[- if .Web]]
-- `web/` and `internal/ui/`: Vite + React + TypeScript SPA embedded into the Go binary via `//go:embed`.
+- `web/` and `internal/ui/`: `make run` and `make build` build the SPA before embedding it in the Go binary. Track only `.gitkeep` under `internal/ui/dist/`.
 [[- end]]
 [[- if .Daemon]]
 - `internal/daemon/` and `packaging/systemd/`: daemon lifecycle management and systemd user unit.

@@ -60,6 +60,9 @@ func TestRenderProjectBase(t *testing.T) {
 	}
 
 	makefile := string(byPath["Makefile"].Content)
+	if strings.Contains(makefile, "build-web") || strings.Contains(string(byPath[".gitignore"].Content), "internal/ui/dist") {
+		t.Error("a project without web must not need web build or ignore rules")
+	}
 	// golangci-lint itself rejects a build Go older than the targeted Go version,
 	// so check-lint only verifies that the binary is on PATH.
 	wantCheckLint := []string{
@@ -106,7 +109,8 @@ func TestRenderProjectFullCapabilities(t *testing.T) {
 		"internal/health/storage.go",
 		"internal/storage/sqlite/store.go",
 		"internal/ui/embed.go",
-		"internal/ui/dist/index.html",
+		"internal/ui/dist/.gitkeep",
+		"web/public/.gitkeep",
 		"web/package.json",
 		"web/vite.config.ts",
 		"web/.gitignore",
@@ -132,6 +136,9 @@ func TestRenderProjectFullCapabilities(t *testing.T) {
 			t.Errorf("retired health route in %s", f.Path)
 		}
 	}
+	if _, ok := byPath["internal/ui/dist/index.html"]; ok {
+		t.Error("the built page must come from Vite")
+	}
 	proxy := string(byPath["web/vite.config.ts"].Content)
 	for _, prefix := range []string{"/api", "/livez", "/readyz"} {
 		if !strings.Contains(proxy, strconv.Quote(prefix)+`: "http://127.0.0.1:8080"`) {
@@ -153,6 +160,9 @@ func TestRenderProjectFullCapabilities(t *testing.T) {
 	}
 	if !strings.Contains(makefile, "build: check-go build-web") {
 		t.Error("expected Makefile build target to depend on build-web when Web=true")
+	}
+	if !strings.Contains(makefile, "run: check-go build-web") {
+		t.Error("make run must build the web application before starting Go")
 	}
 	if !strings.Contains(makefile, "test-web build-web") {
 		t.Error("expected Makefile ci-fast target to run test-web build-web when Web=true")
@@ -429,8 +439,7 @@ func TestRenderProjectLocalesDefaultPTBRAndHybrid(t *testing.T) {
 		wantDocsLang   string
 		wantSpecsLang  string
 		wantAgentsSub  string
-		wantDistLang   string
-		wantDistSub    string
+		wantWebGuide   string
 		wantSPALang    string
 		wantQMLTooltip string
 	}{
@@ -441,8 +450,7 @@ func TestRenderProjectLocalesDefaultPTBRAndHybrid(t *testing.T) {
 			wantDocsLang:   "en",
 			wantSpecsLang:  "en",
 			wantAgentsSub:  "# Repository Guidelines: locale-demo",
-			wantDistLang:   `<html lang="en">`,
-			wantDistSub:    "Run <code>make build-web</code>",
+			wantWebGuide:   "Commit `web/package-lock.json`",
 			wantSPALang:    `<html lang="en">`,
 			wantQMLTooltip: `tooltipText: root.available ? "Locale Demo active" : "Locale Demo unavailable"`,
 		},
@@ -453,8 +461,7 @@ func TestRenderProjectLocalesDefaultPTBRAndHybrid(t *testing.T) {
 			wantDocsLang:   "pt-BR",
 			wantSpecsLang:  "pt-BR",
 			wantAgentsSub:  "# Diretrizes do Repositório: locale-demo",
-			wantDistLang:   `<html lang="pt-BR">`,
-			wantDistSub:    "Execute <code>make build-web</code>",
+			wantWebGuide:   "Versione `web/package-lock.json`",
 			wantSPALang:    `<html lang="pt-BR">`,
 			wantQMLTooltip: `tooltipText: root.available ? "Locale Demo ativo" : "Locale Demo indisponível"`,
 		},
@@ -465,8 +472,7 @@ func TestRenderProjectLocalesDefaultPTBRAndHybrid(t *testing.T) {
 			wantDocsLang:   "en",
 			wantSpecsLang:  "pt-BR",
 			wantAgentsSub:  "# Repository Guidelines: locale-demo",
-			wantDistLang:   `<html lang="en">`,
-			wantDistSub:    "Run <code>make build-web</code>",
+			wantWebGuide:   "Commit `web/package-lock.json`",
 			wantSPALang:    `<html lang="en">`,
 			wantQMLTooltip: `tooltipText: root.available ? "Locale Demo active" : "Locale Demo unavailable"`,
 		},
@@ -477,8 +483,7 @@ func TestRenderProjectLocalesDefaultPTBRAndHybrid(t *testing.T) {
 			wantDocsLang:   "es",
 			wantSpecsLang:  "es",
 			wantAgentsSub:  "# Repository Guidelines: locale-demo",
-			wantDistLang:   `<html lang="es">`,
-			wantDistSub:    "Run <code>make build-web</code>",
+			wantWebGuide:   "Commit `web/package-lock.json`",
 			wantSPALang:    `<html lang="es">`,
 			wantQMLTooltip: `tooltipText: root.available ? "Locale Demo active" : "Locale Demo unavailable"`,
 		},
@@ -521,9 +526,9 @@ func TestRenderProjectLocalesDefaultPTBRAndHybrid(t *testing.T) {
 				t.Errorf("CLAUDE.md must not be rendered for locale %s", tc.name)
 			}
 
-			distHTML := string(byPath["internal/ui/dist/index.html"].Content)
-			if !strings.Contains(distHTML, tc.wantDistLang) || !strings.Contains(distHTML, tc.wantDistSub) {
-				t.Errorf("internal/ui/dist/index.html mismatch:\n%s", distHTML)
+			guide := string(byPath["docs/getting-started/quickstart.md"].Content)
+			if !strings.Contains(guide, tc.wantWebGuide) || !strings.Contains(guide, "internal/ui/dist/.gitkeep") {
+				t.Errorf("missing localized web build guidance:\n%s", guide)
 			}
 			spaHTML := string(byPath["web/index.html"].Content)
 			if !strings.Contains(spaHTML, tc.wantSPALang) {

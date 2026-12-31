@@ -211,10 +211,16 @@ func TestGenerateNextStepsBaselineCommit(t *testing.T) {
 	cases := []struct {
 		name           string
 		gitInit        bool
+		web            bool
 		preexistingGit bool
 		wantGitInited  bool
 		wantTail       []string
 	}{
+		{
+			name:     "web: ci-fast builds the SPA once",
+			web:      true,
+			wantTail: []string{ciStep},
+		},
 		{
 			name:          "sator runs git init: baseline commit",
 			gitInit:       true,
@@ -241,6 +247,7 @@ func TestGenerateNextStepsBaselineCommit(t *testing.T) {
 			}
 			cfg := spec.Default("steps-app")
 			cfg.GitInit = tc.gitInit
+			cfg.Web = tc.web
 
 			res, err := scaffold.Generate(context.Background(), cfg, scaffold.Options{TargetDir: target, Force: tc.preexistingGit})
 			if err != nil {
@@ -256,7 +263,7 @@ func TestGenerateNextStepsBaselineCommit(t *testing.T) {
 				t.Fatalf("NextSteps tail = %q, want %q (all: %q)", got, tc.wantTail, res.NextSteps)
 			}
 			for _, step := range res.NextSteps[:len(res.NextSteps)-len(tc.wantTail)] {
-				if strings.Contains(step, "git commit") || strings.Contains(step, "skills-link") {
+				if strings.Contains(step, "git commit") || strings.Contains(step, "skills-link") || step == "make build-web" {
 					t.Fatalf("unexpected step %q before the tail: %q", step, res.NextSteps)
 				}
 			}

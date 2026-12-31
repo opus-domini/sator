@@ -29,7 +29,12 @@ check_project() {
 	test ! -e "$name/.git"
 	faber -C "$name" check
 	faber -C "$name" adr check 0001
-	make -C "$name" tidy ci-fast
+	make -C "$name" tidy
+	if [[ -f "$name/internal/ui/embed.go" ]]; then
+		test ! -e "$name/internal/ui/dist/index.html"
+		make -C "$name" test
+	fi
+	make -C "$name" ci-fast
 }
 
 # After scaffolding, the native service checks need neither generator on PATH.
@@ -125,8 +130,25 @@ check_project standalone --storage
 check_project pg-job --daemon --storage postgres
 check_project cobra --cli --api --storage
 check_project time --web --daemon --omarchy --storage --specs-lang pt-BR
-test -s time/internal/ui/dist/index.html
-test -d time/internal/ui/dist/assets
+(
+	cd time
+	dist=internal/ui/dist
+	test -s "$dist/index.html"
+	compgen -G "$dist/assets/*.js" >/dev/null
+	git add -A -- .
+	test "$(git ls-files -- "$dist")" = "$dist/.gitkeep"
+	git ls-files --error-unmatch web/package-lock.json web/public/.gitkeep
+	touch "$dist/obsolete"
+	make clean
+	test "$(ls -A "$dist")" = .gitkeep
+	make test
+	make -n run | awk '/npm .* run build/ { web=NR } /go run .* daemon/ { server=NR } END { exit !(web && web < server) }'
+	make build
+	test -s "$dist/index.html"
+	compgen -G "$dist/assets/*.js" >/dev/null
+	git diff --exit-code -- "$dist"
+	test -z "$(git ls-files --others --exclude-standard -- "$dist")"
+)
 
 # The optional daemon changes the CLI entrypoint. Only storage adds a pinger.
 make -n -C cobra run | grep -F './cmd/cobra serve'
