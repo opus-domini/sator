@@ -33,7 +33,7 @@ const exampleImportMap = "~~~mermaid\n" +
 	"Solid arrows represent direct Go package imports."
 
 func newCheckCmd() *cobra.Command {
-	var only []string
+	var only, exact []string
 	cmd := &cobra.Command{
 		Use:   "check [dir]",
 		Short: "Review documented Go imports and the local Go toolchain pin",
@@ -42,6 +42,8 @@ func newCheckCmd() *cobra.Command {
 			"Select one module root (default .). Inspection is read-only and offline.\n" +
 			"Each check reports its own coverage. No project tools are required.\n" +
 			"Use --only to require evidence from a single check. Other inputs are skipped.\n" +
+			"Use --exact to check all arrows and require complete outgoing module imports\n" +
+			"from each named package. This runs only the Go import check.\n" +
 			"A combined review can pass with just the pin or just the map. Read both rows.\n\n" +
 			"START WITH ONE ARROW\n" +
 			"If cmd/orders imports internal/cli, copy this block and its legend into\n" +
@@ -51,12 +53,13 @@ func newCheckCmd() *cobra.Command {
 			"  0   At least one checked claim, no findings or incomplete checks\n" +
 			"  1   Findings, incomplete review, no coverage or operational error\n" +
 			"  64  Invalid arguments or flags",
-		Example: "  sator check\n  sator check ./orders --json\n  sator check --only go.direct-import ./orders",
+		Example: "  sator check\n  sator check ./orders --json\n  sator check --only go.direct-import ./orders\n  sator check ./orders --exact internal/api",
 		Args:    atMostOneArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runCheck(cmd, args, only)
+			return runCheck(cmd, args, only, exact)
 		},
 	}
+	cmd.Flags().StringArrayVar(&exact, "exact", nil, "Require all module imports from this package (repeatable, . for root)")
 	// An array flag would offer another --only. Validate the count at
 	// execution time because Cobra can parse flags twice during completion.
 	cmd.Flags().Func("only", "Run just one `id` ("+check.DirectImportID+" or "+check.ToolchainID+")", func(id string) error {
@@ -68,7 +71,7 @@ func newCheckCmd() *cobra.Command {
 	return cmd
 }
 
-func runCheck(cmd *cobra.Command, args, only []string) error {
+func runCheck(cmd *cobra.Command, args, only, exact []string) error {
 	var selected string
 	if len(only) > 0 {
 		if len(only) != 1 || only[0] == "" {
@@ -83,7 +86,13 @@ func runCheck(cmd *cobra.Command, args, only []string) error {
 			return fmt.Errorf("%w: expected a nonempty module directory", sator.ErrUsage)
 		}
 	}
-	report, err := check.Run(cmd.Context(), dir, selected)
+	report, err := check.Run(cmd.Context(), dir, check.Options{Only: selected, Exact: exact})
+	if errors.Is(err, check.ErrInvalidPackages) {
+		return fmt.Errorf("%w: --exact: %w", sator.ErrUsage, err)
+	}
+	if errors.Is(err, check.ErrExactConflict) {
+		return fmt.Errorf("%w: %w", sator.ErrUsage, err)
+	}
 	if errors.Is(err, check.ErrUnknownCheck) {
 		return errOnly
 	}
@@ -126,14 +135,14 @@ func printCheck(out io.Writer, report check.Report) error {
 		}
 		status := strings.ReplaceAll(result.Status, "_", " ")
 		fmt.Fprintf(&b, "  %s · %s · %d checked · %d %s\n", result.ID, status, result.Checked, len(result.Findings), noun)
+		if len(result.Exact) > 0 {
+			fmt.Fprintf(&b, "    Exact outgoing imports: %s\n", strings.Join(result.Exact, ", "))
+		}
 		for _, finding := range result.Findings {
-			fmt.Fprintf(&b, "    %s:%d  %s\n      %s\n", finding.Path, finding.Line, finding.Message, finding.Hint)
+			fmt.Fprintf(&b, "    %s:%d  %s\n      %s\n", displayPath(finding.Path), finding.Line, finding.Message, finding.Hint)
 		}
 		for _, gap := range result.Gaps {
-			location := gap.Path
-			if strings.IndexFunc(location, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
-				location = strconv.QuoteToASCII(location)
-			}
+			location := displayPath(gap.Path)
 			if gap.Line > 0 {
 				location += ":" + strconv.Itoa(gap.Line)
 			}
@@ -145,4 +154,11 @@ func printCheck(out io.Writer, report check.Report) error {
 	}
 	_, err := io.WriteString(out, b.String())
 	return err
+}
+
+func displayPath(name string) string {
+	if strings.IndexFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+		return strconv.QuoteToASCII(name)
+	}
+	return name
 }

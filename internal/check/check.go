@@ -43,6 +43,7 @@ type Report struct {
 type Result struct {
 	ID       string    `json:"id"`
 	Status   string    `json:"status"`
+	Exact    []string  `json:"exact,omitempty"`
 	Checked  int       `json:"checked"`
 	Findings []Finding `json:"findings"`
 	Gaps     []Gap     `json:"gaps"`
@@ -98,11 +99,32 @@ func overallStatus(checks []Result) string {
 	return status
 }
 
+// Options selects the evidence required by a single review.
+type Options struct {
+	Only  string
+	Exact []string
+}
+
+func (opts Options) selection() (string, error) {
+	if len(opts.Exact) > 0 {
+		if opts.Only != "" && opts.Only != DirectImportID {
+			return "", ErrExactConflict
+		}
+		return DirectImportID, validatePackages(opts.Exact)
+	}
+	switch opts.Only {
+	case "", DirectImportID, ToolchainID:
+		return opts.Only, nil
+	default:
+		return "", ErrUnknownCheck
+	}
+}
+
 // Run checks a single module root. An empty selection runs both checks.
-// Missing or unreadable evidence belongs in the report.
-func Run(ctx context.Context, dir, only string) (Report, error) {
-	if only != "" && only != DirectImportID && only != ToolchainID {
-		return Report{}, ErrUnknownCheck
+func Run(ctx context.Context, dir string, opts Options) (Report, error) {
+	only, err := opts.selection()
+	if err != nil {
+		return Report{}, err
 	}
 	if err := ctx.Err(); err != nil {
 		return Report{}, err
@@ -121,7 +143,7 @@ func Run(ctx context.Context, dir, only string) (Report, error) {
 	name := mod.Module.Mod.Path
 	var checks []Result
 	if only == "" || only == DirectImportID {
-		checks = append(checks, checkImports(ctx, root, name))
+		checks = append(checks, checkImports(ctx, root, name, opts.Exact))
 	}
 	if only == "" || only == ToolchainID {
 		if err := ctx.Err(); err != nil {

@@ -11,11 +11,15 @@ import (
 )
 
 const (
-	overview        = "docs/architecture/overview.md"
-	maxClaims       = 512
-	maxNodes        = 256
-	englishTitle    = "accTitle: Go imports"
-	portugueseTitle = "accTitle: Dependências em Go"
+	overview          = "docs/architecture/overview.md"
+	maxClaims         = 512
+	maxNodes          = 256
+	englishTitle      = "accTitle: Go imports"
+	portugueseTitle   = "accTitle: Dependências em Go"
+	englishPaths      = "Package labels are relative to the module root."
+	portuguesePaths   = "Os rótulos dos pacotes são relativos à raiz do módulo."
+	englishLiteral    = englishPaths + " Solid arrows represent direct Go package imports."
+	portugueseLiteral = portuguesePaths + " Setas sólidas representam imports diretos entre pacotes Go."
 )
 
 type claim struct {
@@ -48,9 +52,14 @@ var (
 
 var markdown = parser.New()
 
-func readDiagram(data []byte) ([]claim, *Gap) {
+type importGraph struct {
+	nodes map[string]string
+	edges []claim
+}
+
+func readDiagram(data []byte, allowLeaf bool) (importGraph, *Gap) {
 	if !utf8.Valid(data) {
-		return nil, diagramGap("invalid_document", 0, "The architecture overview is not valid UTF-8.")
+		return importGraph{}, diagramGap("invalid_document", 0, "The architecture overview is not valid UTF-8.")
 	}
 	doc := markdown.Parse(data)
 	var selected diagram
@@ -64,21 +73,21 @@ func readDiagram(data []byte) ([]claim, *Gap) {
 		segments := block.Value.Segments()
 		start := bytes.Count(data[:segments[0].Start], []byte("\n")) + 1
 		if ambiguous || selected.lines != nil || block.Parent() != doc {
-			return nil, diagramGap("ambiguous_diagram", start-1, "Keep a single titled Go import diagram at the top level.")
+			return importGraph{}, diagramGap("ambiguous_diagram", start-1, "Keep a single titled Go import diagram at the top level.")
 		}
 		if segments[len(segments)-1].Stop >= len(data) {
-			return nil, diagramGap("unclosed_diagram", start-1, "Close the Go import diagram fence.")
+			return importGraph{}, diagramGap("unclosed_diagram", start-1, "Close the Go import diagram fence.")
 		}
 		pkg, cmd, ok := packageMapping(block.NextSibling(), data, legend)
 		if !ok {
-			return nil, diagramGap("unknown_mapping", start-1, "Use one unambiguous package and solid-arrow legend after the diagram.")
+			return importGraph{}, diagramGap("unknown_mapping", start-1, "Use one unambiguous package and solid-arrow legend after the diagram.")
 		}
 		selected = diagram{lines: lines, start: start, public: pkg, command: cmd}
 	}
 	if selected.lines == nil {
-		return nil, diagramGap("no_diagram", 0, "No supported Go imports diagram in the overview.")
+		return importGraph{}, diagramGap("no_diagram", 0, "No supported Go imports diagram in the overview.")
 	}
-	return selected.claims()
+	return selected.claims(allowLeaf)
 }
 
 // Include nested blocks in the ambiguity check without treating quoted
@@ -127,37 +136,48 @@ func packageMapping(node ast.Node, data []byte, legend *regexp.Regexp) (string, 
 		}
 	}
 	text := strings.Join(strings.Fields(prose.String()), " ")
+	literal := englishLiteral
+	if legend == portugueseLegend {
+		literal = portugueseLiteral
+	}
+	if rest, ok := strings.CutPrefix(text, literal); ok {
+		return "", "", !conflictingLegend(rest)
+	}
 	parts := legend.FindStringSubmatch(text)
 	if parts == nil || len(parts[1]) > 128 || len(parts[2]) > 128 {
 		return "", "", false
 	}
 	// Adjacent paragraphs may explain the map, but cannot redefine it.
-	rest := text[len(parts[0]):]
+	return parts[1], parts[2], !conflictingLegend(text[len(parts[0]):])
+}
+
+func conflictingLegend(rest string) bool {
 	if commandMapping.MatchString(rest) {
-		return "", "", false
+		return true
 	}
 	for _, prefix := range []string{
+		"Package labels are relative to ", "Os rótulos dos pacotes são relativos ",
 		"`pkg` stands for ", "`pkg` representa ",
 		"Solid arrows represent ", "Setas sólidas representam ",
 	} {
 		if strings.Contains(rest, prefix) {
-			return "", "", false
+			return true
 		}
 	}
-	return parts[1], parts[2], true
+	return false
 }
 
 const nodeID = `[A-Za-z][A-Za-z0-9_]{0,63}`
 
 var (
-	nodePattern   = regexp.MustCompile(`^(` + nodeID + `)\((\[?)"([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)"(\]?)\)(?::{3}[A-Za-z0-9_-]+)?$`)
+	nodePattern   = regexp.MustCompile(`^(` + nodeID + `)\((\[?)"([.]|[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*)"(\]?)\)(?::{3}[A-Za-z0-9_-]+)?$`)
 	arrowPattern  = regexp.MustCompile(`^(` + nodeID + `)[ \t]+-->[ \t]+(` + nodeID + `)$`)
 	wiringPattern = regexp.MustCompile(`^` + nodeID + ` -\. "(opens|abre)" \.-> ` + nodeID + `$`)
 )
 
-func (d diagram) claims() ([]claim, *Gap) {
+func (d diagram) claims(allowLeaf bool) (importGraph, *Gap) {
 	if strings.TrimSpace(d.lines[0]) != "flowchart TB" {
-		return nil, diagramGap("unsupported_diagram", d.start, "Expected a Go imports flowchart TB.")
+		return importGraph{}, diagramGap("unsupported_diagram", d.start, "Expected a Go imports flowchart TB.")
 	}
 	nodes := make(map[string]string)
 	var edges []claim
@@ -167,29 +187,29 @@ func (d diagram) claims() ([]claim, *Gap) {
 			continue
 		}
 		if len(line) > 512 {
-			return nil, unsupported(pos)
+			return importGraph{}, unsupported(pos)
 		}
 		if parts := nodePattern.FindStringSubmatch(line); parts != nil {
 			if gap := d.addNode(nodes, parts, pos); gap != nil {
-				return nil, gap
+				return importGraph{}, gap
 			}
 			continue
 		}
 		parts := arrowPattern.FindStringSubmatch(line)
 		if parts == nil || len(edges) >= maxClaims {
-			return nil, unsupported(pos)
+			return importGraph{}, unsupported(pos)
 		}
 		edges = append(edges, claim{from: parts[1], to: parts[2], line: pos})
 	}
-	if len(edges) == 0 {
-		return nil, diagramGap("empty_diagram", d.start, "No solid direct import arrows to check.")
+	if len(edges) == 0 && !allowLeaf {
+		return importGraph{}, diagramGap("empty_diagram", d.start, "No solid direct import arrows to check.")
 	}
 	return resolveClaims(edges, nodes)
 }
 
 func (d diagram) addNode(nodes map[string]string, parts []string, line int) *Gap {
 	id, openBracket, label, closeBracket := parts[1], parts[2], parts[3], parts[4]
-	if label == "pkg" && d.public == "" {
+	if label == "pkg" && d.command != "" && d.public == "" {
 		return diagramGap("unknown_mapping", line, "Name the public package in the legend when a node uses the pkg label.")
 	}
 	dir := d.packageDir(label)
@@ -207,14 +227,14 @@ func annotation(line string) bool {
 }
 
 // Resolve after collecting declarations. Mermaid permits forward references.
-func resolveClaims(edges []claim, nodes map[string]string) ([]claim, *Gap) {
+func resolveClaims(edges []claim, nodes map[string]string) (importGraph, *Gap) {
 	for i, e := range edges {
 		if nodes[e.from] == "" || nodes[e.to] == "" {
-			return nil, diagramGap("unknown_node", e.line, "Declare both packages before relying on this arrow.")
+			return importGraph{}, diagramGap("unknown_node", e.line, "Declare both packages before relying on this arrow.")
 		}
 		edges[i].from, edges[i].to = nodes[e.from], nodes[e.to]
 	}
-	return edges, nil
+	return importGraph{nodes: nodes, edges: edges}, nil
 }
 
 func unsupported(line int) *Gap {
@@ -222,7 +242,16 @@ func unsupported(line int) *Gap {
 }
 
 func (d diagram) packageDir(label string) string {
+	// Only the literal legend omits a command path.
+	if d.command == "" {
+		if validPackage(label) {
+			return label
+		}
+		return ""
+	}
 	switch {
+	case strings.Contains(label, "."):
+		return ""
 	case label == "pkg":
 		return d.public
 	case label == d.command:

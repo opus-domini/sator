@@ -11,7 +11,8 @@ func TestDiagramSelection(t *testing.T) {
 	unrelated := "```mermaid\nflowchart TB\n  accTitle: Requests\n  A --> B\n```\n"
 	quoted := "````markdown\n" + demo + "````\n"
 	page := unrelated + quoted + demo + unrelated
-	claims, gap := readDiagram([]byte(strings.ReplaceAll(page, "\n", "\r\n")))
+	graph, gap := readDiagram([]byte(strings.ReplaceAll(page, "\n", "\r\n")), false)
+	claims := graph.edges
 	if gap != nil || len(claims) != 1 || claims[0].from != "cmd/orders" || claims[0].to != "pkg/orders" ||
 		claims[0].line != strings.Count(unrelated+quoted, "\n")+6 {
 		t.Fatalf("wrong block, mapping or physical line: %+v, %+v", claims, gap)
@@ -43,7 +44,8 @@ func TestDiagramSelection(t *testing.T) {
 		{"excessive arrows", overviewWith(simple + strings.Repeat("\nENTRY --> PUB", maxClaims)), "unsupported_diagram"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			edges, problem := readDiagram([]byte(tc.page))
+			graph, problem := readDiagram([]byte(tc.page), false)
+			edges := graph.edges
 			if len(edges) > 0 || problem == nil || problem.Path != overview || problem.Code != tc.code || problem.Message == "" {
 				t.Fatalf("want %s without claims, got %+v, %+v", tc.code, edges, problem)
 			}
@@ -62,7 +64,8 @@ func FuzzReadDiagram(f *testing.F) {
 		if len(page) > maxFileBytes {
 			return
 		}
-		edges, gap := readDiagram([]byte(page))
+		graph, gap := readDiagram([]byte(page), false)
+		edges := graph.edges
 		if gap != nil {
 			if gap.Code == "" || len(edges) != 0 {
 				t.Fatal("ambiguous diagram produced claims")
@@ -126,7 +129,8 @@ func TestLegendExplanations(t *testing.T) {
 		{portugueseTitle, internalLegendPT, "Os demais pacotes abaixo de `cmd/orders` foram omitidos."},
 	} {
 		page := strings.NewReplacer(englishTitle, tc.title, legend, tc.mapping).Replace(overviewWith(internalMap))
-		claims, gap := readDiagram([]byte(page + "\n" + tc.comment))
+		graph, gap := readDiagram([]byte(page+"\n"+tc.comment), false)
+		claims := graph.edges
 		if gap != nil || len(claims) != 1 || claims[0].from != "cmd/orders" || claims[0].to != "internal/cli" {
 			t.Errorf("lost the import after %q: %+v, %+v", tc.comment, claims, gap)
 		}
@@ -152,7 +156,8 @@ func TestConflictingLegends(t *testing.T) {
 					page = strings.Replace(page, englishTitle, portugueseTitle, 1)
 				}
 				data := strings.Replace(page, legend, strings.Join(pair[:], sep), 1)
-				edges, gap := readDiagram([]byte(data))
+				graph, gap := readDiagram([]byte(data), false)
+				edges := graph.edges
 				if len(edges) > 0 || gap == nil || gap.Code != "unknown_mapping" {
 					t.Fatalf("conflicting legends %q separated by %q: got %v, %+v", pair, sep, edges, gap)
 				}

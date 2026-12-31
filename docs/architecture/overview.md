@@ -39,6 +39,6 @@ flowchart TB
 
 From the Sator checkout, run `make self-check`. It builds the current binary and runs `./bin/sator check --only go.direct-import` on this page, alongside the Faber checks. Losing the diagram fails that review even if the toolchain pin still matches.
 
-If a refactor removes an import, check whether its arrow should move or disappear. When adding a dependency, run `make lint` to check the allowlists and decide what the map should show. The review validates the arrows you draw. It cannot tell you that you forgot to draw one.
+If a refactor removes an import, check whether its arrow should move or disappear. When adding a dependency, run `make lint` to check the allowlists and decide what the map should show. The default review validates the arrows you draw. Run `./bin/sator check --exact internal/check` to detect an omitted import from `internal/check` as well.
 
 See [package responsibilities and evidence](../internals/architecture.md#package-map) and [how to select one check](../reference/cli.md#select-one-check).

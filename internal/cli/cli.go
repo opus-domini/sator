@@ -140,10 +140,10 @@ func outputFlagsFirst(root *cobra.Command, args []string) []string {
 			flags = append(flags, arg)
 			continue
 		}
-		// A check ID cannot start with a flag. Keep a missing --only
+		// Neither a check ID nor a selector can start with a flag. Keep a missing
 		// value invalid even after moving --json to the front.
-		if cmd.Name() == "check" && arg == "--only" && i+1 < len(args) && isOutputFlag(args[i+1]) {
-			rest = append(rest, "--only=")
+		if cmd.Name() == "check" && (arg == "--only" || arg == "--exact") && i+1 < len(args) && isOutputFlag(args[i+1]) {
+			rest = append(rest, arg+"=")
 			continue
 		}
 		rest = append(rest, arg)

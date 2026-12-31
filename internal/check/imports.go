@@ -23,8 +23,10 @@ const (
 	maxEntries     = 10000
 )
 
-func checkImports(ctx context.Context, root *os.Root, module string) Result {
+func checkImports(ctx context.Context, root *os.Root, module string, exact []string) Result {
 	result := newResult(DirectImportID)
+	result.Exact = slices.Clone(exact)
+	slices.Sort(result.Exact)
 	data, err := safefs.ReadRegularNoSymlink(root, overview, maxFileBytes)
 	if errors.Is(err, fs.ErrNotExist) {
 		return result.withGap(NoCoverage, Gap{Code: "no_overview", Path: overview, Message: "No architecture overview to check."})
@@ -32,7 +34,7 @@ func checkImports(ctx context.Context, root *os.Root, module string) Result {
 	if err != nil {
 		return result.withGap(Incomplete, readGap(overview, err))
 	}
-	edges, gap := readDiagram(data)
+	graph, gap := readDiagram(data, len(exact) != 0)
 	if gap != nil {
 		if gap.Code == "no_diagram" {
 			return result.withGap(NoCoverage, *gap)
@@ -42,23 +44,27 @@ func checkImports(ctx context.Context, root *os.Root, module string) Result {
 
 	packages := make(map[string]*source)
 	budget := readBudget{bytes: maxSourceBytes, entries: maxEntries}
-	for _, edge := range edges {
+	read := func(dir string) *source {
+		if src, ok := packages[dir]; ok {
+			return src
+		}
 		if ctx.Err() != nil {
-			break
+			return nil
 		}
-		src, seen := packages[edge.from]
-		if !seen {
-			src, gap = budget.readPackage(ctx, root, edge.from, module+"/")
-			packages[edge.from] = src
-			if gap != nil {
-				result.Gaps = append(result.Gaps, *gap)
-			}
+		src, problem := budget.readPackage(ctx, root, dir, module)
+		packages[dir] = src
+		if problem != nil {
+			result.Gaps = append(result.Gaps, *problem)
 		}
+		return src
+	}
+	for _, edge := range graph.edges {
+		src := read(edge.from)
 		if src == nil {
 			continue
 		}
 		result.Checked++
-		if !src.imports[edge.to] {
+		if _, ok := src.imports[edge.to]; !ok {
 			result.Findings = append(result.Findings, Finding{
 				Path: overview, Line: edge.line, From: edge.from, To: edge.to,
 				Message: fmt.Sprintf("No direct import of %s in %s (%d non-test Go %s checked).", edge.to, edge.from, src.files, fileNoun(src.files)),
@@ -66,6 +72,7 @@ func checkImports(ctx context.Context, root *os.Root, module string) Result {
 			})
 		}
 	}
+	result.checkExact(graph, read)
 	switch {
 	case len(result.Gaps) != 0:
 		result.Status = Incomplete
@@ -87,12 +94,17 @@ type readBudget struct {
 	entries int
 }
 
-type source struct {
-	files   int
-	imports map[string]bool
+type location struct {
+	path string
+	line int
 }
 
-func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, prefix string) (*source, *Gap) {
+type source struct {
+	files   int
+	imports map[string]location
+}
+
+func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, module string) (*source, *Gap) {
 	if gap := checkModuleBoundary(root, dir); gap != nil {
 		return nil, gap
 	}
@@ -100,7 +112,7 @@ func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, prefix
 	if gap != nil {
 		return nil, gap
 	}
-	src := &source{imports: make(map[string]bool)}
+	src := &source{imports: make(map[string]location)}
 	for _, entry := range entries {
 		if ctx.Err() != nil {
 			return nil, nil // Run returns the context error instead of a partial report.
@@ -109,14 +121,14 @@ func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, prefix
 		if entry.IsDir() || !productionFile(name) {
 			continue
 		}
-		file := dir + "/" + name
+		file := path.Join(dir, name)
 		data, err := safefs.ReadRegularNoSymlink(root, file, min(b.bytes, maxFileBytes))
 		if err != nil {
 			problem := readGap(file, err)
 			return nil, &problem
 		}
 		b.bytes -= int64(len(data))
-		if !src.collect(data, prefix) {
+		if !src.collect(data, file, module) {
 			return nil, &Gap{Code: "invalid_go", Path: file, Message: "Cannot parse Go source. Check this file before reviewing the package."}
 		}
 	}
@@ -131,19 +143,33 @@ func productionFile(name string) bool {
 		!strings.HasPrefix(name, "_") && !strings.HasPrefix(name, ".")
 }
 
-func (s *source) collect(data []byte, prefix string) bool {
+func (s *source) collect(data []byte, name, module string) bool {
 	// Parse the whole file so a broken source cannot prove an import absent.
-	file, err := parser.ParseFile(token.NewFileSet(), "", data, parser.SkipObjectResolution)
+	positions := token.NewFileSet()
+	file, err := parser.ParseFile(positions, "", data, parser.SkipObjectResolution)
 	if err != nil {
 		return false
 	}
+	prefix := module + "/"
 	for _, spec := range file.Imports {
 		literal, err := strconv.Unquote(spec.Path.Value)
 		if err != nil {
 			return false
 		}
-		if local, ok := strings.CutPrefix(literal, prefix); ok {
-			s.imports[local] = true
+		local := "."
+		if literal != module {
+			var ok bool
+			local, ok = strings.CutPrefix(literal, prefix)
+			if !ok {
+				continue
+			}
+			if local == "." {
+				return false
+			}
+		}
+		if _, seen := s.imports[local]; !seen {
+			// Diagnostics must locate the physical file even under //line directives.
+			s.imports[local] = location{name, positions.PositionFor(spec.Path.Pos(), false).Line}
 		}
 	}
 	s.files++

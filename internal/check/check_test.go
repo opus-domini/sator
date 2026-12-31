@@ -40,7 +40,7 @@ func newModule(t *testing.T) string {
 
 func inspect(t *testing.T, root, status string) Result {
 	t.Helper()
-	report, err := Run(t.Context(), root, "")
+	report, err := Run(t.Context(), root, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestSourceBudget(t *testing.T) {
 	defer root.Close()
 	for _, limits := range []readBudget{{2 * int64(len(body)), 2}, {2*int64(len(body)) - 1, 2}, {1024, 1}} {
 		exact := limits.bytes == 2*int64(len(body)) && limits.entries == 2
-		got, gap := limits.readPackage(t.Context(), root, "internal/demo", "example.org/orders/")
+		got, gap := limits.readPackage(t.Context(), root, "internal/demo", "example.org/orders")
 		if exact {
 			if gap != nil || got == nil || got.files != 2 {
 				t.Fatalf("exact budget: %v, %+v", got, gap)
@@ -199,7 +199,7 @@ func TestSourceBudget(t *testing.T) {
 func TestOperationalErrors(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := Run(ctx, t.TempDir(), ""); !errors.Is(err, context.Canceled) {
+	if _, err := Run(ctx, t.TempDir(), Options{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled: %v", err)
 	}
 	for _, content := range []string{"", "go 1.25", "module ../../escape", "module example.org/ok\nSECRET_VALUE", strings.Repeat("x", maxFileBytes+1)} {
@@ -207,7 +207,7 @@ func TestOperationalErrors(t *testing.T) {
 		if content != "" {
 			write(t, dir, "go.mod", content)
 		}
-		r, err := Run(t.Context(), dir, "")
+		r, err := Run(t.Context(), dir, Options{})
 		if err == nil || strings.Contains(err.Error(), "SECRET_VALUE") || !reflect.DeepEqual(r, Report{}) {
 			t.Fatalf("invalid module returned %+v, %v", r, err)
 		}
@@ -228,7 +228,7 @@ func TestSharedEntryLimit(t *testing.T) {
 	for _, limit := range []int{2, 3, 4} {
 		budget := readBudget{entries: limit, bytes: 1024}
 		for i, name := range []string{"internal/a", "internal/b", "internal/c"} {
-			got, gap := budget.readPackage(t.Context(), root, name, "example.org/orders/")
+			got, gap := budget.readPackage(t.Context(), root, name, "example.org/orders")
 			wantOK := limit >= []int{1, 3, 4}[i]
 			if wantOK && (got == nil || gap != nil) {
 				t.Fatalf("limit %d, failed before exhaustion at %s: %+v", limit, name, gap)

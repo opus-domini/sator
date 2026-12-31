@@ -10,6 +10,11 @@ import (
 )
 
 func TestNeverOpenFIFO(t *testing.T) {
+	t.Run("combined", func(t *testing.T) { checkFIFO(t, Options{}, 2) })
+	t.Run("selected", func(t *testing.T) { checkFIFO(t, Options{Exact: []string{"cmd/orders"}}, 1) })
+}
+
+func checkFIFO(t *testing.T, opts Options, checks int) {
 	root := newModule(t)
 	write(t, root, overview, overviewWith(simple))
 	write(t, root, "cmd/orders/main.go", "package main\n")
@@ -20,12 +25,12 @@ func TestNeverOpenFIFO(t *testing.T) {
 	var report Report
 	var runErr error
 	go func() {
-		report, runErr = Run(t.Context(), root, "")
+		report, runErr = Run(t.Context(), root, opts)
 		close(done)
 	}()
 	select {
 	case <-done:
-		if runErr != nil || report.Status != Incomplete || len(report.Checks) != 2 {
+		if runErr != nil || report.Status != Incomplete || len(report.Checks) != checks {
 			t.Fatalf("expected incomplete review, got %+v, %v", report, runErr)
 		}
 		got := report.Checks[0]

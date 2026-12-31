@@ -17,7 +17,7 @@ Try a reversible mistake in a scratch copy. In `docs/architecture/overview.md`, 
 
 During a real review, inspect the source before changing the diagram. If the dependency moved, correct or remove the arrow. If the code changed unintentionally, fix the code and run the native tests and linter. Adding an import just to satisfy the drawing can introduce a dependency your design forbids.
 
-The review checks plain solid arrows in the supported Go overview. Dashed wiring, imports in tests and relationships left out of the drawing do not count. A summary can omit packages.
+By default, the review checks plain solid arrows in the supported Go overview. Dashed wiring, imports in tests and relationships left out of the drawing do not count. A summary can omit packages.
 
 Now raise the patch number on the `go` line of the scratch module's `go.mod`. Leave the exact version under `[tools]` in `mise.toml` untouched. Run the check again. It points to the new minimum and names the older pin. Restore the original minimum to finish the exercise. For a real upgrade, choose a pin that meets the new minimum and verify the build. A newer patch is fine.
 
@@ -45,6 +45,29 @@ example.com/orders · clean · go.toolchain only
 ```
 
 Restore the overview and the selected import check passes again. For a Go upgrade, use `sator check --only go.toolchain`. Run the two commands separately if you require evidence from both.
+
+### Catch an undocumented dependency
+
+Suppose you want the map to show everything the API imports within your module. You also expect `internal/health` to remain independent. Save this command in the review steps your team owns.
+
+```text
+$ sator check ./orders --exact internal/api --exact internal/health
+example.com/orders · clean
+  go.direct-import · clean · 6 checked · 0 findings
+    Exact outgoing imports: internal/api, internal/health
+```
+
+That covers four arrows and two package selections. Now **delete** `API --> HEALTH` from the scratch map. The ordinary review still passes because its three remaining arrows are true. Run the same `--exact` command again.
+
+```text
+example.com/orders · findings
+  go.direct-import · findings · 5 checked · 1 finding
+    Exact outgoing imports: internal/api, internal/health
+    internal/api/dto.go:4  Undocumented direct import of internal/health in internal/api.
+      Add the missing solid arrow if intentional, or reconsider the dependency.
+```
+
+Restore the arrow and check again. If `internal/health` later imports a package in this module, the command will point to that import too. Removing the health node would also fail the review. Use `--exact` for packages you intend to document fully. Keep the rest of the diagram as selective as you need.
 
 ### Adopt a map in an existing module
 
