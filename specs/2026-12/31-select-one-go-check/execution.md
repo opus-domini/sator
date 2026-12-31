@@ -16,8 +16,8 @@
 | Milestone | Done | Open |
 | --- | ---: | --- |
 | M01: Expose and verify a focused review | 6 of 6 | — |
-| M02: Apply the review to Sator itself | 0 of 5 | M02.TASK01, M02.TASK02, M02.VAL01, M02.VAL02, M02.CLOSE01 |
-| FINAL: Final Validation | 0 of 2 | FINAL01, FINAL02 |
+| M02: Apply the review to Sator itself | 5 of 5 | — |
+| FINAL: Final Validation | 2 of 2 | — |
 
 ### M01: Expose and verify a focused review
 
@@ -30,16 +30,16 @@
 
 ### M02: Apply the review to Sator itself
 
-- [ ] M02.TASK01 (IMP-03): Replace the chart with `docs/architecture/overview.md` and update navigation
-- [ ] M02.TASK02 (IMP-02): Wire Makefile, `AGENTS.md` and `scripts/test-generated.sh` to the current binary
-- [ ] M02.VAL01 (AC-04): Compare the map to `go list` and mutate a disposable copy in `make self-check`
-- [ ] M02.VAL02 (AC-03, AC-04): Run `make test-generated` and verify native builds remain independent
-- [ ] M02.CLOSE01: `make ci-fast`, `make test-portal` and `git diff --check` pass
+- [x] M02.TASK01 (IMP-03): Replace the chart with `docs/architecture/overview.md` and update navigation · [EV-002](#ev-002)
+- [x] M02.TASK02 (IMP-02): Wire Makefile, `AGENTS.md` and `scripts/test-generated.sh` to the current binary · [EV-002](#ev-002)
+- [x] M02.VAL01 (AC-04): Compare the map to `go list` and mutate a disposable copy in `make self-check` · [EV-002](#ev-002)
+- [x] M02.VAL02 (AC-03, AC-04): Run `make test-generated` and verify native builds remain independent · [EV-002](#ev-002)
+- [x] M02.CLOSE01: `make ci-fast`, `make test-portal` and `git diff --check` pass · [EV-002](#ev-002)
 
 ### FINAL: Final Validation
 
-- [ ] FINAL01: Run `make ci-full` and recheck isolated reads on the integrated binary
-- [ ] FINAL02: Verify the rendered guide, import map and CLI reference against working commands
+- [x] FINAL01: Run `make ci-full` and recheck isolated reads on the integrated binary · [EV-002](#ev-002)
+- [x] FINAL02: Verify the rendered guide, import map and CLI reference against working commands · [EV-002](#ev-002)
 
 ## 2. Evidence
 
@@ -53,3 +53,15 @@
 - **Passed** M01.VAL02: `make ci-fast` passed, including the default combined matrix, both exact IDs, completions and all usage errors. The missing value in `check --only --json` initially swallowed the JSON flag. It now returns one usage envelope with exit 64. A valid pin can still satisfy the general review when the diagram is absent.
 - **Passed** M01.VAL03: Observed actual file opens with inotify on an isolated starter and empty PATH. The toolchain selection opened the root, go.mod and mise.toml only. The import selection opened the module, overview and relevant production sources without opening mise.toml. Separate malformed-input controls did not affect the other check.
 - **Passed** M01.CLOSE01: `make ci-fast` passed with 88.6% coverage and no lint issues after extracting the module reader. `make test-portal` and `git diff --check` passed.
+
+### EV-002
+
+**Exercise the import review on Sator's own package map and on fresh Go starters**
+
+- **Recorded** 2026-12-31 on 95544c0, uncommitted
+- **Done** M02.TASK01, M02.TASK02
+- **Passed** M02.VAL01: A new detached checkout with no bin/sator passed `make -j2 self-check`. Eight package nodes and 11 distinct arrows matched the import pairs from `go list` on Linux. Reversing the CLI to check edge failed on the exact source line, and changing the title failed for no coverage while the pin stayed healthy. Restoring the page passed. Removed the disposable checkout.
+- **Passed** M02.VAL02: `make ci-full` ran `make test-generated`. Five fresh Go applications passed both selections separately before setup with empty PATH. Native Go, embedded web and standalone TypeScript build and test workflows passed. `shellcheck scripts/test-generated.sh` passed.
+- **Passed** M02.CLOSE01: The first CI run caught a missing navigation category. Registered the architecture directory under the reference section. Three focused docs contract tests passed, including rejection of a misplaced map. `make ci-full` passed with 88.6% coverage and no lint issues. `make test-portal` and `git diff --check` passed.
+- **Passed** FINAL01: Full CI passed including installation, examples and the vulnerability scan. Inotify confirmed isolated reads again. On the 18 pilot exports and 182 two-file inputs each selected row matched the combined result exactly and produced the correct individual exit code. These test sets overlap.
+- **Passed** FINAL02: Read the guide, CLI reference, internals link and new map in the portal. Inspected the diagram inline at 1366 by 768 and in fullscreen. The documented command output passed in `TestDocumentedWorkflow`. The page explains that checking existing arrows cannot detect omissions.

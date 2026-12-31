@@ -42,7 +42,7 @@ Always use `Makefile` targets so local checks match CI identically:
 - `make install-golangci-lint` / `make install-govulncheck` / `make install-agent-browser`: install the exact linter, vulnerability scanner and browser-test driver versions pinned in `Makefile`.
 - `make skills-link`: link canonical `.agents/skills/*` into `.claude/skills/` for Claude Code.
 - `make docs-check`: run `TestDocsSidebar`, `TestDocsReferences`, `TestDocumentedWorkflow` and `TestDocsNameNoPinnedVersion` via `scripts/go-test-nonempty.sh`.
-- `make self-check`: verify this checkout with `faber check` and `faber docs check`.
+- `make self-check`: verify Faber, documentation navigation and the imports in `docs/architecture/overview.md` with the freshly built `bin/sator check --only go.direct-import`.
 - `make test-install`: test source/release installer modes, completions and tampered checksum rejection in a temp dir.
 - `make test-generated`: exercise freshly generated Go, embedded web and standalone TypeScript starters (including `env -i` isolation, `faber adr check 0001`, `faber docs init`, `faber docs check` and negative controls).
 - `make example` / `make test-example`: build or mutation-test the `examples/flag-service/` (Go) and `examples/pulse-service/` (TypeScript) lessons.

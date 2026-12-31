@@ -16,5 +16,6 @@
 - Reference & Inside Sator
   - [CLI and JSON reference](/reference/cli.md)
   - [How Sator works](/internals/architecture.md)
+  - [Sator's Go imports](/architecture/overview.md)
   - [Releasing and verification](/internals/releasing.md)
   - [Decisions (ADRs)](/internals/adr/) <!-- adr -->

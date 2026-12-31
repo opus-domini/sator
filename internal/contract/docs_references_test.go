@@ -216,7 +216,7 @@ func (c *docsChecker) checkSidebarSections(name, src string) {
 		"Get started":              {"/getting-started"},
 		"Stacks":                   {"/stacks"},
 		"Guides":                   {"/guides"},
-		"Reference & Inside Sator": {"/reference", "/internals"},
+		"Reference & Inside Sator": {"/reference", "/internals", "/architecture"},
 	}
 	const decisions = "/internals/adr/"
 	indexes := map[string]string{"/": "Get started", decisions: "Reference & Inside Sator"}

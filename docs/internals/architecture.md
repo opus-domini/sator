@@ -40,34 +40,7 @@ sequenceDiagram
 | `internal/contract` | Repository-wide Docsify sidebar, link, anchor, test-citation and claims-table verification |
 | `internal/versions` | Offline version-pin inventory, cross-file copy checks, prose pin hygiene and `THIRD_PARTY_NOTICES` verification |
 
-```mermaid
-flowchart TB
-  accTitle: Imports point down
-  accDescr: The entrypoint delegates to cli. Generation uses scaffold and templates. Inspection uses check and reads through safefs without calling the generator.
-  subgraph ENTRY["Entry"]
-    direction LR
-    CMD("<b>cmd/sator</b><br/>main"):::entry --> CLI("<b>internal/cli</b><br/>Commands, wizard, JSON"):::entry
-  end
-  subgraph ORCH["Orchestration"]
-    direction LR
-    SCF("<b>internal/scaffold</b><br/>Target checks, Git, Faber"):::action --> TPL("<b>internal/templates</b><br/>Embedded Go & TS starters"):::action
-    CHK("<b>internal/check</b><br/>Read-only review"):::action
-  end
-  subgraph DOMAIN["Domain & I/O"]
-    direction LR
-    SPC("<b>internal/spec</b><br/>Defaults & validation"):::core ~~~ SFS("<b>internal/safefs</b><br/>os.Root & atomic writes"):::core
-  end
-  subgraph PUBLIC["Contract"]
-    PKG("<b>pkg/sator</b><br/>Version & ErrUsage"):::data
-  end
-  ENTRY --> ORCH --> DOMAIN --> PUBLIC
-  class ENTRY,ORCH,DOMAIN,PUBLIC group
-  classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc,stroke-width:1.5px
-  classDef action fill:#302d60,stroke:#a6a1ff,color:#f8fafc,stroke-width:1.5px
-  classDef core fill:#10433f,stroke:#3dd9ae,color:#f8fafc,stroke-width:1.5px
-  classDef data fill:#243448,stroke:#9baec7,color:#f8fafc,stroke-width:1.5px
-  classDef group fill:none,stroke:#64748b,stroke-width:1px,stroke-dasharray:4 4
-```
+See [Sator's Go imports](../architecture/overview.md) to trace the two commands through these packages. The repository's `make self-check` builds Sator and verifies the direct import arrows on that page.
 
 Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enforce these boundaries on every `make lint`, with one explicit allowlist per package so any unapproved new import fails immediately.
 
