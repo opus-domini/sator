@@ -18,12 +18,14 @@ Starting from a fresh `sator new flag-service --cli --api --storage` scaffold, `
 # Build a disposable working copy under .work/tmp/ and keep it to explore
 make example
 
-# Verify the service, import boundaries, behavior changes and two map mistakes
+# Verify the service, import boundaries, behavior changes and the diagram before and after edits
 make test-example
 ```
 
-The harness inserts the three new import arrows from the [feature guide](../../docs/guides/first-feature.md) into the generated overview. From the directory printed by `make example`, run `sator check --only go.direct-import` to verify all ten arrows. The service itself needs neither Sator nor Faber for `make ci-fast`.
+The harness first checks the unmodified diagram. Its eight arrows still pass. The optional exact review identifies three missing imports of `internal/flags`. The harness adds the [feature guide's arrows](../../docs/guides/first-feature.md#review-the-feature-imports) and adds `internal/flags` to the printed selection.
 
-In test mode the harness reverses the HTTP arrow, removes the overview with a working toolchain pin, then restores the original report. It also changes exclusive expiry `<` to `<=` and renames JSON `"active"` to `"Active"`. Each change must fail for its expected reason.
+From the directory printed by `make example`, run the command in `docs/architecture/overview.md`. Expect eighteen checks covering eleven arrows and seven packages. Compare with `sator check --only go.direct-import` for the eleven arrows alone. The service itself needs neither Sator nor Faber for `make ci-fast`.
 
-The final exercise adds an independent `internal/client` and a child of `internal/cli`. The flags package can import the client. The service still builds when flags imports `internal/cli/child` and `net/http`, but lint must reject both with the `flags-boundary` rule.
+In test mode the harness reverses the HTTP arrow and removes the overview while keeping a valid toolchain pin. It restores the map and verifies the original report. It also changes exclusive expiry `<` to `<=` and renames JSON `"active"` to `"Active"`. Each edit must fail for its expected reason.
+
+The final exercise adds an independent `internal/client` and a child of `internal/cli`. The flags package can import the client. Native lint and the eleven arrows pass. The exact review reports the missing dependency at `internal/flags/client.go:3` and returns to clean when the import disappears. The service still builds when flags imports `internal/cli/child` and `net/http`, but lint must reject both with the `flags-boundary` rule.

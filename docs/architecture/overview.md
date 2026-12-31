@@ -1,6 +1,6 @@
 # Sator's Go imports
 
-Start at `cmd/sator`. For `sator check`, follow `cli` to `check` and then `safefs`. For `sator new`, follow `cli` to `scaffold`, which renders the project and writes it through `safefs`. The two commands share file access rules. Inspecting an existing module never needs the templates or a generator configuration.
+Start at `cmd/sator`. For `sator map` and `sator check`, follow `cli` to `check` and then `safefs`. For `sator new`, follow `cli` to `scaffold`, which renders the project and writes it through `safefs`. All three commands share file access rules. Inspecting an existing module never needs the templates or a generator configuration.
 
 ```mermaid
 flowchart TB
@@ -37,8 +37,8 @@ flowchart TB
 
 ## Review a change
 
-From the Sator checkout, run `make self-check`. It builds the current binary and runs `./bin/sator check --only go.direct-import` on this page, alongside the Faber checks. Losing the diagram fails that review even if the toolchain pin still matches.
+Run `make self-check` from the Sator checkout. It builds the current binary and checks the eleven arrows on this page. The Makefile also names each of the eight packages in the binary with `--exact`. Together they account for nineteen claims. If `internal/safefs` or `pkg/sator` gains its first direct module import, the check points to the new line. The test helpers in `internal/contract` and `internal/versions` sit outside the binary.
 
-If a refactor removes an import, check whether its arrow should move or disappear. When adding a dependency, run `make lint` to check the allowlists and decide what the map should show. The review validates the arrows you draw. It cannot tell you that you forgot to draw one.
+After a refactor, inspect the code before changing the diagram. For example, `./bin/sator map --from internal/check --json` shows where each dependency first appears. Use `make lint` to check whether it belongs there. If a package moves or a new package joins the binary, update the map and the explicit list in `make self-check` together. Deleting a node from this page alone leaves its selection in place and fails the check.
 
 See [package responsibilities and evidence](../internals/architecture.md#package-map) and [how to select one check](../reference/cli.md#select-one-check).

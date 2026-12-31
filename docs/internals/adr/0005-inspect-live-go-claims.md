@@ -1,6 +1,6 @@
 # ADR 0005 — Review explicit Go claims without taking ownership
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-31
 
 ## 1. Context

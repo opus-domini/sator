@@ -15,6 +15,39 @@ import (
 	"github.com/opus-domini/sator/internal/templates"
 )
 
+func TestRenderProjectModuleCollisions(t *testing.T) {
+	for _, tc := range []struct {
+		module   string
+		api      bool
+		storage  spec.StorageKind
+		conflict string
+	}{
+		{"time", false, spec.StorageNone, "time"},
+		{"net", true, spec.StorageNone, "net"},
+		{"net/http", true, spec.StorageNone, "net/http"},
+		{"github.com/jackc", false, spec.StoragePostgres, "github.com/jackc/pgx/v5/pgxpool"},
+		{"modernc.org/sqlite", false, spec.StorageSQLite, "modernc.org/sqlite"},
+		{"net", false, spec.StorageNone, ""},
+		{"netbox", true, spec.StorageNone, ""},
+		{"testing", true, spec.StorageSQLite, ""},
+		{"github.com/jackc", true, spec.StorageMySQL, ""},
+		{"github.com/jackc-tools", false, spec.StoragePostgres, ""},
+	} {
+		cfg := spec.Default("orders")
+		cfg.Module, cfg.API, cfg.Storage = tc.module, tc.api, tc.storage
+		files, err := templates.RenderProject(cfg)
+		if tc.conflict == "" {
+			if err != nil || len(files) == 0 {
+				t.Errorf("module %q with %s: files=%d, err=%v", tc.module, tc.storage, len(files), err)
+			}
+			continue
+		}
+		if len(files) != 0 || err == nil || !strings.Contains(err.Error(), strconv.Quote(tc.conflict)) {
+			t.Errorf("module %q: expected conflict with %q, got %d files and %v", tc.module, tc.conflict, len(files), err)
+		}
+	}
+}
+
 func TestRenderProjectBase(t *testing.T) {
 	cfg := spec.Default("acme-core")
 	files, err := templates.RenderProject(cfg)
@@ -571,7 +604,7 @@ func TestRenderProjectLocalesDefaultPTBRAndHybrid(t *testing.T) {
 	}
 }
 
-var mermaidEdgeRe = regexp.MustCompile(`^\s*([A-Z]+)\s+(?:-->|-\.\s+"[^"]+"\s+\.->)\s+([A-Z]+)\s*$`)
+var mermaidEdgeRe = regexp.MustCompile(`^\s*([A-Z]+)\s+-->\s+([A-Z]+)\s*$`)
 
 func TestRenderProjectArchitectureOverview(t *testing.T) {
 	cases := []struct {
@@ -638,8 +671,9 @@ func TestRenderProjectArchitectureOverview(t *testing.T) {
 			wantSubstrings: []string{
 				"  CMD --> HEALTH\n",
 				"  CMD --> PKG\n",
-				"  CMD -. \"opens\" .-> ADAPTER\n",
+				"  CMD --> ADAPTER\n",
 				"  ADAPTER --> HEALTH\n",
+				"Packages pointing to `storage/sqlite` close the SQLite connections they open.",
 			},
 			forbidStrings: []string{
 				"CLI",
@@ -679,9 +713,9 @@ func TestRenderProjectArchitectureOverview(t *testing.T) {
 			},
 			forbidStrings: []string{
 				"CMD --> PKG",
-				"CLI -. \"opens\" .-> ADAPTER",
-				"CMD -. \"opens\" .-> ADAPTER",
-				"Dashed arrows (`opens`)",
+				"CLI --> ADAPTER",
+				"CMD --> ADAPTER",
+				"Packages pointing to `storage/",
 			},
 		},
 		{
@@ -699,7 +733,7 @@ func TestRenderProjectArchitectureOverview(t *testing.T) {
 				"  CLI --> API\n",
 				"  CLI --> HEALTH\n",
 				"  CLI --> PKG\n",
-				"  CLI -. \"opens\" .-> ADAPTER\n",
+				"  CLI --> ADAPTER\n",
 				"  API --> HEALTH\n",
 				"  API --> PKG\n",
 				"  ADAPTER --> HEALTH\n",
@@ -727,7 +761,7 @@ func TestRenderProjectArchitectureOverview(t *testing.T) {
 				"## Diagrama de Camadas",
 				"  CMD --> CLI\n",
 				"  CLI --> API\n",
-				"  CLI -. \"abre\" .-> ADAPTER\n",
+				"  CLI --> ADAPTER\n",
 				"  API --> HEALTH\n",
 				"## Onde Colocar Código Novo",
 				"`postgres-adapter-boundary`",
@@ -758,10 +792,10 @@ func TestRenderProjectArchitectureOverview(t *testing.T) {
 				"  CLI --> API\n",
 				"  CLI --> HEALTH\n",
 				"  CLI --> PKG\n",
-				"  CLI -. \"opens\" .-> ADAPTER\n",
+				"  CLI --> ADAPTER\n",
 				"  DAEMON --> API\n",
 				"  DAEMON --> HEALTH\n",
-				"  DAEMON -. \"opens\" .-> ADAPTER\n",
+				"  DAEMON --> ADAPTER\n",
 				"  API --> UI\n",
 				"  API --> HEALTH\n",
 				"  API --> PKG\n",
@@ -798,10 +832,10 @@ func TestRenderProjectArchitectureOverview(t *testing.T) {
 				"  CMD --> CLI\n",
 				"  CLI --> DAEMON\n",
 				"  CLI --> API\n",
-				"  CLI -. \"abre\" .-> ADAPTER\n",
+				"  CLI --> ADAPTER\n",
 				"  DAEMON --> API\n",
 				"  DAEMON --> HEALTH\n",
-				"  DAEMON -. \"abre\" .-> ADAPTER\n",
+				"  DAEMON --> ADAPTER\n",
 				"  API --> UI\n",
 				"  API --> HEALTH\n",
 				"## Onde Colocar Código Novo",
@@ -957,7 +991,11 @@ func extractMermaidEdges(t *testing.T, markdown string) map[string]bool {
 	edges := map[string]bool{}
 	for _, line := range strings.Split(block, "\n") {
 		if m := mermaidEdgeRe.FindStringSubmatch(line); m != nil {
-			edges[m[1]+"->"+m[2]] = true
+			key := m[1] + "->" + m[2]
+			if edges[key] {
+				t.Errorf("duplicate direct import arrow %q", line)
+			}
+			edges[key] = true
 			continue
 		}
 		if strings.Contains(line, "-->") || strings.Contains(line, ".->") {
@@ -1054,7 +1092,8 @@ func TestStarterWorkflowOwnership(t *testing.T) {
 					t.Errorf("Sator template owns workflow file %s", file.Path)
 				}
 				text := string(file.Content)
-				if (stack != spec.StackGo || !strings.HasSuffix(file.Path, ".md")) && strings.Contains(strings.ToLower(text), "sator check") {
+				mentionsReview := strings.Contains(strings.ToLower(text), "sator check") || strings.Contains(strings.ToLower(text), "sator map")
+				if (stack != spec.StackGo || !strings.HasSuffix(file.Path, ".md")) && mentionsReview {
 					t.Errorf("%s/%s %s uses the Go review outside Go guides", stack, lang, file.Path)
 				}
 				if stack == spec.StackGo && file.Path == "docs/architecture/overview.md" {
@@ -1062,7 +1101,8 @@ func TestStarterWorkflowOwnership(t *testing.T) {
 					if lang == "pt-BR" {
 						limit = "imports omitidos"
 					}
-					if !strings.Contains(text, "sator check --only go.direct-import") || !strings.Contains(text, limit) {
+					if !strings.Contains(text, "sator check --only go.direct-import") || !strings.Contains(text, limit) ||
+						!strings.Contains(text, "sator check --exact cmd/sample") || !strings.Contains(text, "sator map --from internal/health") {
 						t.Errorf("%s overview omits the optional review or its scope", lang)
 					}
 				}

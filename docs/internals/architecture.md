@@ -32,7 +32,7 @@ sequenceDiagram
 | `cmd/sator` | Thin entrypoint; delegates directly to `internal/cli.Execute(ctx)` |
 | `pkg/sator` | Public version, commit and `ErrUsage` sentinel error; never imports `internal/` |
 | `internal/cli` | Cobra commands, flag parsing, TTY wizard, human/JSON formatting and exit codes (`0`, `1`, `64`) |
-| `internal/check` | Offline review of explicit claims, bounded reads via `safefs`, local Go parsing and structured evidence |
+| `internal/check` | Offline import map previews, review of explicit claims, bounded reads via `safefs`, local Go parsing and structured evidence |
 | `internal/scaffold` | Target readiness checks, refusal of targets that already use Faber (`ErrTargetAdopted`), cross-stack `--force` guard, confined batch write, optional Git init and Faber handoff |
 | `internal/templates` | Embedded Go and TypeScript templates (`[[ ]]` delimiters, `missingkey=error`, `go/format.Source`, deterministic sort) |
 | `internal/spec` | Pure configuration defaults, Go/TS naming and module validation, Go version floors and BCP-47 normalization |
@@ -40,7 +40,7 @@ sequenceDiagram
 | `internal/contract` | Repository-wide Docsify sidebar, link, anchor, test-citation and claims-table verification |
 | `internal/versions` | Offline version-pin inventory, cross-file copy checks, prose pin hygiene and `THIRD_PARTY_NOTICES` verification |
 
-See [Sator's Go imports](../architecture/overview.md) to trace the two commands through these packages. The repository's `make self-check` builds Sator and verifies the direct import arrows on that page.
+See [Sator's Go imports](../architecture/overview.md) to trace the commands through these packages. The repository's `make self-check` builds Sator and checks the complete sets of direct module imports for all eight packages linked into the CLI. Keep the selection in the Makefile in sync with the production packages when the layout changes.
 
 Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enforce these boundaries on every `make lint`, with one explicit allowlist per package so any unapproved new import fails immediately.
 
@@ -48,10 +48,13 @@ Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enfor
 
 - **Confined writes (`internal/safefs`):** Every generated file is written through an `os.Root` handle anchored at the target directory. Before writing, `RejectAncestorSymlinks` walks every path component with `root.Lstat`, `WriteFileAtomic` rejects leaf symlinks and directories, creates a `crypto/rand`-suffixed temporary file with `O_CREATE|O_EXCL`, sets explicit permissions and swaps via `root.Rename`. See [ADR 0003](adr/0003-confined-filesystem-writes.md).
 - **Safe template rendering (`internal/templates`):** Templates use `[[ ]]` delimiters so GitHub Actions `${{ }}` expressions never collide with Go templates, enable `Option("missingkey=error")` so undefined fields fail immediately, sort outputs deterministically, escape Go and JSON strings with dedicated helpers and format every generated `.go` file through `go/format.Source`.
+- **Module paths** — Before the Faber probe, compare the selected starter’s production imports with its rendered Go packages. Reject an external dependency that would be mistaken for a local package. See [ADR 0007](adr/0007-classify-starter-imports.md).
 - **AST-verified diagrams:** Every generated Go project includes `docs/architecture/overview.md` with a Mermaid dependency graph. A contract test renders all `2^6 = 64` Go capability combinations, parses every generated non-test `.go` file with `go/parser.ParseFile(..., ImportsOnly)` and asserts 1-to-1 equality between the real Go imports and the rendered Mermaid edges.
 - **Mutation-tested starters:** Sator does not merely assert that templates compile. Golden tests inject compiling illegal imports (confirming `depguard` rejects each with the exact rule ID), mutate health handlers seven ways (confirming generated tests catch liveness/readiness/redaction regressions) and run generated TypeScript checks under `env -i` with no `sator` or `faber` binary on `PATH`.
 
 ## Review after handoff
+
+The [map command](../reference/cli.md#sator-map) reads selected packages directly. It assembles a full proposal before printing it, so a missing file or exhausted budget cannot produce a partial diagram. It shares the module reader, import evidence and literal legends with the checker.
 
 The [check command](../reference/cli.md#sator-check) goes from the CLI to `internal/check` without passing through scaffold, templates or generation defaults. It reads the module's own declarations and keeps gaps separate from contradictions. A stale import arrow can be reported even if another package could not be read. The independent generator test still requires complete graph equality. [ADR 0005](adr/0005-inspect-live-go-claims.md) describes the boundary and its trade-offs.
 
@@ -62,7 +65,14 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Claim | Proof |
 |---|---|
 | All 64 Go capability combinations generate Mermaid diagrams matching real `go/parser` imports | `TestRenderProjectArchitectureOverviewAllCombinations` (`internal/templates`) |
+| A starter's printed exact command covers every non-test source, and a dashed wiring line cannot hide a missing adapter arrow | `TestCheckGeneratedProjects` and `TestStarterAdapterArrow` (`internal/cli`) |
 | The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |
+| Previewed sources and physical import locations agree with a subsequent exact review | `TestImportMap` (`internal/check`) |
+| Larger maps change direction without changing import evidence | `TestImportMapLayout` (`internal/check`) |
+| A named import page has independent evidence, locations and module boundaries | `TestImportPage` and `TestPageBoundaries` (`internal/check`) |
+| Both commands carry the selected page and reject repeated or unsafe arguments | `TestPageCommand` and `TestPageSelection` (`internal/cli`) |
+| An exact selection catches undocumented direct dependencies even for a previously isolated package | `TestExactImports` (`internal/check`) |
+| The CLI can verify a copied preview offline and report omitted imports | `TestMapCommand` and `TestCheckExact` (`internal/cli`) |
 | A test-only import cannot support a production claim and gaps preserve independent findings | `TestStaleImports` and `TestIndependentEvidence` (`internal/check`) |
 | An exact Go pin below the module minimum is a finding. A newer release passes and floating selectors stay unassessed | `TestGoToolchain`, `TestToolchainInputs` and `TestToolchainMinimum` (`internal/check`) |
 | Reviewers can distinguish skipped, contradicted and incomplete checks in the same report | `TestCheckToolchainCoverage` and `TestCheckMixedResults` (`internal/cli`) |
@@ -80,6 +90,8 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | `--force` restores executable bits and blocks symlink targets | `TestGenerateForceRestoresExecutableBitAndBlocksSymlink` (`internal/scaffold`) |
 | A directory that already uses Faber is refused before any write, with or without `--force` | `TestGenerateRefusesAdoptedTarget` (`internal/scaffold`) |
 | Real generation runs `faber init` and reports an actionable retry command on initialization failure | `TestFaberInEveryProject` and `TestFaberInitializationFailure` (`internal/scaffold`) |
+| Go module paths must leave the selected starter's external production imports outside its namespace | `TestRenderProjectModuleCollisions` (`internal/templates`) |
+| A module collision stops preview and generation before writes and suggests a replacement | `TestCLIModuleCollision` (`internal/cli`) |
 | Project names, modules, Go version floors, storage engines and BCP-47 tags are validated and fuzzed | `TestProjectConfigValidationErrors`, `TestProjectConfigStorageEngines`, `TestLanguageNormalizationValidationAndPTBRHelpers` and `FuzzValidate` (`internal/spec`) |
 | `--web` enables `--api` and `--omarchy` enables `--cli` automatically | `TestProjectConfigNormalizeWebEnablesAPI` (`internal/spec`) |
 | CLI exit codes (`0`, `1`, `64`), `--json` error envelopes, stack restrictions and arg normalization hold | `TestCLIUsageExitCodesAndCompletion`, `TestCLIAgentJSONContractDryRunErrorsAndEnvSafety`, `TestStackSelection` and `FuzzNormalizeArgs` (`internal/cli`) |

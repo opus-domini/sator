@@ -3,8 +3,12 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,7 +45,9 @@ func TestCheckGeneratedProjects(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				t.Setenv("PATH", "")
 				want := strings.Count(string(page), " --> ")
+				checkStarterSelection(t, root, string(page), want)
 				report, _ := checkJSON(t, exitOK, "check", root, "--json")
 				if len(report.Checks) != 2 || report.Checks[1].ID != "go.toolchain" ||
 					report.Checks[1].Status != check.Clean || report.Checks[1].Checked != 1 {
@@ -54,6 +60,79 @@ func TestCheckGeneratedProjects(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Compare the documented selection with the files on disk, independently of
+// the template's list of capabilities and of the nodes drawn in the diagram.
+func checkStarterSelection(t *testing.T, root, page string, arrows int) {
+	t.Helper()
+	_, rest, found := strings.Cut(page, "```bash\nsator check ")
+	line, _, closed := strings.Cut(rest, "\n```")
+	if !found || !closed {
+		t.Fatal("no complete review command")
+	}
+	line = strings.ReplaceAll(line, "\\\n", "")
+	if strings.ContainsAny(line, "\r\n") {
+		t.Fatal("unescaped newline in the review command")
+	}
+	options := strings.Fields(line)
+	dirs := map[string]bool{}
+	err := fs.WalkDir(os.DirFS(root), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && name != "." && strings.HasPrefix(d.Name(), ".") {
+			return fs.SkipDir
+		}
+		if d.Type().IsRegular() && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
+			dirs[path.Dir(name)] = true
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := append([]string{"check", root, "--json"}, options...)
+	report, raw := checkJSON(t, exitOK, args...)
+	r := report.Checks[0]
+	if len(report.Checks) != 1 || r.Status != check.Clean || !slices.Equal(r.Exact, slices.Sorted(maps.Keys(dirs))) ||
+		r.Checked != arrows+len(dirs) {
+		t.Fatalf("expected %d arrows plus %v, got %s", arrows, dirs, raw)
+	}
+}
+
+func TestStarterAdapterArrow(t *testing.T) {
+	for _, tc := range []struct{ lang, verb string }{{"en", "opens"}, {"pt-BR", "abre"}} {
+		t.Run(tc.lang, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "orders")
+			runCLIForDoc(t, exitOK, "new", "orders", "--dir", root, "--api", "--storage", "--docs-lang", tc.lang)
+			t.Setenv("PATH", "")
+			page := string(stackRead(t, root, overviewPath))
+			args := []string{"check", root, "--exact", "cmd/orders", "--json"}
+			_, clean := checkJSON(t, exitOK, args...)
+			edit := func(data string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(root, overviewPath), []byte(data), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			edit(strings.Replace(page, "CMD --> ADAPTER", `CMD -. "`+tc.verb+`" .-> ADAPTER`, 1))
+			partial, _ := checkJSON(t, exitOK, "check", root, "--only", "go.direct-import", "--json")
+			if partial.Checks[0].Checked != 4 {
+				t.Fatalf("unexpected partial coverage: %+v", partial)
+			}
+			missing, raw := checkJSON(t, exitGeneric, args...)
+			r := missing.Checks[0]
+			if r.Status != check.Findings || r.Checked != 5 || len(r.Findings) != 1 || r.Findings[0].Path != "cmd/orders/main.go" ||
+				r.Findings[0].From != "cmd/orders" || r.Findings[0].To != "internal/storage/sqlite" {
+				t.Fatal(raw)
+			}
+			edit(page)
+			if _, restored := checkJSON(t, exitOK, args...); restored != clean {
+				t.Fatal("restoring the arrow changed the result")
+			}
+		})
 	}
 }
 
@@ -275,13 +354,13 @@ func TestCheckOnly(t *testing.T) {
 		}
 		return raw
 	}
-	initial := imports(exitOK, check.Clean, 4)
+	initial := imports(exitOK, check.Clean, 5)
 	for _, tc := range []struct {
 		before, after, status, evidence string
 		checked                         int
 	}{
-		{"API --> HEALTH", "API --> ADAPTER", check.Findings, "internal/storage/sqlite", 4},
-		{"API --> HEALTH", "API --> UNKNOWN", check.Incomplete, "unknown_node", 0},
+		{"API --> HEALTH", "API --> ADAPTER", check.Findings, "internal/storage/sqlite", 5},
+		{"API --> HEALTH", "API --> UNKNOWN", check.Incomplete, "unknown_node", 4},
 		{"accTitle: Go imports", "accTitle: Service parts", check.NoCoverage, "no_diagram", 0},
 	} {
 		if err := os.WriteFile(overviewPath, []byte(strings.Replace(string(page), tc.before, tc.after, 1)), 0o600); err != nil {
@@ -319,7 +398,7 @@ func TestCheckOnly(t *testing.T) {
 	if err := os.WriteFile("mise.toml", []byte("tools.go ="), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if restored := imports(exitOK, check.Clean, 4); restored != initial {
+	if restored := imports(exitOK, check.Clean, 5); restored != initial {
 		t.Fatal("restored review differs with an unrelated broken pin")
 	}
 }

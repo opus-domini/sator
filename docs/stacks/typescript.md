@@ -125,7 +125,11 @@ Unknown paths return `404`. Unsupported methods on known paths return `405` with
 
 ### Enforced import boundaries
 
-`make lint` runs Oxlint across `src`, `test` and `test-build` with correctness errors enabled. The override in `.oxlintrc.json` adds two rules to `src/health/**/*.ts`. Extend its `files` list to [protect another domain](../guides/first-feature.md). HTTP and startup code can still use Node modules.
+`make lint` runs Oxlint across `src`, `test` and `test-build` with correctness errors enabled. The override in `.oxlintrc.json` adds two rules to `src/health/**/*.{ts,cts,mts}`. Extend its `files` list to [protect another domain](../guides/first-feature.md). HTTP and startup code can still use Node modules.
+
+**Updating an existing project.** If your configuration already uses the `domain/local-imports` plugin, replace the `**/*.ts` suffix of each protected directory pattern with `**/*.{ts,cts,mts}`. Keep the plugin, rules and compiler settings. This covers nested files and declaration files such as `.d.mts`. An import from a `.ts` file can pull a `.cts` or `.mts` file into the compiled service even when the compiler's input list mentions only `.ts`.
+
+Try `void import('node:http');` in a new `src/health/probe.mts` and run `make lint`. Expect `domain(local-imports)` at that file. Remove the probe, repeat with `probe.cts` and remove it before running `make ci-full`.
 
 | In a protected file | Result |
 |---|---|

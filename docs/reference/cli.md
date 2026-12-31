@@ -26,10 +26,52 @@ Every command prints its own help with `--help`. This page documents all command
 | Command | Purpose |
 |---|---|
 | [`sator new [name]`](#sator-new) | Generate a Go project or standalone TypeScript service and initialize Faber. |
-| [`sator check [dir] [--only id]`](#sator-check) | Review explicit claims in a Go module without writing files or running project code. |
+| [`sator check [dir] [--only id] [--exact path]`](#sator-check) | Review explicit claims in a Go module without writing files or running project code. |
+| [`sator map [dir] --from path`](#sator-map) | Preview Go imports as a reviewable Markdown diagram. |
 | [`sator version`](#sator-version) | Print the Sator version, commit and Go runtime (`sator -v` and `sator --version` print the short line). |
 | [`sator completion <shell>`](#sator-completion) | Print a shell completion script for `bash`, `zsh` or `fish`. |
 | `sator help [command]` | Show help for a command. Exits `64` on an unknown topic. |
+
+## sator map
+
+```bash
+sator map ./orders --from internal/api --from internal/health
+sator map --from . --lang pt-BR
+```
+
+Run in a Go module or pass its root. The command reads the root `go.mod` and selected sources offline. By default it prints a proposal for `docs/architecture/overview.md`. It never examines that page or `mise.toml`, writes files, resolves targets or recursively scans packages. Review the proposal before adopting it. [Try the complete workflow](../guides/day-two.md#preview-your-first-map).
+
+| Flag | Meaning |
+|---|---|
+| `--from <package>` | Required at least once. Use the [same package paths as `--exact`](#require-all-imports-from-a-package), including `.` for the root. |
+| `--page <path>` | Name a [separate import page](#select-an-import-page) in the printed command and JSON. The preview never opens or writes the destination. |
+| `--lang <language>` | Pass at most once. Use English (`en`, the default) or Portuguese (`pt` or `pt-BR`) for the diagram and instructions. The environment variables for generation have no effect. |
+| `--json` | Return the Markdown together with the module, sources and ordered import evidence. |
+
+Markdown includes a Mermaid block, a literal-path legend and the matching `sator check` invocation. Each arrow represents a distinct direct import from a selected source. A destination only has its own imports examined when you select it too. IDs can change when you add sources. Compare paths across previews.
+
+With six or more distinct destinations outside the selected sources, the preview uses `flowchart LR` to stack targets vertically. Smaller previews use `flowchart TB`. You can switch between the two headers without changing what Sator checks.
+
+The following excerpt omits only the `markdown` string, which equals the normal output including the final newline.
+
+```bash
+sator map ./orders --from internal/api --from internal/health --json
+```
+
+```json
+{
+  "module": "example.com/orders",
+  "from": ["internal/api", "internal/health"],
+  "imports": [
+    {"from": "internal/api", "to": "internal/health", "path": "internal/api/dto.go", "line": 4},
+    {"from": "internal/api", "to": "pkg/orders", "path": "internal/api/server.go", "line": 13}
+  ]
+}
+```
+
+Sources are sorted by path, imports by source and target. Each location is the first physical import path line in filename order. A source without imports still appears in `from` and in the diagram. When no selected source imports another module package, `imports` is `[]`.
+
+The [import scope](#go-direct-imports) and [read limits](#read-limits) match the review. Prefer a few sources for a readable drawing. An unreadable package, unrepresentable target or excessive diagram fails with exit 1 and no partial proposal. Invalid arguments give exit 64. Both errors use the usual [JSON envelope](#error-envelope) with `--json`.
 
 ## sator check
 
@@ -50,7 +92,7 @@ Here is the complete report for `sator new orders --api --storage`, before the [
     {
       "id": "go.direct-import",
       "status": "clean",
-      "checked": 4,
+      "checked": 5,
       "findings": [],
       "gaps": []
     },
@@ -85,13 +127,57 @@ sator check --only go.toolchain ./orders --json
 
 Use `--only` once with one exact ID. Only the selected check runs and appears in `checks`. A missing diagram therefore gives exit 1 for `--only go.direct-import`, regardless of the pin. A malformed overview cannot affect `--only go.toolchain`. Both require a valid root `go.mod`. An empty, unknown or repeated selection gives a usage error and exit 64 before any file is read. See [the focused example](../guides/day-two.md#require-architecture-evidence).
 
+### Select an import page
+
+```bash
+sator map ./orders --from internal/api --page docs/architecture/api.md
+```
+
+Review the proposal and copy it to `orders/docs/architecture/api.md`. From the same parent directory, check the new page. The page path is always relative to the module root.
+
+```bash
+sator check ./orders --page docs/architecture/api.md --exact internal/api
+```
+
+`--page` selects only `go.direct-import` and requires evidence from that page. You can add `--only go.direct-import` or omit `--exact` for an ordinary arrow check. Combining `--page` with `--only go.toolchain` is a usage error. Without `--page`, the import check reads `docs/architecture/overview.md`. The checker never searches for other maps.
+
+Pass a single module-relative file ending in lowercase `.md`. Use the [package path alphabet](#require-all-imports-from-a-package) and length limit, including the suffix. For example, `API.md` and `docs/design/api-v2.md` work. Empty or repeated values, spaces, hidden segments, absolute paths, backslashes, `./` and `../` give exit 64. Both commands check the spelling before opening a module.
+
+When selected, `page` appears in the preview JSON and in the import entry in `checks`, including on success. Only `check` reads the page. A missing page or absent diagram gives `no_coverage` and exit 1. An ambiguous diagram or unsafe read gives `incomplete`. Diagram findings point to the selected file. Undocumented imports point to Go source. [Keep the overview and detail in sync](../guides/day-two.md#keep-a-separate-detail-page).
+
 ### Go direct imports
 
-`go.direct-import` reads a single top-level Mermaid `flowchart TB` in `docs/architecture/overview.md` titled `Go imports` or `Dependências em Go`. Keep one unambiguous starter legend immediately after the fence. It identifies `cmd/<name>`, the `internal/` directory and the meaning of solid arrows. Short labels such as `storage/sqlite` resolve under `internal/`. If a node uses the label `pkg`, even an unused node, the legend must start by naming its public package. Sator never infers that directory.
+`go.direct-import` reads a single top-level Mermaid `flowchart TB` or `flowchart LR` titled `Go imports` or `Dependências em Go`. Keep one unambiguous legend immediately after the fence. The starter legend identifies `cmd/<name>`, the `internal/` directory and the meaning of solid arrows. Short labels such as `storage/sqlite` resolve under `internal/`. If a node uses the label `pkg`, even an unused node, the legend must start by naming its public package. Sator never infers that directory.
+
+For a custom layout, use full module-relative labels for **every** node, including `.` for a package in the root. For example, `CLI("internal/cli")` and `LIB("pkg")` now mean those literal directories. Pair the English title with the first legend below or the Portuguese title with the second. Keep only the matching sentence pair.
+
+```text
+Package labels are relative to the module root. Solid arrows represent direct Go package imports.
+```
+
+```text
+Os rótulos dos pacotes são relativos à raiz do módulo. Setas sólidas representam imports diretos entre pacotes Go.
+```
 
 Use the starter's quoted node declarations and one plain `SOURCE --> TARGET` arrow per line. Node IDs may change and declarations may follow their uses. Copy the [one-arrow example](../guides/day-two.md#adopt-a-map-in-an-existing-module) or run `sator check --help` offline.
 
-For each arrow, Sator looks for an exact import of the target in the source directory. The finding's `from` and `to` are resolved package directories. The check considers all build variants together, including platform-specific files. It excludes tests, filenames beginning with a dot or underscore, dashed wiring and undocumented imports. It does not resolve dependencies, check whether the target builds or prove runtime reachability. A missing diagram gives no coverage. Unrecognized syntax in a selected diagram, a missing source package, a nested source module or unparseable source leaves a gap.
+For each arrow, Sator looks for an exact import of the target in the source directory. The finding's `from` and `to` are resolved package directories. The check considers all build variants together, including platform-specific files. It excludes tests, filenames beginning with a dot or underscore, dashed wiring and, by default, undocumented imports. An import belongs to the map when its path equals the module name or starts with that name followed by a slash. A nested target module or an unusually short module name can make that match misleading. Sator does not resolve destinations, check whether the target builds or prove runtime reachability. A missing diagram gives no coverage. Unrecognized syntax in a selected diagram, a missing source package, a nested source module or unparseable source leaves a gap.
+
+An unknown endpoint or a duplicate node ID makes the review `incomplete`. In both ordinary and exact mode, Sator still checks arrows whose endpoints resolve independently. A problem with the whole diagram, such as an ambiguous legend or unsupported syntax, prevents checking any arrows on that page.
+
+### Require all imports from a package
+
+```bash
+sator check ./orders --exact internal/api --exact internal/health --json
+```
+
+`--exact` runs only `go.direct-import`. It checks **all** solid arrows and requires each selected source to document every direct import within this module. You can include `--only go.direct-import`. Combining `--exact` with `--only go.toolchain` gives exit 64.
+
+Pass a module-relative directory even when the map uses short labels. Both selectors and literal labels accept `.` or a valid slash-separated Go import path of up to 128 ASCII bytes using letters, digits, underscores, hyphens and dots. Avoid leading dots on segments and a leading hyphen on the path. Repeat the flag for up to 256 distinct packages. Empty, duplicate or malformed selections give exit 64. There are no glob patterns.
+
+The check's `exact` array lists the selected paths in sorted order and appears only on request. Each evaluated selection adds one to `checked`, even for a leaf with no outgoing imports. An arrow-free map needs an explicit selection. A missing map gives `no_coverage`. A missing or ambiguous selected node or an unreadable package gives `incomplete`. All three conditions prevent success.
+
+An arrow without an import points to its line on the selected page, which defaults to `docs/architecture/overview.md`. An import without an arrow points to its first occurrence in filename order, at the physical line of the import path. One selection can yield several findings, one per distinct missing target. At most 512 omissions can be reported. An unrepresentable target or an over-budget set leaves a gap. [Try removing an arrow](../guides/day-two.md#catch-an-undocumented-dependency).
 
 ### Go toolchain
 
@@ -101,7 +187,7 @@ A missing or unsupported minimum, missing file or non-exact pin gives no coverag
 
 ### Read limits
 
-The reader rejects symlinks below the chosen root and nonregular file inputs. It reads up to 2 MiB per file, 32 MiB of Go source and 10,000 directory entries across the referenced source packages. The diagram supports up to 256 nodes and 512 direct claims. Inputs beyond these limits require manual review.
+The reader rejects symlinks below the chosen root and nonregular file inputs. Both the default overview and any selected page must be outside nested Go modules. A non-test Go filename must be valid UTF-8 so JSON can identify the exact file. Rename an invalid file before reviewing that package. It reads up to 2 MiB per file, 32 MiB of Go source and 10,000 directory entries across the referenced source packages. The diagram supports up to 256 nodes and 512 direct claims. Inputs beyond these limits require manual review.
 
 ## sator new
 
@@ -130,6 +216,12 @@ sator new [name] [flags]
 | `--lang <tag>` | `$SATOR_LANG` or `en` | Default BCP-47 language for both `docs/` and `specs/`. |
 | `--docs-lang <tag>` | Resolved via [Languages](#languages) | BCP-47 language for living documentation (`docs/`). |
 | `--specs-lang <tag>` | Resolved via [Languages](#languages) | BCP-47 language for Faber specs (`specs/`). |
+
+### Choosing a Go module path
+
+Use a distinct path such as `sator new orders --api --module example.com/orders`. The optional import review treats the module path and its slash-separated children as local. If that would include an external import used by the selected starter, both `--dry-run` and creation exit with code `64` before the Faber probe or any writes. An explicit `--module` overrides `SATOR_MODULE_PREFIX`.
+
+For example, `--module net --api` overlaps the standard library and `--module github.com/jackc --storage=postgres` overlaps a driver. These choices can compile with Go. Sator rejects them to keep the initial diagram accurate. `netbox` works with the API and `net` works in the minimal starter. Imports used only in tests have no effect. See [the generation decision](../internals/adr/0007-classify-starter-imports.md).
 
 ### Go capability flags
 

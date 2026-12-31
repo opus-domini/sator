@@ -1,6 +1,7 @@
 package check
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/opus-domini/sator/internal/safefs"
 )
@@ -23,49 +25,92 @@ const (
 	maxEntries     = 10000
 )
 
-func checkImports(ctx context.Context, root *os.Root, module string) Result {
-	result := newResult(DirectImportID)
-	data, err := safefs.ReadRegularNoSymlink(root, overview, maxFileBytes)
+// A preview prints this path unquoted in a shell command. Accept only the
+// same portable spelling as a package selector, with a Markdown suffix.
+func validatePage(page string) error {
+	if page != "" && (!strings.HasSuffix(page, ".md") || !validPackage(page)) {
+		return ErrInvalidPage
+	}
+	return nil
+}
+
+func readImportPage(root *os.Root, page string, exact bool) (importGraph, *Gap) {
+	if err := safefs.RejectAncestorSymlinks(root, page); err != nil {
+		gap := readGap(page, err)
+		return importGraph{}, &gap
+	}
+	if gap := nestedModule(root, path.Dir(page)); gap != nil {
+		return importGraph{}, gap
+	}
+	data, err := safefs.ReadRegularNoSymlink(root, page, maxFileBytes)
 	if errors.Is(err, fs.ErrNotExist) {
-		return result.withGap(NoCoverage, Gap{Code: "no_overview", Path: overview, Message: "No architecture overview to check."})
+		if page == overview {
+			return importGraph{}, &Gap{Code: "no_overview", Path: page, Message: "No architecture overview to check."}
+		}
+		return importGraph{}, &Gap{Code: "no_page", Path: page, Message: "No import page at the selected path."}
 	}
 	if err != nil {
-		return result.withGap(Incomplete, readGap(overview, err))
+		gap := readGap(page, err)
+		return importGraph{}, &gap
 	}
-	edges, gap := readDiagram(data)
+	graph, gap := readDiagram(data, exact)
 	if gap != nil {
-		if gap.Code == "no_diagram" {
+		gap.Path = page
+	}
+	for i := range graph.gaps {
+		graph.gaps[i].Path = page
+	}
+	return graph, gap
+}
+
+func checkImports(ctx context.Context, root *os.Root, module string, opts Options) Result {
+	result := newResult(DirectImportID)
+	result.Page = opts.Page
+	result.Exact = slices.Clone(opts.Exact)
+	slices.Sort(result.Exact)
+	page := cmp.Or(opts.Page, overview)
+	graph, gap := readImportPage(root, page, len(opts.Exact) != 0)
+	if gap != nil {
+		switch gap.Code {
+		case "no_overview", "no_page", "no_diagram":
 			return result.withGap(NoCoverage, *gap)
+		default:
+			return result.withGap(Incomplete, *gap)
 		}
-		return result.withGap(Incomplete, *gap)
 	}
 
+	result.Gaps = append(result.Gaps, graph.gaps...)
 	packages := make(map[string]*source)
-	budget := readBudget{bytes: maxSourceBytes, entries: maxEntries}
-	for _, edge := range edges {
+	budget := newReadBudget()
+	read := func(dir string) *source {
+		if src, ok := packages[dir]; ok {
+			return src
+		}
 		if ctx.Err() != nil {
-			break
+			return nil
 		}
-		src, seen := packages[edge.from]
-		if !seen {
-			src, gap = budget.readPackage(ctx, root, edge.from, module+"/")
-			packages[edge.from] = src
-			if gap != nil {
-				result.Gaps = append(result.Gaps, *gap)
-			}
+		src, problem := budget.readPackage(ctx, root, dir, module)
+		packages[dir] = src
+		if problem != nil {
+			result.Gaps = append(result.Gaps, *problem)
 		}
+		return src
+	}
+	for _, edge := range graph.edges {
+		src := read(edge.from)
 		if src == nil {
 			continue
 		}
 		result.Checked++
-		if !src.imports[edge.to] {
+		if _, ok := src.imports[edge.to]; !ok {
 			result.Findings = append(result.Findings, Finding{
-				Path: overview, Line: edge.line, From: edge.from, To: edge.to,
-				Message: fmt.Sprintf("No direct import of %s in %s (%d non-test Go %s checked).", edge.to, edge.from, src.files, fileNoun(src.files)),
+				Path: page, Line: edge.line, From: edge.from, To: edge.to,
+				Message: fmt.Sprintf("No direct import of %s in %s (%d non-test Go %s checked).", packageLabel(edge.to), packageLabel(edge.from), src.files, fileNoun(src.files)),
 				Hint:    "Remove or correct the solid arrow if the dependency changed. Test imports do not count.",
 			})
 		}
 	}
+	result.checkExact(page, graph, read)
 	switch {
 	case len(result.Gaps) != 0:
 		result.Status = Incomplete
@@ -73,6 +118,13 @@ func checkImports(ctx context.Context, root *os.Root, module string) Result {
 		result.Status = Findings
 	}
 	return result
+}
+
+func packageLabel(dir string) string {
+	if dir == "." {
+		return "the module root"
+	}
+	return dir
 }
 
 func fileNoun(n int) string {
@@ -87,41 +139,57 @@ type readBudget struct {
 	entries int
 }
 
-type source struct {
-	files   int
-	imports map[string]bool
+func newReadBudget() readBudget {
+	return readBudget{bytes: maxSourceBytes, entries: maxEntries}
 }
 
-func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, prefix string) (*source, *Gap) {
-	if gap := checkModuleBoundary(root, dir); gap != nil {
+type location struct {
+	path string
+	line int
+}
+
+type source struct {
+	files   int
+	imports map[string]location
+}
+
+func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, module string) (*source, *Gap) {
+	if err := safefs.RejectAncestorSymlinks(root, dir+"/go.mod"); err != nil {
+		return nil, &Gap{Code: "unsafe_package", Path: dir, Message: "Cannot safely open this package directory."}
+	}
+	if gap := nestedModule(root, dir); gap != nil {
 		return nil, gap
 	}
 	entries, gap := b.list(root, dir)
 	if gap != nil {
 		return nil, gap
 	}
-	src := &source{imports: make(map[string]bool)}
+	src := &source{imports: make(map[string]location)}
 	for _, entry := range entries {
 		if ctx.Err() != nil {
-			return nil, nil // Run returns the context error instead of a partial report.
+			return nil, nil // The caller returns the context error without partial results.
 		}
 		name := entry.Name()
 		if entry.IsDir() || !productionFile(name) {
 			continue
 		}
-		file := dir + "/" + name
+		// JSON replaces invalid bytes with U+FFFD, which may name a different file.
+		if !utf8.ValidString(name) {
+			return nil, &Gap{Code: "invalid_filename", Path: dir, Message: "Rename the non-test Go file whose name is not valid UTF-8."}
+		}
+		file := path.Join(dir, name)
 		data, err := safefs.ReadRegularNoSymlink(root, file, min(b.bytes, maxFileBytes))
 		if err != nil {
 			problem := readGap(file, err)
 			return nil, &problem
 		}
 		b.bytes -= int64(len(data))
-		if !src.collect(data, prefix) {
+		if !src.collect(data, file, module) {
 			return nil, &Gap{Code: "invalid_go", Path: file, Message: "Cannot parse Go source. Check this file before reviewing the package."}
 		}
 	}
 	if src.files == 0 {
-		return nil, &Gap{Code: "empty_package", Path: dir, Message: "No non-test Go files. Check the diagram's package mapping."}
+		return nil, &Gap{Code: "empty_package", Path: dir, Message: "No non-test Go files. Check the module-relative path."}
 	}
 	return src, nil
 }
@@ -131,37 +199,49 @@ func productionFile(name string) bool {
 		!strings.HasPrefix(name, "_") && !strings.HasPrefix(name, ".")
 }
 
-func (s *source) collect(data []byte, prefix string) bool {
+func (s *source) collect(data []byte, name, module string) bool {
 	// Parse the whole file so a broken source cannot prove an import absent.
-	file, err := parser.ParseFile(token.NewFileSet(), "", data, parser.SkipObjectResolution)
+	positions := token.NewFileSet()
+	file, err := parser.ParseFile(positions, "", data, parser.SkipObjectResolution)
 	if err != nil {
 		return false
 	}
+	prefix := module + "/"
 	for _, spec := range file.Imports {
 		literal, err := strconv.Unquote(spec.Path.Value)
 		if err != nil {
 			return false
 		}
-		if local, ok := strings.CutPrefix(literal, prefix); ok {
-			s.imports[local] = true
+		local := "."
+		if literal != module {
+			var ok bool
+			local, ok = strings.CutPrefix(literal, prefix)
+			if !ok {
+				continue
+			}
+			if local == "." {
+				return false
+			}
+		}
+		if _, seen := s.imports[local]; !seen {
+			// Diagnostics must locate the physical file even under //line directives.
+			s.imports[local] = location{name, positions.PositionFor(spec.Path.Pos(), false).Line}
 		}
 	}
 	s.files++
 	return true
 }
 
-func checkModuleBoundary(root *os.Root, dir string) *Gap {
-	if err := safefs.RejectAncestorSymlinks(root, dir+"/go.mod"); err != nil {
-		return &Gap{Code: "unsafe_package", Path: dir, Message: "Cannot safely open this package directory."}
-	}
+// Call after rejecting symlinks in dir and its ancestors.
+func nestedModule(root *os.Root, dir string) *Gap {
 	for p := dir; p != "."; p = path.Dir(p) {
 		name := p + "/go.mod"
 		_, err := root.Lstat(filepath.FromSlash(name))
 		if err == nil {
-			return &Gap{Code: "nested_module", Path: name, Message: "This source belongs to a nested module. Check its root separately."}
+			return &Gap{Code: "nested_module", Path: name, Message: "This path belongs to a nested module. Check its root separately."}
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			return &Gap{Code: "unknown_module", Path: name, Message: "Cannot determine the package's module."}
+			return &Gap{Code: "unknown_module", Path: name, Message: "Cannot determine the module for this path."}
 		}
 	}
 	return nil
@@ -174,7 +254,7 @@ func (b *readBudget) list(root *os.Root, dir string) ([]os.DirEntry, *Gap) {
 	}
 	d, err := root.Open(filepath.FromSlash(dir))
 	if err != nil {
-		return nil, &Gap{Code: "unavailable_package", Path: dir, Message: "Cannot open this package. Check the diagram's package mapping."}
+		return nil, &Gap{Code: "unavailable_package", Path: dir, Message: "Cannot open this package. Check the module-relative path."}
 	}
 	defer func() { _ = d.Close() }()
 	// One extra entry distinguishes an exact fit from a partial directory.

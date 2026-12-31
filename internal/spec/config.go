@@ -272,6 +272,16 @@ func ValidateModule(mod string) error {
 	return nil
 }
 
+// ValidateExternalImport keeps a dependency of this starter outside the
+// module namespace used by its documented import review.
+func (c ProjectConfig) ValidateExternalImport(importPath string) error {
+	if importPath == c.Module || strings.HasPrefix(importPath, c.Module+"/") {
+		return fmt.Errorf("%w: module %q overlaps external import %q in this starter. Choose a distinct path such as --module %s/%s",
+			sator.ErrUsage, c.Module, importPath, DefaultModulePrefix, c.Name)
+	}
+	return nil
+}
+
 // ValidateSingleLine rejects ASCII control characters in single-line metadata fields.
 func ValidateSingleLine(field, value string) error {
 	for _, r := range value {

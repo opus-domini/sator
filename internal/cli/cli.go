@@ -140,14 +140,15 @@ func outputFlagsFirst(root *cobra.Command, args []string) []string {
 			flags = append(flags, arg)
 			continue
 		}
-		// A check ID cannot start with a flag. Keep a missing --only
-		// value invalid even after moving --json to the front.
-		if cmd.Name() == "check" && arg == "--only" && i+1 < len(args) && isOutputFlag(args[i+1]) {
-			rest = append(rest, "--only=")
+		takes := takesValue(cmd, arg) && i+1 < len(args)
+		// Neither inspection command accepts a flag as a value. Keep a missing
+		// value invalid when moving --json ahead of the other arguments.
+		if takes && (cmd.Name() == "check" || cmd.Name() == "map") && isOutputFlag(args[i+1]) {
+			rest = append(rest, arg+"=")
 			continue
 		}
 		rest = append(rest, arg)
-		if takesValue(cmd, arg) && i+1 < len(args) {
+		if takes {
 			i++
 			rest = append(rest, args[i])
 		}
@@ -221,11 +222,12 @@ func newRoot(deps runtimeDeps) *cobra.Command {
 		Use:   "sator",
 		Short: "Scaffold Go and TypeScript projects and check Go architecture claims",
 		Long: "Sator creates Go projects and TypeScript services with native checks.\n" +
+			"Use sator map to preview an import diagram for selected Go packages.\n" +
 			"Use sator check to review documented imports and the Go toolchain pin offline.\n\n" +
 			"Preview any scaffold with --dry-run (even before installing Faber).\n" +
 			"Real generation runs faber init and hands full ownership to your team.\n\n" +
 			"Exit codes: 0 success, 1 non-clean review or operational error, 64 usage error.",
-		Example: "  sator new orders --api --storage --dry-run\n  sator new orders --api --storage\n  sator check ./orders\n  sator new pulse --stack typescript --dry-run --json",
+		Example: "  sator new orders --api --storage --dry-run\n  sator new orders --api --storage\n  sator map ./orders --from internal/api\n  sator check ./orders\n  sator new pulse --stack typescript --dry-run --json",
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			if asJSON(cmd) && cmd.Name() == "completion" {
 				return fmt.Errorf("%w: %s produces native shell scripts only", sator.ErrUsage, cmd.CommandPath())
@@ -249,7 +251,7 @@ func newRoot(deps runtimeDeps) *cobra.Command {
 	root.SetCompletionCommandGroupID(groupAdditional)
 	applyHelpStyle(root)
 
-	addGrouped(root, groupCore, newNewCmd(deps.stdinIsTTY, deps.stdoutIsTTY), newCheckCmd())
+	addGrouped(root, groupCore, newNewCmd(deps.stdinIsTTY, deps.stdoutIsTTY), newCheckCmd(), newMapCmd())
 	addGrouped(root, groupAdditional, newVersionCmd(), newCompletionCmd())
 
 	root.SuggestionsMinimumDistance = 2

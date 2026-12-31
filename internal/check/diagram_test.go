@@ -11,7 +11,8 @@ func TestDiagramSelection(t *testing.T) {
 	unrelated := "```mermaid\nflowchart TB\n  accTitle: Requests\n  A --> B\n```\n"
 	quoted := "````markdown\n" + demo + "````\n"
 	page := unrelated + quoted + demo + unrelated
-	claims, gap := readDiagram([]byte(strings.ReplaceAll(page, "\n", "\r\n")))
+	graph, gap := readDiagram([]byte(strings.ReplaceAll(page, "\n", "\r\n")), false)
+	claims := graph.edges
 	if gap != nil || len(claims) != 1 || claims[0].from != "cmd/orders" || claims[0].to != "pkg/orders" ||
 		claims[0].line != strings.Count(unrelated+quoted, "\n")+6 {
 		t.Fatalf("wrong block, mapping or physical line: %+v, %+v", claims, gap)
@@ -31,10 +32,10 @@ func TestDiagramSelection(t *testing.T) {
 		{"conceptual", strings.Replace(demo, "direct Go package imports", "runtime calls", 1), "unknown_mapping"},
 		{"bad bytes", demo + "\xff", "invalid_document"},
 		{"not closed", strings.TrimSuffix(demo, "\n```\n\n"+legend+"\n"), "unclosed_diagram"},
+		{"other direction", strings.Replace(demo, "flowchart TB", "flowchart RL", 1), "unsupported_diagram"},
+		{"extra statement", strings.Replace(demo, "flowchart TB", "flowchart LR; A --> B", 1), "unsupported_diagram"},
 		{"sequence", strings.Replace(demo, "flowchart TB", "sequenceDiagram", 1), "unsupported_diagram"},
 		{"no solid arrows", overviewWith(`A -. "opens" .-> B`), "empty_diagram"},
-		{"unknown target", overviewWith(simple + "\nPUB --> UNKNOWN"), "unknown_node"},
-		{"duplicate id", overviewWith(simple + "\nPUB(\"other\")"), "ambiguous_node"},
 		{"different command", strings.Replace(demo, "cmd/orders", "cmd/other", 1), "ambiguous_node"},
 		{"traversal", strings.Replace(demo, "cmd/orders", "../secrets", 1), "unsupported_diagram"},
 		{"encoded markup", strings.Replace(demo, "cmd/orders", "<b>app</b>", 1), "unsupported_diagram"},
@@ -43,36 +44,69 @@ func TestDiagramSelection(t *testing.T) {
 		{"excessive arrows", overviewWith(simple + strings.Repeat("\nENTRY --> PUB", maxClaims)), "unsupported_diagram"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			edges, problem := readDiagram([]byte(tc.page))
-			if len(edges) > 0 || problem == nil || problem.Path != overview || problem.Code != tc.code || problem.Message == "" {
+			graph, problem := readDiagram([]byte(tc.page), false)
+			edges := graph.edges
+			if len(edges) > 0 || problem == nil || problem.Path != "" || problem.Code != tc.code || problem.Message == "" {
 				t.Fatalf("want %s without claims, got %+v, %+v", tc.code, edges, problem)
 			}
 		})
 	}
 }
 
+func TestDiagramPartialClaims(t *testing.T) {
+	for _, tc := range []struct {
+		body, code string
+		edges      int
+	}{
+		{simple + "\nPUB --> UNKNOWN", "unknown_node", 1},
+		{simple + "\nUNKNOWN --> PUB", "unknown_node", 1},
+		{simple + "\nPUB(\"other\")", "ambiguous_node", 0},
+		{simple + "\nX(\"one\")\nX(\"two\")", "ambiguous_node", 1},
+		{"A --> B", "unknown_node", 0},
+	} {
+		for _, exact := range []bool{false, true} {
+			graph, gap := readDiagram([]byte(overviewWith(tc.body)), exact)
+			if gap != nil || len(graph.edges) != tc.edges || len(graph.gaps) == 0 || graph.gaps[0].Code != tc.code {
+				t.Fatalf("expected %d resolved arrows and %s: %+v, %+v", tc.edges, tc.code, graph, gap)
+			}
+			if tc.edges == 1 && graph.edges[0] != (claim{from: "cmd/orders", to: "pkg/orders", line: 6}) {
+				t.Fatalf("wrong surviving arrow: %+v", graph.edges)
+			}
+		}
+	}
+}
+
 func FuzzReadDiagram(f *testing.F) {
 	f.Add(overviewWith(simple))
+	f.Add(strings.Replace(overviewWith(simple), "flowchart TB", "flowchart LR", 1))
 	f.Add(strings.Replace(overviewWith(internalMap), legend, internalLegend, 1))
 	f.Add(strings.Replace(overviewWith(internalMap), legend, internalLegend+"\n\n"+internalLegendPT, 1))
 	f.Add(overviewWith(simple + "\nPUB --> UNKNOWN"))
+	f.Add(overviewWith(simple + "\nPUB(\"other\")"))
+	f.Add(overviewWith("A --> B"))
 	f.Add(overviewWith("BAD(\"../outside\")"))
 	f.Add("```mermaid\naccTitle: Go imports")
 	f.Fuzz(func(t *testing.T, page string) {
 		if len(page) > maxFileBytes {
 			return
 		}
-		edges, gap := readDiagram([]byte(page))
+		graph, gap := readDiagram([]byte(page), false)
+		edges := graph.edges
 		if gap != nil {
 			if gap.Code == "" || len(edges) != 0 {
 				t.Fatal("ambiguous diagram produced claims")
 			}
 			return
 		}
-		if len(edges) == 0 || len(edges) > maxClaims {
+		if (len(edges) == 0 && len(graph.gaps) == 0) || len(edges) > maxClaims {
 			t.Fatalf("invalid evidence count %d", len(edges))
 		}
 		lines := strings.Split(page, "\n")
+		for _, problem := range graph.gaps {
+			if problem.Line < 1 || problem.Line > len(lines) || (problem.Code != "unknown_node" && problem.Code != "ambiguous_node") {
+				t.Fatalf("unexpected partial evidence: %+v", problem)
+			}
+		}
 		for _, e := range edges {
 			if !fs.ValidPath(e.from) || !fs.ValidPath(e.to) || e.line < 1 || e.line > len(lines) || !strings.Contains(lines[e.line-1], "-->") {
 				t.Fatalf("unsafe package mapping or wrong evidence line: %+v", e)
@@ -126,7 +160,8 @@ func TestLegendExplanations(t *testing.T) {
 		{portugueseTitle, internalLegendPT, "Os demais pacotes abaixo de `cmd/orders` foram omitidos."},
 	} {
 		page := strings.NewReplacer(englishTitle, tc.title, legend, tc.mapping).Replace(overviewWith(internalMap))
-		claims, gap := readDiagram([]byte(page + "\n" + tc.comment))
+		graph, gap := readDiagram([]byte(page+"\n"+tc.comment), false)
+		claims := graph.edges
 		if gap != nil || len(claims) != 1 || claims[0].from != "cmd/orders" || claims[0].to != "internal/cli" {
 			t.Errorf("lost the import after %q: %+v, %+v", tc.comment, claims, gap)
 		}
@@ -152,7 +187,8 @@ func TestConflictingLegends(t *testing.T) {
 					page = strings.Replace(page, englishTitle, portugueseTitle, 1)
 				}
 				data := strings.Replace(page, legend, strings.Join(pair[:], sep), 1)
-				edges, gap := readDiagram([]byte(data))
+				graph, gap := readDiagram([]byte(data), false)
+				edges := graph.edges
 				if len(edges) > 0 || gap == nil || gap.Code != "unknown_mapping" {
 					t.Fatalf("conflicting legends %q separated by %q: got %v, %+v", pair, sep, edges, gap)
 				}

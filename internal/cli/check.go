@@ -33,7 +33,7 @@ const exampleImportMap = "~~~mermaid\n" +
 	"Solid arrows represent direct Go package imports."
 
 func newCheckCmd() *cobra.Command {
-	var only []string
+	var only, exact, pages []string
 	cmd := &cobra.Command{
 		Use:   "check [dir]",
 		Short: "Review documented Go imports and the local Go toolchain pin",
@@ -42,7 +42,13 @@ func newCheckCmd() *cobra.Command {
 			"Select one module root (default .). Inspection is read-only and offline.\n" +
 			"Each check reports its own coverage. No project tools are required.\n" +
 			"Use --only to require evidence from a single check. Other inputs are skipped.\n" +
+			"Use --page to require one module-relative Markdown page instead of the overview.\n" +
+			"This checks only that import page. A missing page fails the review.\n" +
+			"Use --exact to check all arrows and require complete outgoing module imports\n" +
+			"from each named package. This runs only the Go import check.\n" +
 			"A combined review can pass with just the pin or just the map. Read both rows.\n\n" +
+			"PREVIEW YOUR OWN SOURCE\n" +
+			"Run sator map --from internal/cli to preview imports before copying a map.\n\n" +
 			"START WITH ONE ARROW\n" +
 			"If cmd/orders imports internal/cli, copy this block and its legend into\n" +
 			"docs/architecture/overview.md. Adapt both paths and the description.\n\n" +
@@ -51,12 +57,15 @@ func newCheckCmd() *cobra.Command {
 			"  0   At least one checked claim, no findings or incomplete checks\n" +
 			"  1   Findings, incomplete review, no coverage or operational error\n" +
 			"  64  Invalid arguments or flags",
-		Example: "  sator check\n  sator check ./orders --json\n  sator check --only go.direct-import ./orders",
-		Args:    atMostOneArg,
+		Example: "  sator check\n  sator check ./orders --json\n  sator check --only go.direct-import ./orders\n  sator check ./orders --exact internal/api\n" +
+			"  sator check --page docs/architecture/api.md --exact internal/api",
+		Args: atMostOneArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runCheck(cmd, args, only)
+			return runCheck(cmd, args, only, exact, pages)
 		},
 	}
+	addPageFlag(cmd, &pages, "Check only this module-relative .md `path` for Go imports")
+	cmd.Flags().StringArrayVar(&exact, "exact", nil, "Require all module imports from this package (repeatable, . for root)")
 	// An array flag would offer another --only. Validate the count at
 	// execution time because Cobra can parse flags twice during completion.
 	cmd.Flags().Func("only", "Run just one `id` ("+check.DirectImportID+" or "+check.ToolchainID+")", func(id string) error {
@@ -68,7 +77,25 @@ func newCheckCmd() *cobra.Command {
 	return cmd
 }
 
-func runCheck(cmd *cobra.Command, args, only []string) error {
+func addPageFlag(cmd *cobra.Command, pages *[]string, usage string) {
+	cmd.Flags().Func("page", usage, func(value string) error {
+		*pages = append(*pages, value)
+		return nil
+	})
+	_ = cmd.MarkFlagFilename("page", "md")
+}
+
+func selectedPage(pages []string) (string, error) {
+	if len(pages) == 0 {
+		return "", nil
+	}
+	if len(pages) != 1 || pages[0] == "" {
+		return "", fmt.Errorf("%w: pass --page once with a module-relative .md path", sator.ErrUsage)
+	}
+	return pages[0], nil
+}
+
+func runCheck(cmd *cobra.Command, args, only, exact, pages []string) error {
 	var selected string
 	if len(only) > 0 {
 		if len(only) != 1 || only[0] == "" {
@@ -76,14 +103,21 @@ func runCheck(cmd *cobra.Command, args, only []string) error {
 		}
 		selected = only[0]
 	}
-	dir := "."
-	if len(args) == 1 {
-		dir = args[0]
-		if strings.TrimSpace(dir) == "" {
-			return fmt.Errorf("%w: expected a nonempty module directory", sator.ErrUsage)
-		}
+	page, err := selectedPage(pages)
+	if err != nil {
+		return err
 	}
-	report, err := check.Run(cmd.Context(), dir, selected)
+	dir, err := moduleDir(args)
+	if err != nil {
+		return err
+	}
+	report, err := check.Run(cmd.Context(), dir, check.Options{Only: selected, Exact: exact, Page: page})
+	if errors.Is(err, check.ErrInvalidPackages) {
+		return fmt.Errorf("%w: --exact: %w", sator.ErrUsage, err)
+	}
+	if errors.Is(err, check.ErrImportConflict) || errors.Is(err, check.ErrInvalidPage) {
+		return fmt.Errorf("%w: %w", sator.ErrUsage, err)
+	}
 	if errors.Is(err, check.ErrUnknownCheck) {
 		return errOnly
 	}
@@ -126,23 +160,51 @@ func printCheck(out io.Writer, report check.Report) error {
 		}
 		status := strings.ReplaceAll(result.Status, "_", " ")
 		fmt.Fprintf(&b, "  %s · %s · %d checked · %d %s\n", result.ID, status, result.Checked, len(result.Findings), noun)
+		if result.Page != "" {
+			fmt.Fprintf(&b, "    Import page: %s\n", result.Page)
+		}
+		if len(result.Exact) > 0 {
+			fmt.Fprintf(&b, "    Exact outgoing imports: %s\n", strings.Join(result.Exact, ", "))
+		}
 		for _, finding := range result.Findings {
-			fmt.Fprintf(&b, "    %s:%d  %s\n      %s\n", finding.Path, finding.Line, finding.Message, finding.Hint)
+			fmt.Fprintf(&b, "    %s:%d  %s\n      %s\n", displayPath(finding.Path), finding.Line, finding.Message, finding.Hint)
 		}
 		for _, gap := range result.Gaps {
-			location := gap.Path
-			if strings.IndexFunc(location, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
-				location = strconv.QuoteToASCII(location)
-			}
+			location := displayPath(gap.Path)
 			if gap.Line > 0 {
 				location += ":" + strconv.Itoa(gap.Line)
 			}
 			fmt.Fprintf(&b, "    %s  %s\n", location, gap.Message)
 		}
 		if result.ID == check.DirectImportID && result.Status == check.NoCoverage {
-			b.WriteString("    See 'sator check --help' for a one-arrow import map.\n")
+			writeMapHint(&b, result)
 		}
 	}
 	_, err := io.WriteString(out, b.String())
 	return err
+}
+
+func writeMapHint(b *strings.Builder, result check.Result) {
+	b.WriteString("    Try 'sator map")
+	if len(result.Exact) == 0 {
+		b.WriteString(" --from <package>")
+	}
+	for _, dir := range result.Exact {
+		fmt.Fprintf(b, " --from %s", dir)
+	}
+	if result.Page != "" {
+		fmt.Fprintf(b, " --page %s", result.Page)
+	}
+	if len(result.Exact) != 0 {
+		b.WriteString("' from the module root.\n")
+	} else {
+		b.WriteString("' or see 'sator check --help' for a one-arrow import map.\n")
+	}
+}
+
+func displayPath(name string) string {
+	if strings.IndexFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+		return strconv.QuoteToASCII(name)
+	}
+	return name
 }

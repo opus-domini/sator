@@ -176,7 +176,14 @@ docs-check: check-go ## Validate sidebar, links, anchors, proof tables, document
 self-check: check-faber build ## Verify Faber, docs navigation and Sator's own Go import map
 	$(FABER) check
 	$(FABER) docs check
-	"$(BIN)" check --only go.direct-import
+	"$(BIN)" check --exact cmd/sator \
+		--exact internal/check \
+		--exact internal/cli \
+		--exact internal/safefs \
+		--exact internal/scaffold \
+		--exact internal/spec \
+		--exact internal/templates \
+		--exact pkg/sator
 
 .PHONY: vuln
 vuln: check-go check-govulncheck ## Run vulnerability scanner

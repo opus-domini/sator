@@ -100,6 +100,37 @@ check_project() {
 		rm "$file"
 	}
 	mkdir -p src/health/nested
+
+	# The compiler follows explicit module imports outside the tsconfig include glob.
+	cp src/health/status.ts "$work/status.ts"
+	for ext in mts cts; do
+		module=src/health/nested/load.$ext
+		output="load.${ext%ts}js"
+		printf "import './nested/load.%s';\n" "$ext" | cat - "$work/status.ts" > src/health/status.ts
+		echo "void import('node:http');" > "$module"
+		"${bare[@]}" make typecheck build
+		grep -Fq "./nested/$output" dist/health/status.js
+		grep -Fq 'node:http' "dist/health/nested/$output"
+		reject_import "$module"
+
+		echo "void require('node:http');" > "$module"
+		reject_import "$module" 'typescript(no-require-imports)'
+
+		# A sibling import and the same external dependency in HTTP code are legal.
+		printf "void import('./policy.%s');\n" "$ext" > "$module"
+		echo 'const allowed = true; void allowed;' > "src/health/nested/policy.$ext"
+		echo "void import('node:http');" > "src/http/allowed.$ext"
+		"${bare[@]}" make ci-full
+		rm "$module" "src/health/nested/policy.$ext" "src/http/allowed.$ext"
+	done
+	mv "$work/status.ts" src/health/status.ts
+
+	for ext in ts mts cts; do
+		declaration=src/health/nested/shape.d.$ext
+		echo "export type Transport = import('node:http').Server;" > "$declaration"
+		reject_import "$declaration"
+	done
+
 	probe=src/health/nested/forbidden.ts
 	# Oxlint's built-in restriction skips require when the file binds the name.
 	cat > "$probe" <<'TS'

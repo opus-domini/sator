@@ -63,6 +63,7 @@ func newNewCmd(stdinIsTTY, stdoutIsTTY func() bool) *cobra.Command {
 			"  - Code, comments, CLI, Makefile, and commits always use English (en).\n" +
 			"  - Precedence: --docs-lang > --lang > $SATOR_DOCS_LANG > $SATOR_LANG > en (same for specs).\n\n" +
 			"PREVIEW & AUTOMATION:\n" +
+			"  - Choose a module path distinct from external imports used by this starter.\n" +
 			"  - --dry-run validates inputs and previews planned files without writing (works without Faber).\n" +
 			"  - Supplying <name> skips interactive prompts (pass --interactive to force the wizard).\n" +
 			"  - Pass --non-interactive and --json (or set CI=true / SATOR_NON_INTERACTIVE=1) in scripts.\n\n" +

@@ -47,8 +47,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 const config = JSON.parse(readFileSync('.oxlintrc.json', 'utf8'));
 const domains = JSON.parse(readFileSync(process.argv[2], 'utf8'));
-const policy = config.overrides.find(entry => entry.files.includes('src/health/**/*.ts'));
-assert.deepEqual(domains, [...policy.files, 'src/flags/**/*.ts'], 'Check the domain list in the feature guide');
+const policy = config.overrides.find(entry => entry.files.includes('src/health/**/*.{ts,cts,mts}'));
+assert.deepEqual(domains, [...policy.files, 'src/flags/**/*.{ts,cts,mts}'], 'Check the domain list in the feature guide');
 policy.files = domains;
 writeFileSync('.oxlintrc.json', JSON.stringify(config, null, 2) + '\n');
 JS
@@ -68,18 +68,29 @@ if [[ "$mode" == test ]]; then
 	grep -Eq 'true.*!==.*false' "$work/deadline.log"
 	mv "$work/strict.ts" src/flags/active.ts
 
-	for file in src/flags/active.ts src/health/status.ts; do
-		cp "$file" "$work/original.ts"
-		printf "import 'node:http';\n" | cat - "$work/original.ts" > "$file"
+	reject_http() {
+		local file="$1"
 		if make lint > "$work/lint.log" 2>&1; then
 			echo "$file must reject node:http imports" >&2
 			exit 1
 		fi
 		grep -F 'domain(local-imports)' "$work/lint.log" || { cat "$work/lint.log"; exit 1; }
 		grep -Fq "$file:" "$work/lint.log" || { cat "$work/lint.log"; exit 1; }
+	}
+	for file in src/flags/active.ts src/health/status.ts; do
+		cp "$file" "$work/original.ts"
+		printf "import 'node:http';\n" | cat - "$work/original.ts" > "$file"
+		reject_http "$file"
 		mv "$work/original.ts" "$file"
+
+		for ext in mts cts; do
+			probe="${file%/*}/probe.$ext"
+			echo "void import('node:http');" > "$probe"
+			reject_http "$probe"
+			rm "$probe"
+		done
 	done
-	make lint
+	make ci-full
 	echo 'Verified the TypeScript service, expiry boundary and both Oxlint domains'
 else
 	printf 'Explore the TypeScript service in %s\n' "$app"
