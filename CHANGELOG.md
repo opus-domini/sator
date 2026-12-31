@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.0](https://github.com/opus-domini/sator/compare/v0.0.5...v0.1.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* sator new rejects Go module paths that overlap external imports in the chosen starter. Use a distinct path such as example.com/orders. Import checks also reject overview pages inside nested Go modules.
+
+### Features
+
+* preview Go import maps and review selected packages for drift ([#28](https://github.com/opus-domini/sator/issues/28)) ([1cca84a](https://github.com/opus-domini/sator/commit/1cca84ab9d766bad36df8973c5240d158b21b227))
+
+
+### Bug Fixes
+
+* **check:** distinguish import diagrams across named pages ([#30](https://github.com/opus-domini/sator/issues/30)) ([88b5db8](https://github.com/opus-domini/sator/commit/88b5db848fc474fc4aa629ae867554b7e3cd89ee))
+
 ## [0.0.5](https://github.com/opus-domini/sator/compare/v0.0.4...v0.0.5) (2026-12-31)
 
 Run `sator check` in an existing Go module after a refactor or a Go upgrade. It reads local files offline, reports the evidence it checked and leaves the project untouched. The [Day-2 guide](https://opus-domini.github.io/sator/#/guides/day-two) shows how to start with one arrow.
