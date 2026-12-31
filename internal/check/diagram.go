@@ -35,9 +35,15 @@ func diagramGap(code string, line int, message string) *Gap {
 
 // Keep the command and arrow semantics explicit. Only diagrams that use
 // the public shorthand need to name a directory under pkg/.
+const (
+	englishCommand    = "Other packages below `(cmd/[a-zA-Z0-9_-]+)` live under "
+	portugueseCommand = "Os demais pacotes abaixo de `(cmd/[a-zA-Z0-9_-]+)` ficam em "
+)
+
 var (
-	englishLegend    = regexp.MustCompile("^(?:`pkg` stands for `(pkg/[a-zA-Z0-9_-]+)`[.] )?Other packages below `(cmd/[a-zA-Z0-9_-]+)` live under `internal/`[.] Solid arrows represent direct Go package imports[.]")
-	portugueseLegend = regexp.MustCompile("^(?:`pkg` representa `(pkg/[a-zA-Z0-9_-]+)`[.] )?Os demais pacotes abaixo de `(cmd/[a-zA-Z0-9_-]+)` ficam em `internal/`[.] Setas sólidas representam imports diretos entre pacotes Go[.]")
+	englishLegend    = regexp.MustCompile("^(?:`pkg` stands for `(pkg/[a-zA-Z0-9_-]+)`[.] )?" + englishCommand + "`internal/`[.] Solid arrows represent direct Go package imports[.]")
+	portugueseLegend = regexp.MustCompile("^(?:`pkg` representa `(pkg/[a-zA-Z0-9_-]+)`[.] )?" + portugueseCommand + "`internal/`[.] Setas sólidas representam imports diretos entre pacotes Go[.]")
+	commandMapping   = regexp.MustCompile(englishCommand + "|" + portugueseCommand)
 )
 
 var markdown = parser.New()
@@ -127,9 +133,11 @@ func packageMapping(node ast.Node, data []byte, legend *regexp.Regexp) (string, 
 	}
 	// Adjacent paragraphs may explain the map, but cannot redefine it.
 	rest := text[len(parts[0]):]
+	if commandMapping.MatchString(rest) {
+		return "", "", false
+	}
 	for _, prefix := range []string{
 		"`pkg` stands for ", "`pkg` representa ",
-		"Other packages below ", "Os demais pacotes abaixo de ",
 		"Solid arrows represent ", "Setas sólidas representam ",
 	} {
 		if strings.Contains(rest, prefix) {

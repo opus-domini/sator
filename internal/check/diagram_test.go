@@ -118,6 +118,21 @@ func TestInternalOnlyMap(t *testing.T) {
 	}
 }
 
+func TestLegendExplanations(t *testing.T) {
+	for _, tc := range []struct{ title, mapping, comment string }{
+		{englishTitle, legend, "Other packages below the HTTP layer are omitted."},
+		{englishTitle, internalLegend, "Other packages below `cmd/orders` are omitted."},
+		{portugueseTitle, "`pkg` representa `pkg/orders`. " + internalLegendPT, "Os demais pacotes abaixo de HTTP foram omitidos."},
+		{portugueseTitle, internalLegendPT, "Os demais pacotes abaixo de `cmd/orders` foram omitidos."},
+	} {
+		page := strings.NewReplacer(englishTitle, tc.title, legend, tc.mapping).Replace(overviewWith(internalMap))
+		claims, gap := readDiagram([]byte(page + "\n" + tc.comment))
+		if gap != nil || len(claims) != 1 || claims[0].from != "cmd/orders" || claims[0].to != "internal/cli" {
+			t.Errorf("lost the import after %q: %+v, %+v", tc.comment, claims, gap)
+		}
+	}
+}
+
 func TestConflictingLegends(t *testing.T) {
 	other := strings.Replace(legend, "pkg/orders", "pkg/alternative", 1)
 	anotherCommand := strings.Replace(internalLegend, "cmd/orders", "cmd/other", 1)
@@ -127,6 +142,8 @@ func TestConflictingLegends(t *testing.T) {
 			{legend, other}, {other, legend}, {legend, anotherCommand}, {anotherCommand, legend},
 			{internalLegend, anotherCommand}, {legend, internalLegendPT}, {internalLegend, internalLegendPT},
 			{internalLegend, "`pkg` stands for `pkg/late`."}, {legend, "Solid arrows represent runtime calls."},
+			{internalLegend, "Other packages below `cmd/orders` live under `lib/`."},
+			{internalLegendPT, "Os demais pacotes abaixo de `cmd/orders` ficam em `lib/`."},
 			{internalLegendPT, anotherCommandPT}, {internalLegendPT, legend}, {internalLegendPT, "Setas sólidas representam eventos."},
 		} {
 			for _, body := range []string{simple, internalMap} {
