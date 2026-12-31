@@ -92,7 +92,7 @@ Prove the boundary works: add `import "net/http"` and `var _ = http.MethodGet` i
 
 ### Full CLI + HTTP + SQLite reference example
 
-The [complete example](https://github.com/opus-domini/sator/tree/main/examples/flag-service) wires the rule through a `flags.Reader` port, a SQLite adapter, a Cobra `flag` subcommand and `/api/v1/flags/{key}`. Run `make example` in a Sator checkout to inspect it. Run `make test-example` to verify that the tests catch an inclusive deadline, a renamed JSON key and the two map mistakes below. The same exercise accepts an import of `internal/client` in the domain and rejects both `internal/cli/child` and `net/http`.
+The [complete example](https://github.com/opus-domini/sator/tree/main/examples/flag-service) wires the rule through a `flags.Reader` port, a SQLite adapter, a Cobra `flag` subcommand and `/api/v1/flags/{key}`. Run `make example` in a Sator checkout to inspect it. Run `make test-example` to verify that the tests catch an inclusive deadline, a renamed JSON key and the import changes below. The same exercise accepts an import of `internal/client` in the domain and rejects both `internal/cli/child` and `net/http`.
 
 | Key | CLI (`flag <key> --json`) | HTTP (`GET /api/v1/flags/{key}`) |
 |---|---|---|
@@ -103,9 +103,11 @@ The [complete example](https://github.com/opus-domini/sator/tree/main/examples/f
 
 ### Review the feature imports
 
-The full example adds three direct imports of `internal/flags`. The eight original arrows can still pass because the diagram says nothing about this new package. Inspect the imports of `internal/cli`, `internal/api` and `internal/storage/sqlite`. The first two call the domain logic. The adapter uses its types and errors.
+The full example adds three direct imports of `internal/flags`. Run `make example` and read the reports in order. The harness checks the original diagram **before** updating it. All eight arrows still hold. The optional command in the overview also checks the six original packages. It reports three missing imports in `flags.go`, one each in the CLI, API and SQLite adapter.
 
-In the full example, `make example` already inserts these lines in the Go diagram in `docs/architecture/overview.md` before the first `classDef`. If you wired the feature yourself, add only the relationships your code uses.
+Inspect the sources before accepting the change. The CLI and API call the domain logic. The adapter uses its types and errors. For a second view, try `sator map --from internal/api --from internal/cli --from internal/storage/sqlite --json`. Read the file and line for each import. If a dependency violates a boundary, fix the code.
+
+The harness inserts the following lines before the first `classDef` in `docs/architecture/overview.md`. If you wired the feature yourself, add only the arrows you verified.
 
 ```text
   FLAGS("flags"):::core
@@ -114,7 +116,17 @@ In the full example, `make example` already inserts these lines in the Go diagra
   ADAPTER --> FLAGS
 ```
 
-In the generated example directory, run `sator check --only go.direct-import`. Expect eleven checked arrows. Reverse `API --> FLAGS` and repeat. The review now points to that line because the domain does not import the HTTP package. Restore the arrow. Move the overview aside and repeat once more. The review exits 1 for missing coverage even though `sator check --only go.toolchain` still passes. Restore the page.
+In the retained example, the optional review command also includes `--exact internal/flags`. Run it from the example directory. Expect eighteen checks for eleven arrows and seven packages. Run `sator map --from internal/flags` to see the new package without outgoing module imports. Its first dependency will now trigger a review.
+
+Try three changes in this disposable copy. Restore each one before continuing.
+
+| Change | Expected result |
+|---|---|
+| Reverse `API --> FLAGS` | `sator check --only go.direct-import` points to the reversed line. The domain has no direct dependency on the API. |
+| Move the overview aside | The same command exits 1 for missing coverage. `sator check --only go.toolchain` still passes. |
+| Add a sibling `internal/client` package and import it in `internal/flags` | `make lint` still passes. The eleven arrows also pass. The exact review points to the new source line. Decide whether to document the dependency or remove it. |
+
+`make test-example` exercises all three changes and verifies that the original reports return after restoration.
 
 Use the [Day-2 guide](day-two.md) to adapt this review to an existing module. The service's own tests, lint and build remain independent of Sator.
 

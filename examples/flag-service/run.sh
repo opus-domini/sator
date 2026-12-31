@@ -43,8 +43,34 @@ awk 'NR==FNR { rule = rule $0 ORS; next }
 ' "$work/rule.yml" .golangci.yml > "$work/lint.yml"
 mv "$work/lint.yml" .golangci.yml
 
-# Apply the guide's import map to the full example, then review it offline.
 overview=docs/architecture/overview.md
+review_imports() {
+	env -i PATH="" "$binary" check --only go.direct-import
+}
+
+# Read the source arguments from the overview without executing Markdown.
+review_selected() {
+	local -a selection
+	mapfile -t selection < <(awk '
+		/^sator check --exact / { print "--exact=" $4; command=1; next }
+		command && /^```$/ { exit }
+		command && $1 == "--exact" { print "--exact=" $2 }
+	' "$overview")
+	env -i PATH="" "$binary" check "${selection[@]}"
+}
+
+# All original arrows still hold, but three callers gained an import.
+review_imports | grep -Fx '  go.direct-import · clean · 8 checked · 0 findings'
+status=0
+review_selected > "$work/added.log" || status=$?
+[[ $status == 1 ]]
+grep -Fx '  go.direct-import · findings · 14 checked · 3 findings' "$work/added.log"
+for caller in internal/api internal/cli internal/storage/sqlite; do
+	line="$(grep -Fn '"example.com/flag-service/internal/flags"' "$caller/flags.go" | cut -d: -f1)"
+	grep -F "$caller/flags.go:$line  Undocumented direct import of internal/flags in $caller." "$work/added.log"
+done
+
+# Apply the guide's map and keep the new leaf in the review selection.
 awk '
 	/^### Review the feature imports$/ { section=1; next }
 	section && /^```text$/ { copying=1; next }
@@ -57,13 +83,13 @@ for caller in CLI API ADAPTER; do
 done
 awk 'NR==FNR { arrows = arrows $0 ORS; next }
 	/^  classDef entry / { print arrows; inserted++ }
+	$1 == "--exact" && $2 == "internal/health" { print "  --exact internal/flags \\"; selected++ }
 	{ print }
-	END { if (inserted != 1) exit 1 }
+	END { if (inserted != 1 || selected != 1) exit 1 }
 ' "$work/arrows" "$overview" > "$work/extended.md"
 mv "$work/extended.md" "$overview"
-review_imports() {
-	env -i PATH="" "$binary" check --only go.direct-import
-}
+review_selected | tee "$work/selected.log"
+grep -Fxq '  go.direct-import · clean · 18 checked · 0 findings' "$work/selected.log"
 review_imports | tee "$work/clean.log"
 grep -Fxq '  go.direct-import · clean · 11 checked · 0 findings' "$work/clean.log"
 
@@ -123,6 +149,15 @@ import "example.com/flag-service/internal/client"
 var _ client.Result
 GO
 	make lint
+	review_imports | cmp "$work/clean.log" -
+	status=0
+	review_selected > "$work/client.log" || status=$?
+	[[ $status == 1 ]]
+	grep -Fx '  go.direct-import · findings · 18 checked · 1 finding' "$work/client.log"
+	grep -F 'internal/flags/client.go:3  Undocumented direct import of internal/client in internal/flags.' "$work/client.log"
+	mv internal/flags/client.go "$work/client.go"
+	review_selected | cmp "$work/selected.log" -
+
 	cat > internal/flags/leak.go <<'GO'
 package flags
 

@@ -40,7 +40,7 @@ sequenceDiagram
 | `internal/contract` | Repository-wide Docsify sidebar, link, anchor, test-citation and claims-table verification |
 | `internal/versions` | Offline version-pin inventory, cross-file copy checks, prose pin hygiene and `THIRD_PARTY_NOTICES` verification |
 
-See [Sator's Go imports](../architecture/overview.md) to trace the commands through these packages. The repository's `make self-check` builds Sator and verifies the direct import arrows on that page.
+See [Sator's Go imports](../architecture/overview.md) to trace the commands through these packages. The repository's `make self-check` builds Sator and checks the complete sets of direct module imports for all eight packages linked into the CLI. Keep the selection in the Makefile in sync with the production packages when the layout changes.
 
 Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enforce these boundaries on every `make lint`, with one explicit allowlist per package so any unapproved new import fails immediately.
 
