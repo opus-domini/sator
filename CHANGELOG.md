@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.5](https://github.com/opus-domini/sator/compare/v0.0.4...v0.0.5) (2026-12-31)
+
+
+### Features
+
+* check Go import maps and toolchain pins after scaffolding ([#26](https://github.com/opus-domini/sator/issues/26)) ([735d660](https://github.com/opus-domini/sator/commit/735d660f9638da0a7b2ce4cc99a2d3e517742ff3))
+
 ## [0.0.4](https://github.com/opus-domini/sator/compare/v0.0.3...v0.0.4) (2026-12-18)
 
 Aligns generated starters, repository guardrails, release archives and the documentation portal with [Faber](https://opus-domini.github.io/faber/) `0.5.0`, adds offline version-pin verification and third-party license notices, and upgrades the interactive comparison portal.
