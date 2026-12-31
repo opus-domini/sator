@@ -1,6 +1,6 @@
 # Repository Guidelines: sator
 
-`sator` is a Go CLI that generates opinionated Go projects and standalone TypeScript services once. The team owns every generated application file. Faber manages the shared engineering workflow in every generated project.
+`sator` is a Go CLI that generates opinionated Go projects and standalone TypeScript services once. It can also inspect explicit claims in an existing Go module. The team owns every application file. Faber manages the shared engineering workflow in every generated project.
 
 ## Language & Conventions
 
@@ -20,6 +20,7 @@ Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enfor
 - `internal/spec/`: pure domain config, defaults, naming/module/Go-version/storage/BCP-47 validation. **Leaf package** (never imports `cli`, `safefs`, `templates`, `scaffold` or `cobra`).
 - `internal/templates/`: embedded Go and TypeScript starter templates (`[[ ]]` delimiters, `missingkey=error`, `go/format.Source`, 64-combo AST-vs-Mermaid verification). Never imports `cli`, `scaffold` or `cobra`.
 - `internal/scaffold/`: target readiness, refusal of a target that already uses Faber, cross-stack `--force` refusal, confined writes, optional `git init` and Faber compatibility probe / `faber init` handoff. Never imports `cli` or `cobra`.
+- `internal/check/`: offline, bounded inspection of a Go module. Uses `safefs` and parses local declarations. Never writes files, runs commands, fetches modules or imports generation packages.
 - `internal/cli/`: Cobra command tree, persistent `--json`, TTY wizard on stderr, human/JSON formatting and exit codes (`0`, `1`, `64`).
 - `internal/contract/`: repository-wide Docsify `docs/_sidebar.md` integrity (`TestDocsSidebar`) and link/anchor/test-citation/claims-table verification (`TestDocsReferences`).
 - `internal/versions/`: offline inventory of every pinned toolchain, CI action and starter version (`TestEveryWrittenVersionIsListed`, `TestCopiesOfAVersionAgree`, `TestDocsNameNoPinnedVersion`) plus `THIRD_PARTY_NOTICES` verification (`TestNoticesCoverWhatTheBinaryLinks`). No product package imports it.

@@ -91,7 +91,7 @@ func TestWriteFileAtomicAndReadRegularNoSymlink(t *testing.T) {
 		t.Fatalf("expected executable permission, got %v", info.Mode())
 	}
 
-	data, err := safefs.ReadRegularNoSymlink(root, "nested/script.sh")
+	data, err := safefs.ReadRegularNoSymlink(root, "nested/script.sh", 1024)
 	if err != nil || !strings.Contains(string(data), "echo hi") {
 		t.Fatalf("ReadRegularNoSymlink: data=%q err=%v", string(data), err)
 	}
@@ -109,9 +109,27 @@ func TestWriteFileAtomicAndReadRegularNoSymlink(t *testing.T) {
 	if err := safefs.WriteFileAtomic(root, "nested/script.sh", []byte("#!/bin/sh\necho v2\n"), 0o755); err != nil {
 		t.Fatalf("WriteFileAtomic overwrite: %v", err)
 	}
-	data, err = safefs.ReadRegularNoSymlink(root, "nested/script.sh")
+	data, err = safefs.ReadRegularNoSymlink(root, "nested/script.sh", 1024)
 	if err != nil || !strings.Contains(string(data), "echo v2") {
 		t.Fatalf("expected updated content, got %q err=%v", string(data), err)
+	}
+}
+
+func TestBoundedRead(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "input"), []byte("abc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if data, err := safefs.ReadRegularNoSymlink(root, "input", 3); err != nil || string(data) != "abc" {
+		t.Fatalf("exact read limit: got %q, %v", data, err)
+	}
+	if data, err := safefs.ReadRegularNoSymlink(root, "input", 2); !errors.Is(err, safefs.ErrTooLarge) || data != nil {
+		t.Fatalf("a truncated prefix must never succeed: got %q, %v", data, err)
 	}
 }
 
@@ -133,7 +151,7 @@ func TestSymlinkAndDirectoryDefenses(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, "leaf-link")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := safefs.ReadRegularNoSymlink(root, "leaf-link"); err == nil {
+	if _, err := safefs.ReadRegularNoSymlink(root, "leaf-link", 1024); err == nil {
 		t.Fatal("expected ReadRegularNoSymlink to reject leaf symlink")
 	}
 	if err := safefs.WriteFileAtomic(root, "leaf-link", []byte("evil"), 0o644); err == nil {

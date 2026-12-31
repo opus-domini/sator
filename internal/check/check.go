@@ -1,0 +1,92 @@
+// Package check compares explicit project claims with local source evidence.
+// It never invokes a tool or writes to the module being inspected.
+package check
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
+
+	"github.com/opus-domini/sator/internal/safefs"
+)
+
+// Only Clean represents a nonempty review without outstanding problems.
+const (
+	Clean      = "clean"
+	Findings   = "findings"
+	Incomplete = "incomplete"
+	NoCoverage = "no_coverage"
+)
+
+// Report describes one Go module. Paths in the evidence are module-relative.
+type Report struct {
+	Module string   `json:"module"`
+	Status string   `json:"status"`
+	Checks []Result `json:"checks"`
+}
+
+// Result counts all evaluated claims, including contradictions.
+type Result struct {
+	ID       string    `json:"id"`
+	Status   string    `json:"status"`
+	Checked  int       `json:"checked"`
+	Findings []Finding `json:"findings"`
+	Gaps     []Gap     `json:"gaps"`
+}
+
+// Finding identifies a claim contradicted by complete source evidence.
+type Finding struct {
+	Path    string `json:"path"`
+	Line    int    `json:"line"`
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Message string `json:"message"`
+	Hint    string `json:"hint"`
+}
+
+// Gap explains why an input was absent or could not be assessed.
+type Gap struct {
+	Code    string `json:"code"`
+	Path    string `json:"path"`
+	Line    int    `json:"line,omitempty"`
+	Message string `json:"message"`
+}
+
+const maxFileBytes = 2 << 20
+
+// Run checks a single module root. Failure to identify that module is an
+// operational error. Missing or unreadable evidence belongs in the report.
+func Run(ctx context.Context, dir string) (Report, error) {
+	if err := ctx.Err(); err != nil {
+		return Report{}, err
+	}
+	_, root, err := safefs.OpenDir(dir)
+	if err != nil {
+		return Report{}, fmt.Errorf("open module directory %q: %w", dir, err)
+	}
+	defer func() { _ = root.Close() }()
+
+	data, err := safefs.ReadRegularNoSymlink(root, "go.mod", maxFileBytes)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Report{}, errors.New("no go.mod found: choose the root of a Go module")
+	}
+	if err != nil {
+		return Report{}, fmt.Errorf("read go.mod: %w", err)
+	}
+	mod, err := modfile.Parse("go.mod", data, nil)
+	if err != nil || mod.Module == nil || module.CheckImportPath(mod.Module.Mod.Path) != nil {
+		// A parser error can echo arbitrary lines (including private replace URLs).
+		return Report{}, errors.New("invalid go.mod: check the module directive and file syntax")
+	}
+
+	name := mod.Module.Mod.Path
+	imports := checkImports(ctx, root, name)
+	if err := ctx.Err(); err != nil {
+		return Report{}, err
+	}
+	return Report{Module: name, Status: imports.Status, Checks: []Result{imports}}, nil
+}

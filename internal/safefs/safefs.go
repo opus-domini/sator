@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -107,8 +108,8 @@ func StatRegularNoSymlink(root *os.Root, rel string) (os.FileInfo, error) {
 			return nil, fmt.Errorf("expected directory at %s", cur)
 		}
 		if i == len(parts)-1 {
-			if info.IsDir() {
-				return nil, fmt.Errorf("%s is a directory", filepath.ToSlash(clean))
+			if !info.Mode().IsRegular() {
+				return nil, fmt.Errorf("%s is not a regular file", filepath.ToSlash(clean))
 			}
 			return info, nil
 		}
@@ -116,16 +117,42 @@ func StatRegularNoSymlink(root *os.Root, rel string) (os.FileInfo, error) {
 	return nil, fmt.Errorf("invalid path %q", rel)
 }
 
-// ReadRegularNoSymlink reads a regular file confined to root while rejecting symlinks on all path segments.
-func ReadRegularNoSymlink(root *os.Root, rel string) ([]byte, error) {
-	if _, err := StatRegularNoSymlink(root, rel); err != nil {
-		return nil, err
-	}
+// ErrTooLarge means the entire file did not fit in the caller's read budget.
+var ErrTooLarge = errors.New("file exceeds read limit")
+
+// ReadRegularNoSymlink reads at most limit bytes. A prefix is never a successful read.
+func ReadRegularNoSymlink(root *os.Root, rel string, limit int64) ([]byte, error) {
 	clean, err := CleanRel(rel)
 	if err != nil {
 		return nil, err
 	}
-	return root.ReadFile(clean)
+	before, err := StatRegularNoSymlink(root, rel)
+	if err != nil {
+		return nil, err
+	}
+	if before.Size() > limit {
+		return nil, ErrTooLarge
+	}
+	f, err := root.Open(clean)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	opened, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
+		return nil, fmt.Errorf("%s changed while opening", rel)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, ErrTooLarge
+	}
+	return data, nil
 }
 
 // WriteFileAtomic safely writes data to rel inside root using a unique temporary file
