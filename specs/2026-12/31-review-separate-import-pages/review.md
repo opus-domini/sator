@@ -10,21 +10,29 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**A bad node hides an unrelated stale arrow in an ordinary page review**
+**Both review modes keep independent findings and identify the selected page**
 
-- **Verdict** blocked · [EVAL-001](#eval-001)
-- **Reviewed** 2026-12-31 on addfe5d
-- **Limit** I tested on Linux with stable files in disposable modules. I did not repeat the full eleven-module inventory in [EV-001](execution.md#ev-001).
+- **Verdict** approved · [EVAL-002](#eval-002)
+- **Reviewed** 2026-12-31 on db261c0
+- **Limit** I tested stable Linux checkouts using fresh disposable modules. I did not repeat the full 345-source inventory in [EV-003](execution.md#ev-003).
+- **Limit** I tested on Linux with stable files in disposable modules. I did not repeat the full eleven-module inventory in [EV-001](execution.md#ev-001). · [EVAL-001](#eval-001)
 
 ### Findings
 
-- [ ] [REV-001](#rev-001) (blocker): An ordinary page check drops proven findings when another node is ambiguous
-- [ ] [REV-002](#rev-002) (major): The exact review reference directs readers to the wrong page
+- [x] [REV-001](#rev-001) (blocker): An ordinary page check drops proven findings when another node is ambiguous · resolved in [EVAL-002](#eval-002)
+- [x] [REV-002](#rev-002) (major): The exact review reference directs readers to the wrong page · resolved in [EVAL-002](#eval-002)
 
 ### Criteria
 
-- **Failed** AC-03 ([REV-001](#rev-001)): An unrelated duplicate or missing node erased the ordinary finding on line 10. The exact review kept the diagram and source locations alongside the gap. Unreadable source and ambiguous pages prevented success.
-- **Passed** AC-01, AC-02, AC-04, AC-05
+- **Passed** AC-01–AC-03, AC-05
+- **Passed** AC-04 · [EVAL-001](#eval-001)
+
+### History
+
+| Evaluation | Reviewed | Verdict | Open |
+| --- | --- | --- | ---: |
+| [EVAL-002](#eval-002) Both review modes keep independent findings and identify the selected page | 2026-12-31 on db261c0 | approved | — |
+| [EVAL-001](#eval-001) A bad node hides an unrelated stale arrow in an ordinary page review | 2026-12-31 on addfe5d | blocked | 2 |
 
 ## 2. Evaluations
 
@@ -73,3 +81,30 @@ The exact review section says an arrow without an import points to the overview.
 #### Checks
 
 I read the approved scope, plan, [EV-001](execution.md#ev-001) and `e77bd5b..addfe5d`. In a detached checkout, `make ci-full` passed with 90.5% coverage, as did `make test-portal`, 18 individually filtered tests through `scripts/go-test-nonempty.sh`, `faber docs check`, `faber adr check 0008` and `git diff --check e77bd5b..addfe5d`. I used file-open watches for isolation, ran the generated guide, followed both sidebar links after `faber docs init` and checked the same stale arrow before and after introducing unrelated node errors.
+
+### EVAL-002
+
+**Both review modes keep independent findings and identify the selected page**
+
+- **Verdict** approved
+- **Reviewed** 2026-12-31 on db261c0
+- **Limit** I tested stable Linux checkouts using fresh disposable modules. I did not repeat the full 345-source inventory in [EV-003](execution.md#ev-003).
+
+<!-- faber:reviewed content sha256:eea9889ff86c226a88f13981a72d4ae98958380028a565c3b8d37954a3c82f51 after EV-003 -->
+
+#### Findings
+
+- **Resolved** [REV-001](#rev-001): I repeated both mutations from [EVAL-001](#eval-001) after [EV-003](execution.md#ev-003). The ordinary report now keeps both resolved arrows, the stale finding on line 10 and the gap on line 12. Exact review adds the omission at `internal/api/dto.go:4`. Both outputs agree. A second titled diagram still prevents evaluating either drawing.
+- **Resolved** [REV-002](#rev-002): I followed the guide link to the corrected reference from [EV-003](execution.md#ev-003) and back. The rendered text names the selected page, the default overview and the physical import line for omissions. The observed reports match all three locations.
+
+#### Criteria
+
+- **Passed** AC-01: Ten English and Portuguese previews from the parent directory preserved the imports and their physical lines. Each named the requested page in JSON and the command across existing, absent, linked, nested and FIFO destinations. Both documents stayed byte-identical. The missing destination stayed absent. The commands in both languages passed with only Sator on `PATH`.
+- **Passed** AC-02: I corrupted each of the three inputs separately. A named review ignored the bad overview and pin. The default review ignored the bad detail. Missing or unrelated detail pages each gave one import result with `no_coverage` and exit 1.
+- **Passed** AC-03: All 192 pairs of human and JSON reports retained the independent stale arrow with `incomplete` and the correct local gap. I varied six node edits, both page choices, languages, orientations, line endings and review modes. Twelve controls covered page-wide rejection, unresolved outgoing arrows and an unreadable package. No unresolved endpoint produced a false omission.
+- **Passed** AC-05: The generated summary and detail passed with five and three claims. Adding one allowed import passed native tests, lint and the two ordinary reviews. Only exact review flagged `internal/api/flags.go:3`. Restoration passed without changing either page. The sidebar fixed the orphan check and opened both diagrams.
+- **Carried** AC-04 from [EVAL-001](#eval-001): I compared the CLI selectors, path validation, confined file reads and nested-module checks with [EVAL-001](#eval-001). None changed. I reran `TestPageSelection`, `TestPageBoundaries` and `TestNeverOpenFIFO`, and the binary again refused linked, nested and FIFO pages.
+
+#### Checks
+
+I compared `addfe5d..db261c0` with the prior review and checked [EV-002](execution.md#ev-002) and [EV-003](execution.md#ev-003). In a detached checkout, `make ci-full release-check` passed with 90.5% coverage and 19 self-check claims. All 19 focused tests ran through `scripts/go-test-nonempty.sh`. All five `make fuzz` targets ran for 15 seconds each. `make test-portal`, both local browser navigation trials, `faber check`, `faber docs check`, `faber adr check 0008` and `git diff --check e77bd5b..db261c0` passed.
