@@ -10,24 +10,29 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**Contradictory mappings can pass and oversized directories reuse the read budget**
+**Ambiguous diagrams now fail and oversized directories consume the shared budget**
 
-- **Verdict** blocked · [EVAL-001](#eval-001)
-- **Reviewed** 2026-12-31 on 580f732
-- **Limit** I exercised stable Linux checkouts. Other operating systems and concurrent edits were outside this run.
-- **Limit** The historical pilot used copies of six prepared snapshots from one project. I did not independently reconstruct its Git history.
+- **Verdict** approved · [EVAL-002](#eval-002)
+- **Reviewed** 2026-12-31 on 0489578
+- **Limit** I tested stable Linux checkouts. I did not test other operating systems or concurrent changes to the input files.
+- **Limit** I repeated the historical pilot on copies of six prepared snapshots from one project. I did not reconstruct its Git history.
 
 ### Findings
 
-- [ ] [REV-001](#rev-001) (blocker): Conflicting package legends can earn a clean result
-- [ ] [REV-002](#rev-002) (blocker): Overflowing directories do not consume the module's entry budget
-- [ ] [REV-003](#rev-003) (blocker): Literal examples can create coverage or hide a second diagram
+- [x] [REV-001](#rev-001) (blocker): Conflicting package legends can earn a clean result · resolved in [EVAL-002](#eval-002)
+- [x] [REV-002](#rev-002) (blocker): Overflowing directories do not consume the module's entry budget · resolved in [EVAL-002](#eval-002)
+- [x] [REV-003](#rev-003) (blocker): Literal examples can create coverage or hide a second diagram · resolved in [EVAL-002](#eval-002)
 
 ### Criteria
 
-- **Failed** AC-03 ([REV-001](#rev-001), [REV-003](#rev-003)): Contradictory mappings and literal Markdown examples produced false success. An independently broken source did correctly retain the other finding and report an invalid Go file.
-- **Failed** AC-05 ([REV-002](#rev-002)): An exact split of 9,998, 1 and 1 entries checked all three sources. Overflow in an earlier directory allowed further listings past the documented cumulative limit. Symlink, FIFO, cancellation and byte-limit tests passed.
-- **Passed** AC-01, AC-02, AC-04
+- **Passed** AC-01–AC-05
+
+### History
+
+| Evaluation | Reviewed | Verdict | Open |
+| --- | --- | --- | ---: |
+| [EVAL-002](#eval-002) Ambiguous diagrams now fail and oversized directories consume the shared budget | 2026-12-31 on 0489578 | approved | — |
+| [EVAL-001](#eval-001) Contradictory mappings can pass and oversized directories reuse the read budget | 2026-12-31 on 580f732 | blocked | 3 |
 
 ## 2. Evaluations
 
@@ -88,3 +93,32 @@ I placed the entire sample diagram and legend inside a literal `<pre>` block. Do
 #### Checks
 
 I inspected the entire diff from `6d8ad4f` in a clean detached worktree. `make test-short`, `make ci-fast` (88.3% coverage, zero lint issues), `make test-generated`, `make test-portal`, `faber adr check 0005` and `git diff --check 6d8ad4f` passed. The existing tests miss contradictory legends and reuse of a budget after overflow. I compared `bin/sator check` with the rendered guide, CLI reference and ADR using `agent-browser`. The synthetic Markdown controls counted rendered diagrams and compared those counts with reported coverage. Five runs per historical snapshot matched byte for byte with unchanged file contents and modification times.
+
+### EVAL-002
+
+**Ambiguous diagrams now fail and oversized directories consume the shared budget**
+
+- **Verdict** approved
+- **Reviewed** 2026-12-31 on 0489578
+- **Limit** I tested stable Linux checkouts. I did not test other operating systems or concurrent changes to the input files.
+- **Limit** I repeated the historical pilot on copies of six prepared snapshots from one project. I did not reconstruct its Git history.
+
+<!-- faber:reviewed content sha256:b804e41719c95652636f10b763d50a493f3aab25736558ec8c491e5266ac628a after EV-004 -->
+
+#### Findings
+
+- **Resolved** [REV-001](#rev-001): [EV-004](execution.md#ev-004) now rejects all 24 combinations of English and Portuguese mappings, order and paragraph spacing that I tried. Each returned `unknown_mapping` with zero claims checked. Both single-language controls passed.
+- **Resolved** [REV-002](#rev-002): I repeated [EV-004](execution.md#ev-004) with real directories. The 9,998 + 1 + 1 case checked all three packages. With 9,999 + 2 + 1, only the first finding remained. A first directory of 10,001 entries left three limit gaps and no findings. Claims about an already checked package still retained their evidence.
+- **Resolved** [REV-003](#rev-003): I compared [EV-004](execution.md#ev-004) with the rendered Docsify examples. A literal `<pre>` sample drew no diagram and returned `no_coverage`. Two charts separated by an indented comment opener both rendered and returned `ambiguous_diagram`. A live chart after a literal example still reported its exact line.
+
+#### Criteria
+
+- **Passed** AC-01: All 128 bilingual generation cases checked their arrow counts. Five fresh Go starters verified 2, 3, 3, 7 and 11 claims before dependency setup and passed native tests.
+- **Passed** AC-02: The mixed diagram reported exactly lines 7 and 9 with the resolved packages and correction hints. Only the production alias counted. Adding the missing imports restored a clean result. Five runs per historical snapshot reproduced the two clean and four stale reports with unchanged inputs.
+- **Passed** AC-03: Ambiguous diagrams, missing evidence, nested modules and broken files all returned nonzero. Breaking the second source left the first finding visible with an `invalid_go` gap.
+- **Passed** AC-04: With an empty PATH, named and current directory runs produced identical JSON, empty stderr and matching text evidence. Clean, unsuccessful and invalid calls exited 0, 1 and 64 respectively.
+- **Passed** AC-05: I tested exact and excessive sizes for 2 MiB files, 32 MiB total source, 10,000 entries, 256 nodes and 512 claims. Symlinks and a FIFO returned gaps. Interrupting an active source read with either SIGINT or SIGTERM returned one cancellation envelope, exit 1 and unchanged files.
+
+#### Checks
+
+I reviewed the changes since [EVAL-001](#eval-001) in a clean detached worktree and ran seven focused tests with `scripts/go-test-nonempty.sh`. `make test-short`, `make test-portal`, `make fuzz` (five targets, 15 seconds each), `faber adr check 0005` and `git diff --check 6d8ad4f` passed. The first `make ci-full` stopped on the default scanner version. Rerunning with the pinned `govulncheck` passed with 88.3% coverage, zero lint issues and no reported vulnerabilities. I also compared CLI output with the rendered reference and exercised the original failures against the binary.
