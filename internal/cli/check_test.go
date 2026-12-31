@@ -72,7 +72,11 @@ func checkStarterSelection(t *testing.T, root, page string, arrows int) {
 	if !found || !closed {
 		t.Fatal("no complete review command")
 	}
-	options := strings.Fields(strings.ReplaceAll(line, "\\\n", " "))
+	line = strings.ReplaceAll(line, "\\\n", "")
+	if strings.ContainsAny(line, "\r\n") {
+		t.Fatal("unescaped newline in the review command")
+	}
+	options := strings.Fields(line)
 	dirs := map[string]bool{}
 	err := fs.WalkDir(os.DirFS(root), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
