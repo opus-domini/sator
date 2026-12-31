@@ -18,7 +18,7 @@ Every command prints its own help with `--help`. This page documents all command
 | Exit code | Meaning |
 |---|---|
 | `0` | Command succeeded (including `--dry-run` previews). |
-| `1` | Operational failure: missing or incompatible Faber on a real write, `faber init` failure, target that already uses Faber, non-empty target without `--force`, cross-stack `--force` conflict, aborted wizard or I/O error. |
+| `1` | A check reported findings, incomplete evidence or no coverage. Also used for operational errors such as a missing module, an unavailable Faber installation during generation or a refused target. |
 | `64` | Invalid usage: unknown command, invalid flag, bad project name, invalid module path, unsupported storage engine, Go version below floor, incompatible flag combination or invalid language tag. |
 
 ## Commands
@@ -26,9 +26,82 @@ Every command prints its own help with `--help`. This page documents all command
 | Command | Purpose |
 |---|---|
 | [`sator new [name]`](#sator-new) | Generate a Go project or standalone TypeScript service and initialize Faber. |
+| [`sator check [dir] [--only id]`](#sator-check) | Review explicit claims in a Go module without writing files or running project code. |
 | [`sator version`](#sator-version) | Print the Sator version, commit and Go runtime (`sator -v` and `sator --version` print the short line). |
 | [`sator completion <shell>`](#sator-completion) | Print a shell completion script for `bash`, `zsh` or `fish`. |
 | `sator help [command]` | Show help for a command. Exits `64` on an unknown topic. |
+
+## sator check
+
+```bash
+sator check
+sator check ./orders --json
+```
+
+Pass the directory containing `go.mod` or omit it to check the current directory. Inspection runs offline without Git, Faber, a Go toolchain or a Sator manifest. It reads a stable checkout. Avoid editing the inputs while the check runs. A missing or invalid module produces an [operational error](#error-envelope).
+
+Here is the complete report for `sator new orders --api --storage`, before the [edit in the guide](../guides/day-two.md#review-a-go-module).
+
+```json
+{
+  "module": "example.com/orders",
+  "status": "clean",
+  "checks": [
+    {
+      "id": "go.direct-import",
+      "status": "clean",
+      "checked": 4,
+      "findings": [],
+      "gaps": []
+    },
+    {
+      "id": "go.toolchain",
+      "status": "clean",
+      "checked": 1,
+      "findings": [],
+      "gaps": []
+    }
+  ]
+}
+```
+
+A completed review always prints its report, including on exit 1. Inspect the overall `status` first. Each entry in `checks` identifies the rule, its status and the number of claims evaluated, including contradictions. Locations use module-relative paths and one-based lines when available.
+
+| Status | Exit | What to do |
+|---|---:|---|
+| `incomplete` | 1 | Resolve unreadable or ambiguous inputs described in `gaps`. Any proven `findings` remain in the report. |
+| `findings` | 1 | Review the contradicted claims. Each finding has a location, a message and a manual correction hint. |
+| `no_coverage` | 1 | No supported claim was available. Read the reasons in `gaps`. |
+| `clean` | 0 | At least one claim was checked. No contradiction or incomplete check remains. |
+
+The table describes the whole report. An incomplete check takes priority over findings. A check with `no_coverage` contributes no evidence and leaves other checks' results intact. A clean combined review can cover just one check. In that case the first line of human output names it, for example `clean · go.toolchain only`. In JSON, look up results by `id` and verify each required check's `status` and `checked` count.
+
+### Select one check
+
+```bash
+sator check ./orders --only go.direct-import
+sator check --only go.toolchain ./orders --json
+```
+
+Use `--only` once with one exact ID. Only the selected check runs and appears in `checks`. A missing diagram therefore gives exit 1 for `--only go.direct-import`, regardless of the pin. A malformed overview cannot affect `--only go.toolchain`. Both require a valid root `go.mod`. An empty, unknown or repeated selection gives a usage error and exit 64 before any file is read. See [the focused example](../guides/day-two.md#require-architecture-evidence).
+
+### Go direct imports
+
+`go.direct-import` reads a single top-level Mermaid `flowchart TB` in `docs/architecture/overview.md` titled `Go imports` or `Dependências em Go`. Keep one unambiguous starter legend immediately after the fence. It identifies `cmd/<name>`, the `internal/` directory and the meaning of solid arrows. Short labels such as `storage/sqlite` resolve under `internal/`. If a node uses the label `pkg`, even an unused node, the legend must start by naming its public package. Sator never infers that directory.
+
+Use the starter's quoted node declarations and one plain `SOURCE --> TARGET` arrow per line. Node IDs may change and declarations may follow their uses. Copy the [one-arrow example](../guides/day-two.md#adopt-a-map-in-an-existing-module) or run `sator check --help` offline.
+
+For each arrow, Sator looks for an exact import of the target in the source directory. The finding's `from` and `to` are resolved package directories. The check considers all build variants together, including platform-specific files. It excludes tests, filenames beginning with a dot or underscore, dashed wiring and undocumented imports. It does not resolve dependencies, check whether the target builds or prove runtime reachability. A missing diagram gives no coverage. Unrecognized syntax in a selected diagram, a missing source package, a nested source module or unparseable source leaves a gap.
+
+### Go toolchain
+
+`go.toolchain` compares an exact `X.Y.Z` string in the root `mise.toml` at `tools.go` with a stable `go X.Y` or `go X.Y.Z` directive in `go.mod` from Go 1.21 onward. Only an older pin is a finding. It carries the `pinned` and `minimum` values and points to the minimum's line. Review the `go` key under `[tools]` in `mise.toml`. Sator never resolves selectors, reads inherited settings, consults the suggested `toolchain` or determines which release runs.
+
+A missing or unsupported minimum, missing file or non-exact pin gives no coverage. This includes version selectors, arrays and tables. The comparison supports numeric versions up to 64 characters. Unreadable or malformed TOML leaves the check incomplete when a supported minimum is present.
+
+### Read limits
+
+The reader rejects symlinks below the chosen root and nonregular file inputs. It reads up to 2 MiB per file, 32 MiB of Go source and 10,000 directory entries across the referenced source packages. The diagram supports up to 256 nodes and 512 direct claims. Inputs beyond these limits require manual review.
 
 ## sator new
 
@@ -230,7 +303,7 @@ When Faber is missing or older than schema 3, `--dry-run --json` still exits `0`
 
 ### Error envelope
 
-Failures with `--json` print a single object on stdout with `ok: false` and leave stderr empty:
+Usage and operational errors with `--json` print a single object on stdout with `ok: false` and leave stderr empty. A completed [check report](#sator-check) has a `status` instead.
 
 ```json
 {

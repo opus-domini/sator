@@ -65,7 +65,7 @@ func TestStackSelection(t *testing.T) {
 	for _, file := range []string{"go.mod", "internal/contract/docs_test.go", "scripts/go-test-nonempty.sh", ".golangci.yml", "wrangler.jsonc", "node_modules"} {
 		expectAbsent(t, filepath.Join(dir, file))
 	}
-	for _, file := range []string{"package.json", "package-lock.json", "tsconfig.json", "src/main.ts", "docs/_sidebar.md", "scripts/docs-check.mjs", "scripts/test-nonempty.mjs"} {
+	for _, file := range []string{"package.json", "package-lock.json", "tsconfig.json", "src/main.ts", "docs/_sidebar.md", "scripts/docs-check.mjs", "scripts/test-nonempty.mjs", ".oxlintrc.json", "scripts/domain-imports.mjs"} {
 		if !slices.Contains(plan.Files, file) || len(stackRead(t, dir, file)) == 0 {
 			t.Errorf("missing %s", file)
 		}
@@ -99,6 +99,9 @@ func TestStackSelection(t *testing.T) {
 	stackCLI(t, exitOK, &goWeb, "new", "portal", "--web", "--dir", dir+"-go", "--dry-run")
 	if goWeb.Project.Stack != spec.StackGo || !goWeb.Project.API || !slices.Contains(goWeb.Files, "web/package.json") || !slices.Contains(goWeb.Files, "go.mod") {
 		t.Fatal("embedded SPA stopped being Go")
+	}
+	if slices.Contains(goWeb.Files, "scripts/domain-imports.mjs") {
+		t.Fatal("standalone TypeScript lint rule leaked into Go with embedded web")
 	}
 }
 

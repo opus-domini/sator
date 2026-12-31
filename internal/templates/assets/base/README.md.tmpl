@@ -41,6 +41,8 @@ make tidy && make ci-fast
 
 O Sator já inicializou o [Faber](https://opus-domini.github.io/faber/). Rode `faber check` para verificar o fluxo. Consulte o [guia de specs](specs/README.md) para planejar uma mudança.
 
+Depois de uma refatoração ou mudança de versão do Go, a revisão opcional `sator check` compara o [mapa de imports](docs/architecture/overview.md) com o código e a versão do Go em `mise.toml` com o mínimo em `go.mod`. Confira a cobertura de cada verificação.
+
 [Primeiros passos](docs/getting-started/quickstart.md) · [Decisões](docs/architecture/adr/) · [Convenções](AGENTS.md)
 [[else -]]
 # [[.Title]]
@@ -84,6 +86,8 @@ make tidy && make ci-fast
 ## Engineering workflow
 
 Sator initialized [Faber](https://opus-domini.github.io/faber/) in this repository. Run `faber check` to verify the workflow. Use the [records guide](specs/README.md) to plan a change.
+
+After a refactor or Go upgrade, the optional `sator check` review compares the [import map](docs/architecture/overview.md) with the code and the Go pin in `mise.toml` with the minimum in `go.mod`. Read the coverage of each check.
 
 [First steps](docs/getting-started/quickstart.md) · [Decisions](docs/architecture/adr/) · [Conventions](AGENTS.md)
 [[end -]]

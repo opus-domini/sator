@@ -13,12 +13,14 @@
 
 Use as skills do Faber em `.agents/skills/` e siga `specs/README.md` para registrar mudanças. Rode `faber check` para verificar o fluxo e os testes nativos para verificar a aplicação.
 
+Ao mover código entre pacotes, revise `docs/architecture/overview.md`. Se o Sator estiver disponível, `sator check --only go.direct-import` ajuda a conferir as setas. Nunca adicione um import só para satisfazer o desenho.
+
 ## Estrutura e Fronteiras Arquiteturais
 
-As fronteiras abaixo são impostas mecanicamente por `depguard` em `.golangci.yml`:
+O `depguard` verifica as fronteiras em `.golangci.yml` nos arquivos da compilação ativa, inclusive os marcados com `DO NOT EDIT`. Outros linters também podem apontar problemas nesses arquivos. Corrija o gerador quando necessário.
 
 - `cmd/[[.Name]]/`: entrypoint fino da aplicação.
-- `pkg/[[.PackageName]]/`: metadados e contratos públicos. **Nunca importa `internal/`.**
+- Em `pkg/[[.PackageName]]/`, a regra `public-metadata` limita o código de produção desse pacote à biblioteca padrão, sem HTTP nem SQL. Nunca importe `internal/`, nem nos testes. Revise novos caminhos locais em módulos sem ponto porque o linter compara prefixos.
 - `internal/health/` contém diagnósticos operacionais. Crie pacotes com o nome do domínio quando surgirem regras de negócio. Registre cada fronteira no `depguard` e teste as regras sem infraestrutura.
 [[- if .CLI]]
 - `internal/cli/`: árvore de comandos Cobra agrupada, envelope JSON de erro para agentes (`--json`) e mapeamento de códigos de saída (`0`, `1`, `64`).
@@ -31,7 +33,7 @@ As fronteiras abaixo são impostas mecanicamente por `depguard` em `.golangci.ym
 - `internal/storage/[[.StoragePackage]]/`: único pacote de produção autorizado a importar `database/sql` e `[[.StorageDriverModule]]`.
 [[- end]]
 [[- if .Web]]
-- `web/` e `internal/ui/`: SPA Vite/React/TS embarcada no binário via `//go:embed`.
+- `web/` e `internal/ui/`: `make run` e `make build` compilam a SPA antes de embarcá-la no binário. Em `internal/ui/dist/`, versione apenas `.gitkeep`.
 [[- end]]
 [[- if .Daemon]]
 - `internal/daemon/` e `packaging/systemd/`: ciclo de vida de daemon e unit systemd de usuário.
@@ -79,12 +81,14 @@ As fronteiras abaixo são impostas mecanicamente por `depguard` em `.golangci.ym
 
 Use the Faber skills in `.agents/skills/` and follow `specs/README.md` for change records. Run `faber check` for the workflow and the native tests for application behavior.
 
+When moving code between packages, review `docs/architecture/overview.md`. If Sator is available, `sator check --only go.direct-import` can verify the arrows. Never add an import just to satisfy the drawing.
+
 ## Architecture & Enforced Boundaries
 
-The package boundaries below are mechanically enforced by `depguard` in `.golangci.yml`:
+`depguard` checks the boundaries in `.golangci.yml` on files in the active Go build, including files marked `DO NOT EDIT`. Other linters can also flag these files. Fix the generator when necessary.
 
 - `cmd/[[.Name]]/`: thin application entrypoint.
-- `pkg/[[.PackageName]]/`: public metadata and contracts. **Never imports `internal/`.**
+- `pkg/[[.PackageName]]/` holds public metadata. Keep production imports in this package within the standard library, excluding HTTP and SQL (`public-metadata`). Never import `internal/`, even in tests. Review new local paths in dotless modules because the linter matches prefixes.
 - `internal/health/` contains operational diagnostics. Name business packages after the decisions they own. Register their boundaries in `depguard` and test rules without infrastructure.
 [[- if .CLI]]
 - `internal/cli/`: grouped Cobra command tree, structured JSON error envelope for agents (`--json`), and stable exit codes (`0`, `1`, `64`).
@@ -97,7 +101,7 @@ The package boundaries below are mechanically enforced by `depguard` in `.golang
 - `internal/storage/[[.StoragePackage]]/`: the only production package permitted to import `database/sql` and `[[.StorageDriverModule]]`.
 [[- end]]
 [[- if .Web]]
-- `web/` and `internal/ui/`: Vite + React + TypeScript SPA embedded into the Go binary via `//go:embed`.
+- `web/` and `internal/ui/`: `make run` and `make build` build the SPA before embedding it in the Go binary. Track only `.gitkeep` under `internal/ui/dist/`.
 [[- end]]
 [[- if .Daemon]]
 - `internal/daemon/` and `packaging/systemd/`: daemon lifecycle management and systemd user unit.

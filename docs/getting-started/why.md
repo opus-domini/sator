@@ -8,7 +8,7 @@ The first commit sets the pattern that engineers and coding agents copy for the 
 
 | What breaks first | What Sator puts in the repository |
 |---|---|
-| **Package boundaries.** Domain logic imports HTTP handlers, Cobra, or SQL drivers. | `depguard` rules in `.golangci.yml` (Go) and `no-restricted-imports` in `.oxlintrc.json` (TypeScript) reject boundary leaks during `make lint`. |
+| **Package boundaries.** Domain logic imports HTTP handlers, Cobra, or SQL drivers. | `make lint` runs `depguard` in Go and requires literal local imports in the [protected TypeScript domains](../stacks/typescript.md#enforced-import-boundaries). |
 | **False-green tests.** A typoed or stale test regex selects zero tests and CI stays green. | `scripts/go-test-nonempty.sh` and `scripts/test-nonempty.mjs` fail whenever no matching test passes or a test is skipped. |
 | **Leaky health endpoints.** A database blip kills liveness, or `/status` returns raw driver errors. | Separate `/livez` (no DB ping), `/readyz` (`503` on ping error), and error-redacted `/api/v1/status` DTOs backed by mutation-tested handlers. |
 | **Drifting toolchains and docs.** Local builds diverge from CI, and Markdown navigation silently rots. | `mise.toml` pins, SHA-pinned GitHub Actions, native sidebar/orphan checks, and `AGENTS.md` rules verified from commit one. |
@@ -25,7 +25,7 @@ Template engines that keep an update manifest in every generated repository forc
 
 Sator and [Faber](https://opus-domini.github.io/faber/) divide the lifecycle cleanly across two single-purpose CLIs:
 
-- **Sator** sows Day 0 once—generating the runnable application, import boundaries, tests, and CI, then stepping out of the way.
+- **Sator** writes the starter once. Use [the optional Go review](../guides/day-two.md#review-a-go-module) to check documented claims after refactors.
 - **Faber** stays for Day 2+—maintaining `.agents/skills/faber-*/`, `specs/README.md`, `.faber.json`, and optional `docs/assets/faber/` while your team keeps dated requirements, plans, execution evidence, and reviews under `specs/` (browsable locally with `faber ui`).
 
 Neither CLI ever enters your application's runtime, build, or test path. See [Day-2 ownership and Faber](../guides/day-two.md) and [ADR 0002](../internals/adr/0002-require-faber.md).

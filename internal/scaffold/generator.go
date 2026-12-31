@@ -151,9 +151,6 @@ func buildNextSteps(targetDir string, cfg spec.ProjectConfig, gitInited bool) []
 	if cfg.Stack == spec.StackTypeScript {
 		steps = append(steps, "npm ci", "make ci-fast")
 	} else {
-		if cfg.Web {
-			steps = append(steps, "make build-web")
-		}
 		steps = append(steps, "make tidy && make ci-fast")
 	}
 	if gitInited {

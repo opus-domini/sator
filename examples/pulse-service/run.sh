@@ -3,6 +3,7 @@
 set -euo pipefail
 binary="$1"
 mode="${2:-test}"
+guide="$PWD/docs/guides/first-feature.md"
 mkdir -p .work/tmp
 work="$(mktemp -d "$PWD/.work/tmp/ts-lesson.XXXXXXXX")"
 if [[ "$mode" == test ]]; then
@@ -34,26 +35,23 @@ test('expiry excludes the deadline', () => {
 });
 TS
 
-cat > .oxlintrc.json <<'JSON'
-{
-  "categories": { "correctness": "error" },
-  "overrides": [
-    {
-      "files": ["src/health/**/*.ts", "src/flags/**/*.ts"],
-      "rules": {
-        "no-restricted-imports": ["error", {
-          "patterns": [
-            {
-              "regex": "^[^.]|^[.][.]/|/[.][.]/",
-              "message": "Keep domain rules independent. Pass data in from HTTP or infrastructure."
-            }
-          ]
-        }]
-      }
-    }
-  ]
-}
-JSON
+# Extend the starter's own policy with the list from the feature guide.
+awk '
+	/^### 3\. Protect the directory/ { section=1; next }
+	section && /^```json$/ { copying=1; next }
+	copying && /^```$/ { exit }
+	copying { print }
+' "$guide" > "$work/domains.json"
+node --input-type=module - "$work/domains.json" <<'JS'
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+const config = JSON.parse(readFileSync('.oxlintrc.json', 'utf8'));
+const domains = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const policy = config.overrides.find(entry => entry.files.includes('src/health/**/*.ts'));
+assert.deepEqual(domains, [...policy.files, 'src/flags/**/*.ts'], 'Check the domain list in the feature guide');
+policy.files = domains;
+writeFileSync('.oxlintrc.json', JSON.stringify(config, null, 2) + '\n');
+JS
 
 npm ci --no-audit --prefer-offline
 make ci-full
@@ -66,16 +64,23 @@ if [[ "$mode" == test ]]; then
 		echo "the expiry test missed an inclusive deadline" >&2
 		exit 1
 	fi
+	grep -Fq 'ERR_ASSERTION' "$work/deadline.log"
+	grep -Eq 'true.*!==.*false' "$work/deadline.log"
 	mv "$work/strict.ts" src/flags/active.ts
 
-	printf "import 'node:http';\n" | cat - src/flags/active.ts > "$work/leak.ts"
-	mv "$work/leak.ts" src/flags/active.ts
-	if make lint > "$work/lint.log" 2>&1; then
-		echo "flags must reject node:http imports" >&2
-		exit 1
-	fi
-	grep -F 'no-restricted-imports' "$work/lint.log" || { cat "$work/lint.log"; exit 1; }
-	echo 'Verified the TypeScript service, expiry boundary, and Oxlint domain rule'
+	for file in src/flags/active.ts src/health/status.ts; do
+		cp "$file" "$work/original.ts"
+		printf "import 'node:http';\n" | cat - "$work/original.ts" > "$file"
+		if make lint > "$work/lint.log" 2>&1; then
+			echo "$file must reject node:http imports" >&2
+			exit 1
+		fi
+		grep -F 'domain(local-imports)' "$work/lint.log" || { cat "$work/lint.log"; exit 1; }
+		grep -Fq "$file:" "$work/lint.log" || { cat "$work/lint.log"; exit 1; }
+		mv "$work/original.ts" "$file"
+	done
+	make lint
+	echo 'Verified the TypeScript service, expiry boundary and both Oxlint domains'
 else
 	printf 'Explore the TypeScript service in %s\n' "$app"
 fi

@@ -173,9 +173,10 @@ docs-check: check-go ## Validate sidebar, links, anchors, proof tables, document
 	GOCMD="$(GOCMD)" ./scripts/go-test-nonempty.sh TestDocsNameNoPinnedVersion -count=1 -run '^TestDocsNameNoPinnedVersion$$' ./internal/versions
 
 .PHONY: self-check
-self-check: check-faber ## Audit this repository's Faber workflow and docs navigation
+self-check: check-faber build ## Verify Faber, docs navigation and Sator's own Go import map
 	$(FABER) check
 	$(FABER) docs check
+	"$(BIN)" check --only go.direct-import
 
 .PHONY: vuln
 vuln: check-go check-govulncheck ## Run vulnerability scanner

@@ -4,7 +4,7 @@
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/images/logo-light.svg" />
     <img src="docs/assets/images/logo.svg" alt="Sator" width="320" />
   </picture>
-  <p><strong>One-shot Go and TypeScript scaffolds with enforced boundaries, mutation-tested checks, and zero lock-in.</strong></p>
+  <p><strong>Create Go and TypeScript projects. Check Go architecture claims as the code changes.</strong></p>
   <p>
     <a href="https://github.com/opus-domini/sator/actions/workflows/ci.yml"><img src="https://github.com/opus-domini/sator/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <a href="https://github.com/opus-domini/sator/releases"><img src="https://img.shields.io/github/v/release/opus-domini/sator" alt="Latest release"></a>
@@ -19,7 +19,19 @@
 
 Sator is a single Go binary that generates runnable Go projects (stdlib `net/http`, Cobra CLI, SQLite/PostgreSQL/MySQL/MariaDB, embedded Vite + React UI, systemd daemon, or Omarchy plugin) and zero-dependency TypeScript services (preview).
 
-Sator sows Day 0 once and exits. [Faber](https://opus-domini.github.io/faber/) is initialized alongside your code so engineers and AI agents share plain-Markdown requirements, plans, execution evidence, and reviews on Day 2+ (browsable locally with `faber ui`). Your generated application builds, tests, and ships with neither CLI.
+`sator new` creates the project once and initializes [Faber](https://opus-domini.github.io/faber/) for requirements, plans and reviews. Your team owns the files and can build, test and ship without either CLI.
+
+## Review an existing Go project
+
+```bash
+sator check ./orders
+sator check ./orders --only go.direct-import
+sator check ./orders --json
+```
+
+After a refactor, find the exact line of a diagram that still claims a direct import. After a Go upgrade, catch a `mise.toml` pin below the minimum in `go.mod`. The [offline review](https://opus-domini.github.io/sator/#/guides/day-two?id=review-a-go-module) works even on a module created by hand. It leaves the files alone and needs no installed Go, Git, mise or Faber.
+
+Each check shows its coverage. Only a review with at least one checked claim and no findings or incomplete checks exits successfully. When you need architecture evidence, use `--only go.direct-import`. A missing import diagram then gives `no_coverage` and exit 1 even with a healthy pin.
 
 ## Why
 
@@ -27,7 +39,7 @@ An LLM can scaffold a repository in ten seconds. What breaks on commit one is th
 
 | What breaks first | What Sator puts in the repository |
 |---|---|
-| **Package boundaries.** Domain logic imports `net/http` or a SQL driver by commit three. | `depguard` rules in `.golangci.yml` (Go) and `no-restricted-imports` in `.oxlintrc.json` (TypeScript) reject boundary leaks during `make lint`. |
+| **Package boundaries.** Domain logic starts importing HTTP handlers or SQL drivers. | `make lint` runs `depguard` in Go and requires literal local imports in the TypeScript domains selected in `.oxlintrc.json`. |
 | **False-green tests.** A renamed test filter matches zero tests and exits `0`. | `scripts/go-test-nonempty.sh` and `scripts/test-nonempty.mjs` fail whenever no matching test passes or a test is skipped. |
 | **Leaky health checks.** A database outage fails liveness, or `/status` exposes connection strings. | Separate `/livez` (no DB call), `/readyz` (`503` on ping failure), and error-redacted `/api/v1/status` backed by mutation-tested handlers. |
 | **Template-replay lock-in.** Generator updates fight local edits across repositories. | One-shot generation with no update manifest and zero generator dependency in build, test, or CI. |
@@ -103,7 +115,7 @@ Want to inspect a plan before installing Faber? Install Sator alone and run `sat
 
 | Owner | Scope | Lifecycle |
 |---|---|---|
-| **Sator** | Application source, tests, linter boundaries, `Makefile`, CI, starter docs | Runs once at `sator new`, then exits |
+| **Sator** | Starter source, tests, linter boundaries, `Makefile`, CI, starter docs | `sator new` writes once. Run `sator check` on demand to review a Go module. |
 | **[Faber](https://opus-domini.github.io/faber/)** | `.agents/skills/faber-*/`, `specs/README.md`, `.faber.json`, optional `docs/assets/faber/` | Initialized by `sator new`; maintained via `faber update` and inspected via `faber ui` |
 | **Your team** | Every application file, dated records under `specs/`, local `.work/`, and Day-2 changes | Builds, tests, and ships with native Go or Node.js tools alone |
 

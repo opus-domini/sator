@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/format"
-	"html"
 	"io/fs"
 	"slices"
 	"strconv"
@@ -59,8 +58,7 @@ type templateData struct {
 }
 
 var templateFuncs = template.FuncMap{
-	"goQuote":    strconv.Quote,
-	"htmlEscape": html.EscapeString,
+	"goQuote": strconv.Quote,
 	"jsonQuote": func(s string) (string, error) {
 		b, err := json.Marshal(s)
 		if err != nil {
@@ -90,6 +88,7 @@ func forTypeScript(c spec.ProjectConfig) bool { return c.Stack == spec.StackType
 
 var checkEntries = []entry{
 	{src: "assets/checks/scripts/docs-check.mjs", dst: fixed("scripts/docs-check.mjs"), when: forTypeScript, raw: true},
+	{src: "assets/checks/scripts/domain-imports.mjs", dst: fixed("scripts/domain-imports.mjs"), when: forTypeScript, raw: true},
 	{src: "assets/checks/scripts/test-nonempty.mjs", dst: fixed("scripts/test-nonempty.mjs"), when: forTypeScript, raw: true},
 	{src: "assets/checks/scripts/go-test-nonempty.sh", dst: fixed("scripts/go-test-nonempty.sh"), when: forGo, executable: true, raw: true},
 	{src: "assets/checks/contract/docs_test.go.tmpl", dst: fixed("internal/contract/docs_test.go"), when: forGo, raw: true},
@@ -159,7 +158,9 @@ var goEntries = []entry{
 
 	// Web SPA capability
 	{src: "assets/web/ui/embed.go.tmpl", dst: fixed("internal/ui/embed.go"), when: func(c spec.ProjectConfig) bool { return c.Web }},
-	{src: "assets/web/ui/dist/index.html.tmpl", dst: fixed("internal/ui/dist/index.html"), when: func(c spec.ProjectConfig) bool { return c.Web }},
+	// Vite copies the placeholder back after clearing dist. Go can embed a fresh checkout too.
+	{src: "assets/web/gitkeep", dst: fixed("internal/ui/dist/.gitkeep"), when: func(c spec.ProjectConfig) bool { return c.Web }, raw: true},
+	{src: "assets/web/gitkeep", dst: fixed("web/public/.gitkeep"), when: func(c spec.ProjectConfig) bool { return c.Web }, raw: true},
 	{src: "assets/web/spa/package.json.tmpl", dst: fixed("web/package.json"), when: func(c spec.ProjectConfig) bool { return c.Web }},
 	{src: "assets/web/spa/tsconfig.json.tmpl", dst: fixed("web/tsconfig.json"), when: func(c spec.ProjectConfig) bool { return c.Web }},
 	{src: "assets/web/spa/vite.config.ts.tmpl", dst: fixed("web/vite.config.ts"), when: func(c spec.ProjectConfig) bool { return c.Web }},

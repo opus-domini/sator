@@ -68,12 +68,13 @@ pulse/                             Standalone Node.js service
 ├── test/health.test.ts            Domain and in-process HTTP contract tests
 ├── test-build/service.test.mjs    Spawns compiled dist/main.js on PORT=0 and tests shutdown
 ├── scripts/
+│   ├── domain-imports.mjs         Local Oxlint rule for protected TypeScript files
 │   ├── test-nonempty.mjs          Fails on zero matched or skipped node:test cases
 │   └── docs-check.mjs             Checks docs/_sidebar.md and rejects symlink traversal
 ├── docs/                          Quickstart, architecture and ADR 0001
 ├── tsconfig.json                  Strict ES2024 + NodeNext + erasableSyntaxOnly
 ├── tsconfig.build.json            Emits dist/ from src/
-├── .oxlintrc.json                 Enforces domain import isolation
+├── .oxlintrc.json                 Selects the directories with local-only imports
 ├── package.json & package-lock.json  0 runtime deps, 3 exact-pinned dev tools
 └── mise.toml & Makefile           Pinned Node.js toolchain + uniform ci-fast/ci-full targets
 ```
@@ -124,6 +125,18 @@ Unknown paths return `404`. Unsupported methods on known paths return `405` with
 
 ### Enforced import boundaries
 
-`.oxlintrc.json` turns `"correctness": "error"` on across `src`, `test` and `test-build`, and restricts `src/health/**/*.ts` with `no-restricted-imports` (`^[^.]|^[.][.]/|/[.][.]/`). That blocks packages, Node built-ins (`node:http`, `node:sqlite`) and parent-directory climbs inside `src/health/` while allowing sibling imports such as `./format.ts`. Add one override per new domain directory as the service grows.
+`make lint` runs Oxlint across `src`, `test` and `test-build` with correctness errors enabled. The override in `.oxlintrc.json` adds two rules to `src/health/**/*.ts`. Extend its `files` list to [protect another domain](../guides/first-feature.md). HTTP and startup code can still use Node modules.
+
+| In a protected file | Result |
+|---|---|
+| `export { status } from './status.ts'` or `typeof import('./status.ts').status` | Allowed. The source is a literal local path. |
+| `import('node:http')` or `import('node:http').Server` in a type | `domain/local-imports` rejects the external source. |
+| `import(name)`, `import('../http/server.ts')` or `export * from 'node:sqlite'` | `domain/local-imports` rejects computed paths, parent paths and external re-exports. |
+| `require('./status.ts')` with no local binding | `typescript/no-require-imports` rejects the call, even for a local path. |
+| `require('node:http')` with a parameter or variable named `require` | `domain/local-imports` rejects the call, including a binding created with `createRequire`. |
+
+The project owns `scripts/domain-imports.mjs`. It checks import syntax, including type imports, re-exports and dynamic imports. Use literal paths starting with `./`. A template literal without substitutions is fine. The rule conservatively rejects `..` segments, backslashes, control characters, line breaks and `%`, even in some valid filenames. A direct call to a function named `require` fails even if you wrote that function yourself. Method calls such as `policy.require('read')` are outside this check. It cannot follow filesystem links, trace aliases or prove that a function is pure.
+
+Oxlint labels its [JavaScript plugin API](https://oxc.rs/docs/guide/usage/linter/js-plugins) alpha. When changing the pin, run the two probes from the generated `docs/architecture/overview.md`. A local type query must pass and an external query must fail with `domain(local-imports)`. Delete the scratch file and run `make ci-full`. Neither the linter nor the service needs a Sator installation.
 
 **Next:** [Build your first feature](../guides/first-feature.md) · [Prove checks fail](../guides/verification.md) · [Day-2 ownership](../guides/day-two.md)

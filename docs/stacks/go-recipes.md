@@ -45,7 +45,7 @@ Keep subcommands non-interactive. Direct writes to `os.Stdout` or calls to `os.E
 
 ### Work on the embedded SPA
 
-**Why is the old page still there?** With `--web`, `make run` embeds the last files built into `internal/ui/dist/`. For live edits, open the URL printed by Vite.
+With `--web`, both `make run` and `make build` compile the SPA before Go embeds it. For live edits, open the URL printed by Vite.
 
 ```mermaid
 flowchart LR
@@ -60,7 +60,8 @@ flowchart LR
 
 - **Develop:** Run `make run` and `make dev-web` in separate terminals. Edit `web/src/`. `web/vite.config.ts` proxies `/api`, `/livez` and `/readyz` to `127.0.0.1:8080`.
 - **Test:** Add Vitest cases in `web/src/*.test.tsx` and run `make test-web`.
-- **Ship:** Run `make build` and exercise the single compiled binary. Vite clears `internal/ui/dist/` on each build. To refresh `make run`, run `make build-web` and restart Go. `web/package.json` pins exact direct versions; commit the `web/package-lock.json` produced by your first `make web-install` so subsequent installs and CI run `npm ci`.
+- **Ship** with `make build` and exercise the single compiled binary. Commit `web/package-lock.json` after the first install so subsequent builds use `npm ci`.
+- **Clean** with `make clean`. Git tracks only `internal/ui/dist/.gitkeep` in the output directory so Go can still compile on a fresh checkout. Vite restores the placeholder from `web/public/.gitkeep` on each build.
 
 ### Change the Omarchy plugin
 

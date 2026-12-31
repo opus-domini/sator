@@ -1,6 +1,74 @@
 # Day-2 ownership and Faber
 
-**Sator runs once; your team owns every application file from minute one.** You can edit, replace, or delete any generated package, Makefile target, or workflow without running Sator again.
+**Your team owns every application file.** You can edit, replace, or delete any generated package, Makefile target, or workflow without running Sator again.
+
+## Review a Go module
+
+Use `sator check` after moving responsibilities between packages or raising the minimum Go version. Start with a module created by `sator new orders --api --storage`. You can run the review even before `make tidy`.
+
+```text
+$ sator check ./orders
+example.com/orders · clean
+  go.direct-import · clean · 4 checked · 0 findings
+  go.toolchain · clean · 1 checked · 0 findings
+```
+
+Try a reversible mistake in a scratch copy. In `docs/architecture/overview.md`, change `API --> HEALTH` to `API --> ADAPTER`. Run the same command. The API relies on an interface, so the new arrow to the concrete storage package has no direct import to support it. The report identifies the line and exits 1. Restore the original arrow and check again.
+
+During a real review, inspect the source before changing the diagram. If the dependency moved, correct or remove the arrow. If the code changed unintentionally, fix the code and run the native tests and linter. Adding an import just to satisfy the drawing can introduce a dependency your design forbids.
+
+The review checks plain solid arrows in the supported Go overview. Dashed wiring, imports in tests and relationships left out of the drawing do not count. A summary can omit packages.
+
+Now raise the patch number on the `go` line of the scratch module's `go.mod`. Leave the exact version under `[tools]` in `mise.toml` untouched. Run the check again. It points to the new minimum and names the older pin. Restore the original minimum to finish the exercise. For a real upgrade, choose a pin that meets the new minimum and verify the build. A newer patch is fine.
+
+**Read both rows.** Even a project without a diagram can pass the toolchain check. If you see `go.direct-import · no coverage`, the review has verified no architecture claims. Read the [scope, gaps and JSON contract](../reference/cli.md#sator-check) before using the result in a script.
+
+### Require architecture evidence
+
+When reviewing a refactor, select the import check. It reads only the module, the overview and the source packages needed for the arrows.
+
+```text
+$ sator check ./orders --only go.direct-import
+example.com/orders · clean
+  go.direct-import · clean · 4 checked · 0 findings
+```
+
+Move the overview out of the way in the scratch copy. The selected command now exits 1 with no coverage. From inside the `orders` directory, try the combined review. Only the pin was checked.
+
+```text
+$ sator check
+example.com/orders · clean · go.toolchain only
+  go.direct-import · no coverage · 0 checked · 0 findings
+    docs/architecture/overview.md  No architecture overview to check.
+    See 'sator check --help' for a one-arrow import map.
+  go.toolchain · clean · 1 checked · 0 findings
+```
+
+Restore the overview and the selected import check passes again. For a Go upgrade, use `sator check --only go.toolchain`. Run the two commands separately if you require evidence from both.
+
+### Adopt a map in an existing module
+
+Pick a dependency you expect to keep after a refactor. Suppose `cmd/orders/main.go` imports `example.org/orders/internal/cli` in the module `example.org/orders`. Copy the entire block below into `docs/architecture/overview.md`, including the legend after the diagram. Keep any other sections of your page. The same block is available offline in `sator check --help`.
+
+```markdown
+~~~mermaid
+flowchart TB
+  accTitle: Go imports
+  accDescr: The orders command imports the CLI package.
+  CMD(["cmd/orders"])
+  CLI("cli")
+  CMD --> CLI
+~~~
+
+Other packages below `cmd/orders` live under `internal/`.
+Solid arrows represent direct Go package imports.
+```
+
+Adapt `cmd/orders` in the node and the legend, then adjust the description. The short label `cli` means `internal/cli`. From the module root run `sator check --only go.direct-import`. For this example, expect one checked arrow. Reverse it to `CLI --> CMD` to see a missing import on line 7 of the example. Restore the arrow after the experiment.
+
+If any node uses the label `pkg`, start the legend with the sentence “`pkg` stands for `pkg/orders`.” Use the actual public package path in your repository. A diagram with no public node can omit that sentence.
+
+You can start with an existing `go.mod` and Go source. No generation history, Faber files or `mise.toml` are needed. If your layout does not fit the [supported mapping](../reference/cli.md#sator-check), keep your existing diagram and use the checks that apply to your project.
 
 ## Ownership boundaries
 

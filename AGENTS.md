@@ -1,6 +1,6 @@
 # Repository Guidelines: sator
 
-`sator` is a Go CLI that generates opinionated Go projects and standalone TypeScript services once. The team owns every generated application file. Faber manages the shared engineering workflow in every generated project.
+`sator` is a Go CLI that generates opinionated Go projects and standalone TypeScript services once. It can also inspect explicit claims in an existing Go module. The team owns every application file. Faber manages the shared engineering workflow in every generated project.
 
 ## Language & Conventions
 
@@ -20,6 +20,7 @@ Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enfor
 - `internal/spec/`: pure domain config, defaults, naming/module/Go-version/storage/BCP-47 validation. **Leaf package** (never imports `cli`, `safefs`, `templates`, `scaffold` or `cobra`).
 - `internal/templates/`: embedded Go and TypeScript starter templates (`[[ ]]` delimiters, `missingkey=error`, `go/format.Source`, 64-combo AST-vs-Mermaid verification). Never imports `cli`, `scaffold` or `cobra`.
 - `internal/scaffold/`: target readiness, refusal of a target that already uses Faber, cross-stack `--force` refusal, confined writes, optional `git init` and Faber compatibility probe / `faber init` handoff. Never imports `cli` or `cobra`.
+- `internal/check/`: offline, bounded inspection of a Go module. Uses `safefs` and parses local declarations. Never writes files, runs commands, fetches modules or imports generation packages.
 - `internal/cli/`: Cobra command tree, persistent `--json`, TTY wizard on stderr, human/JSON formatting and exit codes (`0`, `1`, `64`).
 - `internal/contract/`: repository-wide Docsify `docs/_sidebar.md` integrity (`TestDocsSidebar`) and link/anchor/test-citation/claims-table verification (`TestDocsReferences`).
 - `internal/versions/`: offline inventory of every pinned toolchain, CI action and starter version (`TestEveryWrittenVersionIsListed`, `TestCopiesOfAVersionAgree`, `TestDocsNameNoPinnedVersion`) plus `THIRD_PARTY_NOTICES` verification (`TestNoticesCoverWhatTheBinaryLinks`). No product package imports it.
@@ -41,7 +42,7 @@ Always use `Makefile` targets so local checks match CI identically:
 - `make install-golangci-lint` / `make install-govulncheck` / `make install-agent-browser`: install the exact linter, vulnerability scanner and browser-test driver versions pinned in `Makefile`.
 - `make skills-link`: link canonical `.agents/skills/*` into `.claude/skills/` for Claude Code.
 - `make docs-check`: run `TestDocsSidebar`, `TestDocsReferences`, `TestDocumentedWorkflow` and `TestDocsNameNoPinnedVersion` via `scripts/go-test-nonempty.sh`.
-- `make self-check`: verify this checkout with `faber check` and `faber docs check`.
+- `make self-check`: verify Faber, documentation navigation and the imports in `docs/architecture/overview.md` with the freshly built `bin/sator check --only go.direct-import`.
 - `make test-install`: test source/release installer modes, completions and tampered checksum rejection in a temp dir.
 - `make test-generated`: exercise freshly generated Go, embedded web and standalone TypeScript starters (including `env -i` isolation, `faber adr check 0001`, `faber docs init`, `faber docs check` and negative controls).
 - `make example` / `make test-example`: build or mutation-test the `examples/flag-service/` (Go) and `examples/pulse-service/` (TypeScript) lessons.

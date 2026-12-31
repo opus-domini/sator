@@ -147,12 +147,14 @@ func docsReferencesFixture() map[string]string {
 			"- Reference & Inside Sator",
 			"  - [CLI](/reference/cli.md)",
 			"  - [Architecture](/internals/architecture.md)",
+			"  - [Import map](/architecture/overview.md)",
 			"  - [ADRs](/internals/adr/) <!-- adr -->",
 			"",
 		}, "\n"),
 		"docs/getting-started/install.md": "# Install\n",
 		"docs/stacks/go.md":               "# Go\n",
 		"docs/reference/cli.md":           "# CLI\n",
+		"docs/architecture/overview.md":   "# Import map\n",
 		"docs/_404.md":                    "# Page Not Found\n\nStart from the [Overview](/).\n",
 		"docs/assets/logo.svg":            "<svg/>",
 		"docs/guides/setup.md": strings.Join([]string{
@@ -291,6 +293,16 @@ func TestDocsReferencesDetectsBreakage(t *testing.T) {
 				`"Stacks" expects /stacks/<page>.md`,
 				`"Guides" expects /guides/<page>.md`,
 			},
+		},
+		{
+			name: "import map moved under starter stacks",
+			file: "docs/_sidebar.md",
+			edit: func(s string) string {
+				const link = "  - [Import map](/architecture/overview.md)\n"
+				s = strings.Replace(s, link, "", 1)
+				return strings.Replace(s, "- Stacks\n", "- Stacks\n"+link, 1)
+			},
+			want: []string{`"Stacks" expects /stacks/<page>.md, got /architecture/overview.md`},
 		},
 		{
 			name: "unmarked ADR index would disable the catalog",

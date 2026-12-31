@@ -10,7 +10,7 @@ Run `faber check` in either stack to verify the workflow files. All application 
 
 | Command | Go | TypeScript (preview) |
 |---|---|---|
-| `make lint` | `golangci-lint` (23 linters + `depguard` package boundaries) | Oxlint (`no-restricted-imports` in protected directories) |
+| `make lint` | `golangci-lint` (23 linters + `depguard` package boundaries) | Oxlint (`domain/local-imports` and `typescript/no-require-imports` in protected directories) |
 | `make test` | `go test -race -shuffle=on` | Node native TypeScript source tests |
 | `make docs-check` | Go `TestDocsSidebar` checks sidebar links and orphans | `scripts/docs-check.mjs` checks sidebar links and orphans |
 | `make ci-fast` | Format, `go vet`, lint, coverage, docs check, build (plus web checks with `--web`) | Typecheck, lint, tests, docs check, JS build |

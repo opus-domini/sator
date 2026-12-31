@@ -46,7 +46,7 @@ GOVULNCHECK_DB        ?= https://vuln.go.dev
 [[- if or .HasHTTP .Daemon]]
 
 .PHONY: run
-run: check-go ## Run $(APP) locally
+run: check-go[[- if .Web]] build-web[[- end]] ## Run $(APP) locally
 [[- if and .CLI .Daemon]]
 	$(GOCMD) run $(ENTRY) daemon
 [[- else if and .CLI .HasHTTP]]
@@ -73,6 +73,7 @@ web-install: check-npm ## Install web app dependencies
 .PHONY: build-web
 build-web: web-install ## Build embedded web SPA assets into internal/ui/dist
 	$(NPM) --prefix "$(WEB_DIR)" run build
+	@test -s internal/ui/dist/index.html && test -f internal/ui/dist/.gitkeep
 
 .PHONY: test-web
 test-web: web-install ## Run web app tests
@@ -208,6 +209,11 @@ uninstall-omarchy: ## Remove the installed Omarchy bar plugin
 .PHONY: clean
 clean: ## Remove build, temp, and coverage artifacts (preserves .work/refs/ and .work/notes/)
 	$(GOCMD) clean
+[[- if .Web]]
+	rm -rf internal/ui/dist
+	mkdir -p internal/ui/dist
+	cp web/public/.gitkeep internal/ui/dist/
+[[- end]]
 	rm -rf "$(BIN_DIR)" dist .work/tmp coverage.txt cover.out coverage.out coverage.html test-results
 
 .PHONY: help

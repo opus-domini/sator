@@ -33,34 +33,80 @@ linters:
   settings:
     depguard:
       rules:
+        # A trailing $ matches just the named package. The slash covers its children.
         pkg-no-internal:
           files:
             - "**/pkg/[[.PackageName]]/**"
           deny:
-            - pkg: [[.Module]]/internal
-              desc: public pkg/[[.PackageName]] must stay dependency-free and never import internal packages
+            - pkg: [[.Module]]/internal$
+              desc: keep private packages out of the public contract
+            - pkg: [[.Module]]/internal/
+              desc: keep private packages out of the public contract
+        public-metadata:
+          list-mode: strict
+          files:
+            - "**/pkg/[[.PackageName]]/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+          deny:
+            # Dotless modules can share a prefix with a standard library package.
+            - pkg: [[.Module]]/cmd$
+              desc: entry points consume metadata
+            - pkg: [[.Module]]/cmd/
+              desc: entry points consume metadata
+            - pkg: [[.Module]]/pkg$
+              desc: keep metadata independent of other public packages
+            - pkg: [[.Module]]/pkg/
+              desc: keep metadata independent of other public packages
+            - pkg: net/http$
+              desc: HTTP belongs in the transport package
+            - pkg: net/http/
+              desc: HTTP belongs in the transport package
+            - pkg: database/sql$
+              desc: keep SQL out of public metadata
+            - pkg: database/sql/
+              desc: keep SQL out of public metadata
         health-boundary:
           files:
             - "**/internal/health/**"
           deny:
-            - pkg: [[.Module]]/internal/cli
+            - pkg: [[.Module]]/internal/cli$
               desc: internal/health must not import internal/cli
-            - pkg: [[.Module]]/internal/api
+            - pkg: [[.Module]]/internal/cli/
+              desc: internal/health must not import internal/cli
+            - pkg: [[.Module]]/internal/api$
               desc: internal/health must not import internal/api
-            - pkg: [[.Module]]/internal/storage
+            - pkg: [[.Module]]/internal/api/
+              desc: internal/health must not import internal/api
+            - pkg: [[.Module]]/internal/storage$
               desc: internal/health must not import internal/storage
-            - pkg: [[.Module]]/internal/daemon
+            - pkg: [[.Module]]/internal/storage/
+              desc: internal/health must not import internal/storage
+            - pkg: [[.Module]]/internal/daemon$
               desc: internal/health must not import internal/daemon
-            - pkg: [[.Module]]/internal/ui
+            - pkg: [[.Module]]/internal/daemon/
+              desc: internal/health must not import internal/daemon
+            - pkg: [[.Module]]/internal/ui$
               desc: internal/health must not import internal/ui
-            - pkg: [[.Module]]/internal/omarchy
+            - pkg: [[.Module]]/internal/ui/
+              desc: internal/health must not import internal/ui
+            - pkg: [[.Module]]/internal/omarchy$
               desc: internal/health must not import internal/omarchy
-            - pkg: net/http
+            - pkg: [[.Module]]/internal/omarchy/
+              desc: internal/health must not import internal/omarchy
+            - pkg: net/http$
               desc: HTTP belongs in the transport package
-            - pkg: github.com/spf13/cobra
+            - pkg: net/http/
+              desc: HTTP belongs in the transport package
+            - pkg: github.com/spf13/cobra$
+              desc: command parsing belongs in the CLI
+            - pkg: github.com/spf13/cobra/
               desc: command parsing belongs in the CLI
 [[- if not .HasStorage]]
-            - pkg: database/sql
+            - pkg: database/sql$
+              desc: diagnostics cannot depend on SQL
+            - pkg: database/sql/
               desc: diagnostics cannot depend on SQL
 [[- end]]
 [[- if .HasStorage]]
@@ -69,9 +115,13 @@ linters:
             - "!$test"
             - "!**/internal/storage/[[.StoragePackage]]/**"
           deny:
-            - pkg: database/sql
+            - pkg: database/sql$
               desc: database/sql is an implementation detail isolated under internal/storage/[[.StoragePackage]]
-            - pkg: [[.StorageDriverModule]]
+            - pkg: database/sql/
+              desc: database/sql is an implementation detail isolated under internal/storage/[[.StoragePackage]]
+            - pkg: [[.StorageDriverModule]]$
+              desc: the [[.StorageDisplayName]] driver is imported only under internal/storage/[[.StoragePackage]]
+            - pkg: [[.StorageDriverModule]]/
               desc: the [[.StorageDisplayName]] driver is imported only under internal/storage/[[.StoragePackage]]
 [[- end]]
     gocyclo:
@@ -94,6 +144,8 @@ linters:
         - name: blank-imports
           disabled: false
   exclusions:
+    # Keep depguard active on compiled Go files marked as generated.
+    generated: disable
     rules:
       - path: _test\.go
         linters:

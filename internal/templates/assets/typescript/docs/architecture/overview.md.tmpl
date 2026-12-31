@@ -23,11 +23,45 @@ flowchart LR
 
 ## Adicione uma regra
 
-Dê à pasta o nome do domínio. Receba dados por parâmetros e mantenha a infraestrutura fora da regra. Estenda `.oxlintrc.json` e tente importar `node:sqlite` no domínio. `make lint` deve recusar o import. Remova-o e rode `make ci-fast`.
+Dê à pasta o nome do domínio. Receba dados por parâmetros e mantenha a infraestrutura fora da regra. Para proteger outra pasta, acrescente um padrão como `src/flags/**/*.ts` à lista `files` que já contém `src/health/**/*.ts` em `.oxlintrc.json`.
+
+Em arquivos protegidos, `make lint` exige caminhos literais iniciados por `./` para imports, reexportações, consultas de tipo e `import()`. Crases sem interpolação são aceitas. A regra rejeita caminhos calculados, segmentos `..`, barras invertidas, caracteres de controle, quebras de linha e `%`. Isso exclui alguns nomes de arquivo válidos.
+
+Chamadas diretas a `require` são proibidas mesmo que você defina a função localmente. Métodos como `policy.require('read')` ficam fora dessa regra. A análise é sintática. Ela não resolve caminhos, não rastreia funções chamadas por outro nome e não verifica o comportamento em execução.
+
+## Ao atualizar o Oxlint
+
+O projeto mantém a regra em `scripts/domain-imports.mjs`. A API de plugins JavaScript ainda é alfa. Após atualizar as dependências, rode `npm ci`. Em um arquivo novo e temporário, como `src/health/import-check.ts`, teste o exemplo abaixo. O comando `make lint` deve passar.
 [[else -]]
 `/livez` only needs a responding server. `/readyz` and `/api/v1/status` share the readiness decision. When unready both return `503` and only the latter describes the state in JSON.
 
 ## Add a rule
 
-Name the folder after the domain. Pass data as arguments and keep infrastructure outside the rule. Extend `.oxlintrc.json` and try importing `node:sqlite` in the domain. `make lint` should reject that import. Remove it and run `make ci-fast`.
+Name the folder after the domain. Pass data as arguments and keep infrastructure outside the rule. To protect another directory, add a pattern such as `src/flags/**/*.ts` to the `files` list that already contains `src/health/**/*.ts` in `.oxlintrc.json`.
+
+In protected files, `make lint` requires literal paths starting with `./` for imports, re-exports, type queries and `import()`. Backticks without substitution are fine. It rejects computed paths, `..` segments, backslashes, control characters, line breaks and `%`. This excludes some valid filenames.
+
+Direct calls to `require` are forbidden even if you define the function locally. Methods such as `policy.require('read')` are outside this rule. The check examines syntax only. It cannot resolve paths, trace aliases or verify runtime behavior.
+
+## When upgrading Oxlint
+
+Your team owns the rule in `scripts/domain-imports.mjs`. The JavaScript plugin API is still in alpha. After updating dependencies run `npm ci`. Try the example below in a new scratch file such as `src/health/import-check.ts`. Expect `make lint` to pass.
+[[end]]
+```typescript
+export type LocalStatus = typeof import('./status.ts').status;
+```
+
+[[if .DocsIsPTBR -]]
+Substitua o conteúdo pelo segundo exemplo. O comando `make lint` deve falhar com `domain(local-imports)` nesse arquivo.
+[[else -]]
+Replace its contents with the second example. Expect `make lint` to fail with `domain(local-imports)` at that file.
+[[end]]
+```typescript
+export type RemoteServer = import('node:http').Server;
+```
+
+[[if .DocsIsPTBR -]]
+Remova o arquivo temporário e rode `make ci-full`. Se algum resultado mudou, revise a regra antes de aceitar a atualização.
+[[else -]]
+Remove the scratch file and run `make ci-full`. If either result changed, review the rule before accepting the upgrade.
 [[end -]]

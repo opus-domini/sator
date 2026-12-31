@@ -1,6 +1,8 @@
-# One-shot scaffolds you can build, test and own
+# Create a project and review its Go architecture
 
 Sator generates runnable Go projects and standalone TypeScript services with enforced import boundaries, non-empty test gates, and native CI, then hands every application file to your team. Every repository starts with [Faber](https://opus-domini.github.io/faber/) initialized for Day-2+ requirements, plans, execution evidence, and reviews (browsable locally via `faber ui`)—while your build and tests remain independent of both CLIs.
+
+**Already working in Go?** [Review a Go module](guides/day-two.md#review-a-go-module) with `sator check` after a refactor or toolchain upgrade. It flags stale import arrows and a Go pin below the module minimum. It runs offline and leaves your files untouched.
 
 <nav class="learning-paths" aria-label="Choose a starting point">
 
@@ -59,7 +61,7 @@ import "net/http"
 
 | Participant | Responsibility |
 |---|---|
-| **Sator** | [Generate the starter once](getting-started/quickstart.md) with working code, tests, import rules, CI, and documentation, then exit. |
+| **Sator** | [Generate a starter](getting-started/quickstart.md) once. Optionally [check a Go module](reference/cli.md#sator-check) as it evolves. |
 | **[Faber](https://opus-domini.github.io/faber/)** | [Manage the workflow harness](guides/day-two.md) (`.agents/skills/faber-*/`, `specs/README.md`, `.faber.json`, and optional `docs/assets/faber/`) across sessions and updates. |
 | **Your team** | [Own every application file and spec record](guides/day-two.md)—edit code, swap adapters, keep dated records under `specs/`, and build with native Go or Node.js tools alone. |
 

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -285,6 +286,100 @@ func TestDocumentedWorkflow(t *testing.T) {
 			failOut, ordersDir)
 	})
 
+	t.Run("Go module review", func(t *testing.T) {
+		runCLIForDoc(t, exitOK, "new", "orders", "--api", "--storage")
+		t.Setenv("PATH", "")
+		out, stderr := runCLIForDoc(t, exitOK, "check", "./orders")
+		if stderr != "" {
+			t.Fatalf("unexpected check stderr: %s", stderr)
+		}
+		assertTextMatchesDoc(t, "docs/guides/day-two.md", "$ sator check ./orders", out, ordersDir, false, repo)
+		focused, stderr := runCLIForDoc(t, exitOK, "check", "./orders", "--only", "go.direct-import")
+		if stderr != "" {
+			t.Fatalf("unexpected selected check stderr: %s", stderr)
+		}
+		assertTextMatchesDoc(t, "docs/guides/day-two.md", "$ sator check ./orders --only go.direct-import", focused, ordersDir, false, repo)
+		_, raw := checkJSON(t, exitOK, "check", "./orders", "--json")
+		page := "docs/reference/cli.md"
+		assertJSONSubset(t, page, extractJSONBlockAfter(t, repo, page, "sator check ./orders --json"), raw, ordersDir)
+		name := filepath.Join(ordersDir, overviewPath)
+		original, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit := bytes.Replace(original, []byte("API --> HEALTH"), []byte("API --> ADAPTER"), 1)
+		if err := os.WriteFile(name, edit, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		report, _ := checkJSON(t, exitGeneric, "check", "./orders", "--json")
+		findings := report.Checks[0].Findings
+		if len(findings) != 1 || findings[0].From != "internal/api" || findings[0].To != "internal/storage/sqlite" {
+			t.Fatalf("the guide's edit no longer demonstrates a stale arrow: %+v", report)
+		}
+		if err := os.WriteFile(name, original, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, restored := checkJSON(t, exitOK, "check", "./orders", "--json"); restored != raw {
+			t.Fatal("restoring the documented arrow did not restore the original review")
+		}
+		checkDocumentedUpgrade(t, ordersDir, raw)
+		t.Chdir(ordersDir)
+		if err := os.Rename(overviewPath, "saved.md"); err != nil {
+			t.Fatal(err)
+		}
+		pinOnly, stderr := runCLIForDoc(t, exitOK, "check")
+		if stderr != "" {
+			t.Fatalf("unexpected pin-only stderr: %s", stderr)
+		}
+		assertTextMatchesDoc(t, "docs/guides/day-two.md", "$ sator check", pinOnly, ordersDir, false, repo)
+		if err := os.Rename("saved.md", overviewPath); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("Adopt a map in an existing module", func(t *testing.T) {
+		overview := extractFencedAfter(t, repo, "docs/guides/day-two.md", "~~~mermaid")
+		t.Setenv("PATH", "")
+		t.Chdir(t.TempDir())
+		help, stderr := runCLIForDoc(t, exitOK, "check", "--help")
+		if stderr != "" || !strings.Contains(help, "\n"+overview+"\n") {
+			t.Fatalf("check --help must include the Day-2 map verbatim: %s %s", help, stderr)
+		}
+		for path, content := range map[string]string{
+			"go.mod":              "module example.org/orders\n",
+			"cmd/orders/main.go":  "package main\nimport \"example.org/orders/internal/cli\"\nfunc main() { cli.Run() }\n",
+			"internal/cli/run.go": "package cli\nfunc Run() {}\n",
+			overviewPath:          overview,
+		} {
+			if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		args := []string{"check", "--only", "go.direct-import", "--json"}
+		report, original := checkJSON(t, exitOK, args...)
+		if len(report.Checks) != 1 || report.Checks[0].Checked != 1 {
+			t.Fatalf("expected one verified arrow: %+v", report)
+		}
+		reversed := strings.Replace(overview, "CMD --> CLI", "CLI --> CMD", 1)
+		if err := os.WriteFile(overviewPath, []byte(reversed), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		bad, _ := checkJSON(t, exitGeneric, args...)
+		findings := bad.Checks[0].Findings
+		if len(findings) != 1 || findings[0].From != "internal/cli" || findings[0].To != "cmd/orders" || findings[0].Line != 7 {
+			t.Fatalf("expected the reversed arrow to be reported: %+v", bad)
+		}
+		if err := os.WriteFile(overviewPath, []byte(overview), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, restored := checkJSON(t, exitOK, args...); restored != original {
+			t.Fatal("restoring the help example changed the original report")
+		}
+	})
+
 	t.Run("version JSON contract", func(t *testing.T) {
 		got, stderr := runCLIForDoc(t, exitOK, "version", "--json")
 		if stderr != "" {
@@ -417,4 +512,35 @@ func TestDocumentedWorkflow(t *testing.T) {
 		assertTextMatchesDoc(t, "README.md", "$ make lint", got, dir, false, repo)
 		assertTextMatchesDoc(t, "docs/README.md", "$ make lint", got, dir, false, repo)
 	})
+}
+
+func checkDocumentedUpgrade(t *testing.T, root, clean string) {
+	t.Helper()
+	name := filepath.Join(root, "go.mod")
+	original, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := spec.DefaultGoVersion
+	start := strings.LastIndexByte(pin, '.') + 1
+	patch, err := strconv.Atoi(pin[start:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	minimum := pin[:start] + strconv.Itoa(patch+1)
+	edited := bytes.Replace(original, []byte("go "+pin), []byte("go "+minimum), 1)
+	if err := os.WriteFile(name, edited, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	report, _ := checkJSON(t, exitGeneric, "check", root, "--json")
+	findings := report.Checks[1].Findings
+	if len(findings) != 1 || findings[0].Minimum != minimum || findings[0].Pinned != pin {
+		t.Fatalf("the guide's module upgrade no longer reveals a lower pin: %+v", report)
+	}
+	if err := os.WriteFile(name, original, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, restored := checkJSON(t, exitOK, "check", root, "--json"); restored != clean {
+		t.Fatal("restoring the go directive did not restore the original review")
+	}
 }
