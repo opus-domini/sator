@@ -48,7 +48,7 @@ func TestDiagramSelection(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			graph, problem := readDiagram([]byte(tc.page), false)
 			edges := graph.edges
-			if len(edges) > 0 || problem == nil || problem.Path != overview || problem.Code != tc.code || problem.Message == "" {
+			if len(edges) > 0 || problem == nil || problem.Path != "" || problem.Code != tc.code || problem.Message == "" {
 				t.Fatalf("want %s without claims, got %+v, %+v", tc.code, edges, problem)
 			}
 		})

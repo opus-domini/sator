@@ -21,8 +21,12 @@ const (
 	ToolchainID    = "go.toolchain"
 )
 
-// ErrUnknownCheck means the requested check cannot be run.
-var ErrUnknownCheck = errors.New("unknown check")
+// Selection errors are reported before opening the module.
+var (
+	ErrUnknownCheck   = errors.New("unknown check")
+	ErrImportConflict = errors.New("--page and --exact require the Go import check")
+	ErrInvalidPage    = errors.New("--page expects a module-relative .md path like docs/api.md (up to 128 ASCII bytes, letters, digits, _, -, . and /)")
+)
 
 // Only Clean represents a nonempty review without outstanding problems.
 const (
@@ -43,6 +47,7 @@ type Report struct {
 type Result struct {
 	ID       string    `json:"id"`
 	Status   string    `json:"status"`
+	Page     string    `json:"page,omitempty"`
 	Exact    []string  `json:"exact,omitempty"`
 	Checked  int       `json:"checked"`
 	Findings []Finding `json:"findings"`
@@ -102,15 +107,22 @@ func overallStatus(checks []Result) string {
 // Options selects the evidence required by a single review.
 type Options struct {
 	Only  string
+	Page  string
 	Exact []string
 }
 
 func (opts Options) selection() (string, error) {
-	if len(opts.Exact) > 0 {
+	if opts.Page != "" || len(opts.Exact) > 0 {
 		if opts.Only != "" && opts.Only != DirectImportID {
-			return "", ErrExactConflict
+			return "", ErrImportConflict
 		}
-		return DirectImportID, validatePackages(opts.Exact)
+		if err := validatePage(opts.Page); err != nil {
+			return "", err
+		}
+		if len(opts.Exact) > 0 {
+			return DirectImportID, validatePackages(opts.Exact)
+		}
+		return DirectImportID, nil
 	}
 	switch opts.Only {
 	case "", DirectImportID, ToolchainID:
@@ -135,7 +147,7 @@ func Run(ctx context.Context, dir string, opts Options) (Report, error) {
 	name := mod.Module.Mod.Path
 	var checks []Result
 	if only == "" || only == DirectImportID {
-		checks = append(checks, checkImports(ctx, root, name, opts.Exact))
+		checks = append(checks, checkImports(ctx, root, name, opts))
 	}
 	if only == "" || only == ToolchainID {
 		if err := ctx.Err(); err != nil {

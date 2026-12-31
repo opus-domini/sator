@@ -11,3 +11,4 @@ These records explain choices that constrain how Sator generates and verifies pr
 | 0005 | [Review explicit Go claims without taking ownership](0005-inspect-live-go-claims.md) | Accepted | 2026-12-31 | Extends [0001](0001-starter-ownership.md) |
 | 0006 | [Keep exact import coverage in the review command](0006-explicit-import-coverage.md) | Proposed | 2026-12-31 | Extends [0005](0005-inspect-live-go-claims.md) |
 | 0007 | [Reject a module path that overlaps a starter dependency](0007-classify-starter-imports.md) | Proposed | 2026-12-31 | Extends [0005](0005-inspect-live-go-claims.md) |
+| 0008 | [Check one Go import page at a time](0008-named-import-pages.md) | Proposed | 2026-12-31 | Extends [0005](0005-inspect-live-go-claims.md) |

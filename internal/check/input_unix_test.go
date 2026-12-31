@@ -18,7 +18,7 @@ func TestNeverOpenFIFO(t *testing.T) {
 		}
 		done := make(chan error, 1)
 		go func() {
-			_, err := Preview(t.Context(), root, []string{"a"}, false)
+			_, err := Preview(t.Context(), root, PreviewOptions{From: []string{"a"}})
 			done <- err
 		}()
 		select {
@@ -30,6 +30,7 @@ func TestNeverOpenFIFO(t *testing.T) {
 			t.Fatal("blocked on named pipe")
 		}
 	})
+	t.Run("page", func(t *testing.T) { checkFIFO(t, Options{Page: "selected.md"}, 1) })
 	t.Run("combined", func(t *testing.T) { checkFIFO(t, Options{}, 2) })
 	t.Run("selected", func(t *testing.T) { checkFIFO(t, Options{Exact: []string{"cmd/orders"}}, 1) })
 }
@@ -38,7 +39,11 @@ func checkFIFO(t *testing.T, opts Options, checks int) {
 	root := newModule(t)
 	write(t, root, overview, overviewWith(simple))
 	write(t, root, "cmd/orders/main.go", "package main\n")
-	if err := syscall.Mkfifo(filepath.Join(root, "cmd/orders/named.go"), 0o600); err != nil {
+	pipe := "cmd/orders/named.go"
+	if opts.Page != "" {
+		pipe = opts.Page
+	}
+	if err := syscall.Mkfifo(filepath.Join(root, pipe), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan struct{})
@@ -55,7 +60,7 @@ func checkFIFO(t *testing.T, opts Options, checks int) {
 		}
 		got := report.Checks[0]
 		if len(got.Findings) != 0 || len(got.Gaps) != 1 || got.Gaps[0].Code != "unreadable" {
-			t.Fatalf("expected one unreadable package without contradictions, got %+v", got)
+			t.Fatalf("expected one unreadable input without contradictions, got %+v", got)
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("reading a named pipe blocked the review")

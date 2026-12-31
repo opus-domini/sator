@@ -40,6 +40,8 @@ sator map ./orders --from internal/api
 sator map ./orders --from internal/api --json
 ```
 
+Already have a summary? [Keep a separate detail page](https://opus-domini.github.io/sator/#/guides/day-two?id=keep-a-separate-detail-page) with `sator map ./orders --from internal/api --page docs/architecture/api.md`. Check each page with its own command.
+
 ## Why
 
 An LLM can scaffold a repository in ten seconds. What breaks on commit one is the structure.

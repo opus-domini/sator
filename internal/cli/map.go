@@ -13,7 +13,7 @@ import (
 )
 
 func newMapCmd() *cobra.Command {
-	var from, languages []string
+	var from, languages, pages []string
 	cmd := &cobra.Command{
 		Use:   "map [dir] --from <package>",
 		Short: "Preview a Go import diagram for selected packages",
@@ -21,10 +21,12 @@ func newMapCmd() *cobra.Command {
 			"Name each source relative to the module root. Use . for a root package.\n" +
 			"Inspect the proposed arrows before copying the block and its legend.\n" +
 			"The printed sator check command verifies these sources, including leaves.\n" +
+			"Use --page to name another Markdown page in the printed command.\n" +
 			"Use --json to see where each import first appears in the source.\n" +
 			"Inspection is offline and reads no existing diagram. No files are changed.",
 		Example: "  sator map ./orders --from internal/api\n" +
 			"  sator map --from cmd/orders --from internal/cli --lang pt-BR\n" +
+			"  sator map --from internal/api --page docs/architecture/api.md\n" +
 			"  sator map --from . --json",
 		Args: atMostOneArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -47,7 +49,15 @@ func newMapCmd() *cobra.Command {
 			if len(from) == 0 {
 				return fmt.Errorf("%w: name at least one source with --from", sator.ErrUsage)
 			}
-			preview, err := check.Preview(cmd.Context(), dir, from, lang != "en")
+			page, err := selectedPage(pages)
+			if err != nil {
+				return err
+			}
+			opts := check.PreviewOptions{From: from, Page: page, Portuguese: lang != "en"}
+			preview, err := check.Preview(cmd.Context(), dir, opts)
+			if errors.Is(err, check.ErrInvalidPage) {
+				return fmt.Errorf("%w: %w", sator.ErrUsage, err)
+			}
 			if errors.Is(err, check.ErrInvalidPackages) {
 				return fmt.Errorf("%w: --from: %w", sator.ErrUsage, err)
 			}
@@ -61,6 +71,7 @@ func newMapCmd() *cobra.Command {
 			return err
 		},
 	}
+	addPageFlag(cmd, &pages, "Name a module-relative .md `path` in the review command")
 	cmd.Flags().StringArrayVar(&from, "from", nil, "Source package relative to the module root (required, repeatable)")
 	cmd.Flags().Func("lang", "Diagram `language` (en, pt or pt-BR, default en)", func(value string) error {
 		languages = append(languages, value)

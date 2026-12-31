@@ -46,12 +46,12 @@ import (
 			{From: "cmd/a", To: "other/lib", Path: "cmd/a/a_windows.go", Line: 8},
 		}
 		for _, pt := range []bool{false, true} {
-			got, err := Preview(t.Context(), root, from, pt)
+			got, err := Preview(t.Context(), root, PreviewOptions{From: from, Portuguese: pt})
 			if err != nil || got.Module != "example.org/orders" || !slices.Equal(got.Imports, want) ||
 				!slices.Equal(got.From, []string{".", "cmd/a", "leaf"}) || from[0] != "leaf" {
 				t.Fatalf("unexpected scope or evidence: %+v, %v", got, err)
 			}
-			again, err := Preview(t.Context(), root, got.From, pt)
+			again, err := Preview(t.Context(), root, PreviewOptions{From: got.From, Portuguese: pt})
 			if err != nil || !reflect.DeepEqual(again, got) {
 				t.Fatalf("order affected the preview: %+v, %v", again, err)
 			}
@@ -69,7 +69,7 @@ import (
 	t.Run("leaf", func(t *testing.T) {
 		root := newModule(t)
 		write(t, root, "version.go", "package lib\n")
-		m, err := Preview(t.Context(), root, []string{"."}, false)
+		m, err := Preview(t.Context(), root, PreviewOptions{From: []string{"."}})
 		if err != nil || m.Imports == nil || len(m.Imports) != 0 || strings.Contains(m.Markdown, "-->") ||
 			!strings.Contains(m.Markdown, "flowchart TB\n") {
 			t.Fatalf("invented imports: %+v, %v", m, err)
@@ -103,12 +103,12 @@ func TestImportMapLayout(t *testing.T) {
 		}
 		for _, pt := range []bool{false, true} {
 			write(t, root, "a/a.go", a)
-			got, err := Preview(t.Context(), root, from, pt)
+			got, err := Preview(t.Context(), root, PreviewOptions{From: from, Portuguese: pt})
 			if err != nil || !strings.Contains(got.Markdown, "flowchart "+direction+"\n") ||
 				len(got.Imports) != arrows || !strings.Contains(got.Markdown, "  P1 --> P2\n  P1 --> P3\n") {
 				t.Fatalf("want %s with %d arrows, got %+v, %v", direction, arrows, got, err)
 			}
-			again, err := Preview(t.Context(), root, []string{"a", "b"}, pt)
+			again, err := Preview(t.Context(), root, PreviewOptions{From: []string{"a", "b"}, Portuguese: pt})
 			if err != nil || !reflect.DeepEqual(again, got) {
 				t.Fatalf("unstable %s preview: %+v, %v", direction, again, err)
 			}
@@ -145,18 +145,18 @@ func testPreviewFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, bad := range []string{"b", "c", "nested/lib", "missing", "link", "badpath", "large"} {
-		got, err := Preview(t.Context(), root, []string{"a", bad}, false)
+		got, err := Preview(t.Context(), root, PreviewOptions{From: []string{"a", bad}})
 		if err == nil || !strings.Contains(err.Error(), "\""+strings.Split(bad, "/")[0]) || !reflect.DeepEqual(got, ImportMap{}) {
 			t.Errorf("wanted just an error for %q, got %+v, %v", bad, got, err)
 		}
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := Preview(ctx, root, []string{"a"}, false); !errors.Is(err, context.Canceled) {
+	if _, err := Preview(ctx, root, PreviewOptions{From: []string{"a"}}); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	for _, dirs := range [][]string{nil, {"a", "a"}, {"./a"}, {".."}, {"a/../b"}, {strings.Repeat("a", 129)}} {
-		if _, err := Preview(t.Context(), root, dirs, false); !errors.Is(err, ErrInvalidPackages) {
+		if _, err := Preview(t.Context(), root, PreviewOptions{From: dirs}); !errors.Is(err, ErrInvalidPackages) {
 			t.Fatal(dirs, err)
 		}
 	}
@@ -177,7 +177,7 @@ func testPreviewSize(t *testing.T) {
 		}
 		write(t, root, dir+"/p.go", body)
 	}
-	m, err := Preview(t.Context(), root, from, true)
+	m, err := Preview(t.Context(), root, PreviewOptions{From: from, Portuguese: true})
 	if err != nil || len(m.Imports) != maxClaims {
 		t.Fatalf("at limit: %v, %d", err, len(m.Imports))
 	}
@@ -190,12 +190,12 @@ func testPreviewSize(t *testing.T) {
 		t.Fatal(r.Checked)
 	}
 	write(t, root, from[0]+"/extra.go", "package p\nimport \"example.org/orders/"+pathFor(maxNodes-1)+"\"\n")
-	if m, err = Preview(t.Context(), root, from, false); !errors.Is(err, errMapSize) || m.Markdown != "" {
+	if m, err = Preview(t.Context(), root, PreviewOptions{From: from}); !errors.Is(err, errMapSize) || m.Markdown != "" {
 		t.Fatalf("extra arrow: %v", err)
 	}
 	write(t, root, from[0]+"/extra.go", "package p\n")
 	write(t, root, "one/leaf.go", "package one")
-	if m, err = Preview(t.Context(), root, append(from, "one"), false); !errors.Is(err, errMapSize) || m.Markdown != "" {
+	if m, err = Preview(t.Context(), root, PreviewOptions{From: append(from, "one")}); !errors.Is(err, errMapSize) || m.Markdown != "" {
 		t.Fatalf("extra node: %v", err)
 	}
 }

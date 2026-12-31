@@ -39,11 +39,12 @@ sator map ./orders --from internal/api --from internal/health
 sator map --from . --lang pt-BR
 ```
 
-Run in a Go module or pass its root. The command reads the root `go.mod` and selected sources offline. It prints a proposal for `docs/architecture/overview.md`. It never examines that page or `mise.toml`, writes files, resolves targets or recursively scans packages. Review the proposal before adopting it. [Try the complete workflow](../guides/day-two.md#preview-your-first-map).
+Run in a Go module or pass its root. The command reads the root `go.mod` and selected sources offline. By default it prints a proposal for `docs/architecture/overview.md`. It never examines that page or `mise.toml`, writes files, resolves targets or recursively scans packages. Review the proposal before adopting it. [Try the complete workflow](../guides/day-two.md#preview-your-first-map).
 
 | Flag | Meaning |
 |---|---|
 | `--from <package>` | Required at least once. Use the [same package paths as `--exact`](#require-all-imports-from-a-package), including `.` for the root. |
+| `--page <path>` | Name a [separate import page](#select-an-import-page) in the printed command and JSON. The preview never opens or writes the destination. |
 | `--lang <language>` | Pass at most once. Use English (`en`, the default) or Portuguese (`pt` or `pt-BR`) for the diagram and instructions. The environment variables for generation have no effect. |
 | `--json` | Return the Markdown together with the module, sources and ordered import evidence. |
 
@@ -126,9 +127,27 @@ sator check --only go.toolchain ./orders --json
 
 Use `--only` once with one exact ID. Only the selected check runs and appears in `checks`. A missing diagram therefore gives exit 1 for `--only go.direct-import`, regardless of the pin. A malformed overview cannot affect `--only go.toolchain`. Both require a valid root `go.mod`. An empty, unknown or repeated selection gives a usage error and exit 64 before any file is read. See [the focused example](../guides/day-two.md#require-architecture-evidence).
 
+### Select an import page
+
+```bash
+sator map ./orders --from internal/api --page docs/architecture/api.md
+```
+
+Review the proposal and copy it to `orders/docs/architecture/api.md`. From the same parent directory, check the new page. The page path is always relative to the module root.
+
+```bash
+sator check ./orders --page docs/architecture/api.md --exact internal/api
+```
+
+`--page` selects only `go.direct-import` and requires evidence from that page. You can add `--only go.direct-import` or omit `--exact` for an ordinary arrow check. Combining `--page` with `--only go.toolchain` is a usage error. Without `--page`, the import check reads `docs/architecture/overview.md`. The checker never searches for other maps.
+
+Pass a single module-relative file ending in lowercase `.md`. Use the [package path alphabet](#require-all-imports-from-a-package) and length limit, including the suffix. For example, `API.md` and `docs/design/api-v2.md` work. Empty or repeated values, spaces, hidden segments, absolute paths, backslashes, `./` and `../` give exit 64. Both commands check the spelling before opening a module.
+
+When selected, `page` appears in the preview JSON and in the import entry in `checks`, including on success. Only `check` reads the page. A missing page or absent diagram gives `no_coverage` and exit 1. An ambiguous diagram or unsafe read gives `incomplete`. Diagram findings point to the selected file. Undocumented imports point to Go source. [Keep the overview and detail in sync](../guides/day-two.md#keep-a-separate-detail-page).
+
 ### Go direct imports
 
-`go.direct-import` reads a single top-level Mermaid `flowchart TB` or `flowchart LR` in `docs/architecture/overview.md` titled `Go imports` or `Dependências em Go`. Keep one unambiguous legend immediately after the fence. The starter legend identifies `cmd/<name>`, the `internal/` directory and the meaning of solid arrows. Short labels such as `storage/sqlite` resolve under `internal/`. If a node uses the label `pkg`, even an unused node, the legend must start by naming its public package. Sator never infers that directory.
+`go.direct-import` reads a single top-level Mermaid `flowchart TB` or `flowchart LR` titled `Go imports` or `Dependências em Go`. Keep one unambiguous legend immediately after the fence. The starter legend identifies `cmd/<name>`, the `internal/` directory and the meaning of solid arrows. Short labels such as `storage/sqlite` resolve under `internal/`. If a node uses the label `pkg`, even an unused node, the legend must start by naming its public package. Sator never infers that directory.
 
 For a custom layout, use full module-relative labels for **every** node, including `.` for a package in the root. For example, `CLI("internal/cli")` and `LIB("pkg")` now mean those literal directories. Pair the English title with the first legend below or the Portuguese title with the second. Keep only the matching sentence pair.
 
@@ -166,7 +185,7 @@ A missing or unsupported minimum, missing file or non-exact pin gives no coverag
 
 ### Read limits
 
-The reader rejects symlinks below the chosen root and nonregular file inputs. A non-test Go filename must be valid UTF-8 so JSON can identify the exact file. Rename an invalid file before reviewing that package. It reads up to 2 MiB per file, 32 MiB of Go source and 10,000 directory entries across the referenced source packages. The diagram supports up to 256 nodes and 512 direct claims. Inputs beyond these limits require manual review.
+The reader rejects symlinks below the chosen root and nonregular file inputs. Both the default overview and any selected page must be outside nested Go modules. A non-test Go filename must be valid UTF-8 so JSON can identify the exact file. Rename an invalid file before reviewing that package. It reads up to 2 MiB per file, 32 MiB of Go source and 10,000 directory entries across the referenced source packages. The diagram supports up to 256 nodes and 512 direct claims. Inputs beyond these limits require manual review.
 
 ## sator new
 

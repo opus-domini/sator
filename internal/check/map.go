@@ -11,6 +11,7 @@ import (
 // ImportMap is a proposal for a team to review before copying the Markdown.
 type ImportMap struct {
 	Module   string   `json:"module"`
+	Page     string   `json:"page,omitempty"`
 	From     []string `json:"from"`
 	Imports  []Import `json:"imports"`
 	Markdown string   `json:"markdown"`
@@ -26,10 +27,20 @@ type Import struct {
 
 var errMapSize = fmt.Errorf("map exceeds %d packages or %d arrows: select fewer sources", maxNodes, maxClaims)
 
+// PreviewOptions names the sources and the destination printed for review.
+type PreviewOptions struct {
+	From       []string
+	Page       string
+	Portuguese bool
+}
+
 // Preview reads only the chosen sources. Never return a partial drawing:
 // a missing edge could turn an unreadable package into an apparent leaf.
-func Preview(ctx context.Context, dir string, from []string, portuguese bool) (ImportMap, error) {
-	if err := validatePackages(from); err != nil {
+func Preview(ctx context.Context, dir string, opts PreviewOptions) (ImportMap, error) {
+	if err := validatePage(opts.Page); err != nil {
+		return ImportMap{}, err
+	}
+	if err := validatePackages(opts.From); err != nil {
 		return ImportMap{}, err
 	}
 	root, mod, err := openModule(ctx, dir)
@@ -38,7 +49,7 @@ func Preview(ctx context.Context, dir string, from []string, portuguese bool) (I
 	}
 	defer func() { _ = root.Close() }()
 
-	m := ImportMap{Module: mod.Module.Mod.Path, From: slices.Clone(from), Imports: []Import{}}
+	m := ImportMap{Module: mod.Module.Mod.Path, Page: opts.Page, From: slices.Clone(opts.From), Imports: []Import{}}
 	slices.Sort(m.From)
 	budget := newReadBudget()
 	for _, name := range m.From {
@@ -53,7 +64,7 @@ func Preview(ctx context.Context, dir string, from []string, portuguese bool) (I
 			return ImportMap{}, err
 		}
 	}
-	m.Markdown, err = m.render(portuguese)
+	m.Markdown, err = m.render(opts.Portuguese)
 	if err != nil {
 		return ImportMap{}, err
 	}
@@ -123,6 +134,9 @@ func (m ImportMap) render(portuguese bool) (string, error) {
 	b.WriteString("  classDef entry fill:#123650,stroke:#58bff2,color:#f8fafc,stroke-width:1.5px\n")
 	b.WriteString("  classDef core fill:#10433f,stroke:#3dd9ae,color:#f8fafc,stroke-width:1.5px\n")
 	fmt.Fprintf(&b, "```\n\n%s\n\n%s `sator check", legend, instruction)
+	if m.Page != "" {
+		fmt.Fprintf(&b, " --page %s", m.Page)
+	}
 	for _, dir := range m.From {
 		fmt.Fprintf(&b, " --exact %s", dir)
 	}

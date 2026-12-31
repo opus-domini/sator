@@ -1,6 +1,7 @@
 package check
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -24,23 +25,58 @@ const (
 	maxEntries     = 10000
 )
 
-func checkImports(ctx context.Context, root *os.Root, module string, exact []string) Result {
-	result := newResult(DirectImportID)
-	result.Exact = slices.Clone(exact)
-	slices.Sort(result.Exact)
-	data, err := safefs.ReadRegularNoSymlink(root, overview, maxFileBytes)
+// A preview prints this path unquoted in a shell command. Accept only the
+// same portable spelling as a package selector, with a Markdown suffix.
+func validatePage(page string) error {
+	if page != "" && (!strings.HasSuffix(page, ".md") || !validPackage(page)) {
+		return ErrInvalidPage
+	}
+	return nil
+}
+
+func readImportPage(root *os.Root, page string, exact bool) (importGraph, *Gap) {
+	if err := safefs.RejectAncestorSymlinks(root, page); err != nil {
+		gap := readGap(page, err)
+		return importGraph{}, &gap
+	}
+	if gap := nestedModule(root, path.Dir(page)); gap != nil {
+		return importGraph{}, gap
+	}
+	data, err := safefs.ReadRegularNoSymlink(root, page, maxFileBytes)
 	if errors.Is(err, fs.ErrNotExist) {
-		return result.withGap(NoCoverage, Gap{Code: "no_overview", Path: overview, Message: "No architecture overview to check."})
+		if page == overview {
+			return importGraph{}, &Gap{Code: "no_overview", Path: page, Message: "No architecture overview to check."}
+		}
+		return importGraph{}, &Gap{Code: "no_page", Path: page, Message: "No import page at the selected path."}
 	}
 	if err != nil {
-		return result.withGap(Incomplete, readGap(overview, err))
+		gap := readGap(page, err)
+		return importGraph{}, &gap
 	}
-	graph, gap := readDiagram(data, len(exact) != 0)
+	graph, gap := readDiagram(data, exact)
 	if gap != nil {
-		if gap.Code == "no_diagram" {
+		gap.Path = page
+	}
+	for i := range graph.gaps {
+		graph.gaps[i].Path = page
+	}
+	return graph, gap
+}
+
+func checkImports(ctx context.Context, root *os.Root, module string, opts Options) Result {
+	result := newResult(DirectImportID)
+	result.Page = opts.Page
+	result.Exact = slices.Clone(opts.Exact)
+	slices.Sort(result.Exact)
+	page := cmp.Or(opts.Page, overview)
+	graph, gap := readImportPage(root, page, len(opts.Exact) != 0)
+	if gap != nil {
+		switch gap.Code {
+		case "no_overview", "no_page", "no_diagram":
 			return result.withGap(NoCoverage, *gap)
+		default:
+			return result.withGap(Incomplete, *gap)
 		}
-		return result.withGap(Incomplete, *gap)
 	}
 
 	result.Gaps = append(result.Gaps, graph.gaps...)
@@ -68,13 +104,13 @@ func checkImports(ctx context.Context, root *os.Root, module string, exact []str
 		result.Checked++
 		if _, ok := src.imports[edge.to]; !ok {
 			result.Findings = append(result.Findings, Finding{
-				Path: overview, Line: edge.line, From: edge.from, To: edge.to,
+				Path: page, Line: edge.line, From: edge.from, To: edge.to,
 				Message: fmt.Sprintf("No direct import of %s in %s (%d non-test Go %s checked).", packageLabel(edge.to), packageLabel(edge.from), src.files, fileNoun(src.files)),
 				Hint:    "Remove or correct the solid arrow if the dependency changed. Test imports do not count.",
 			})
 		}
 	}
-	result.checkExact(graph, read)
+	result.checkExact(page, graph, read)
 	switch {
 	case len(result.Gaps) != 0:
 		result.Status = Incomplete
@@ -118,7 +154,10 @@ type source struct {
 }
 
 func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, module string) (*source, *Gap) {
-	if gap := checkModuleBoundary(root, dir); gap != nil {
+	if err := safefs.RejectAncestorSymlinks(root, dir+"/go.mod"); err != nil {
+		return nil, &Gap{Code: "unsafe_package", Path: dir, Message: "Cannot safely open this package directory."}
+	}
+	if gap := nestedModule(root, dir); gap != nil {
 		return nil, gap
 	}
 	entries, gap := b.list(root, dir)
@@ -193,18 +232,16 @@ func (s *source) collect(data []byte, name, module string) bool {
 	return true
 }
 
-func checkModuleBoundary(root *os.Root, dir string) *Gap {
-	if err := safefs.RejectAncestorSymlinks(root, dir+"/go.mod"); err != nil {
-		return &Gap{Code: "unsafe_package", Path: dir, Message: "Cannot safely open this package directory."}
-	}
+// Call after rejecting symlinks in dir and its ancestors.
+func nestedModule(root *os.Root, dir string) *Gap {
 	for p := dir; p != "."; p = path.Dir(p) {
 		name := p + "/go.mod"
 		_, err := root.Lstat(filepath.FromSlash(name))
 		if err == nil {
-			return &Gap{Code: "nested_module", Path: name, Message: "This source belongs to a nested module. Check its root separately."}
+			return &Gap{Code: "nested_module", Path: name, Message: "This path belongs to a nested module. Check its root separately."}
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
-			return &Gap{Code: "unknown_module", Path: name, Message: "Cannot determine the package's module."}
+			return &Gap{Code: "unknown_module", Path: name, Message: "Cannot determine the module for this path."}
 		}
 	}
 	return nil

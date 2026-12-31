@@ -97,6 +97,27 @@ When the selected sources import at least six distinct packages outside the sele
 
 For a summary, keep only the arrows you care about and run `sator check --only go.direct-import`. Keep at least one arrow in a summary. For a package with no module imports, keep its node and `--exact` command together. Use `--lang pt-BR` for a Portuguese block. See [the map reference](../reference/cli.md#sator-map) for limits.
 
+### Keep a separate detail page
+
+A growing overview can be a good summary even when it leaves out some dependencies. To watch the API closely, keep its complete imports on a separate page. Try this in the `orders` scratch module from the beginning of this guide.
+
+```bash
+sator map --from internal/api --page docs/architecture/api.md
+```
+
+The command prints a proposal. Review the arrows and copy the block, legend and command into `docs/architecture/api.md` under a heading such as `# API imports`. Keep the overview intact. Add `- [API imports](/architecture/api.md)` under Architecture in `docs/_sidebar.md`, indented like the overview link. Run `faber docs check` to verify navigation in the generated project.
+
+Save both checks with your review steps and run them from the module root.
+
+```bash
+sator check --only go.direct-import
+sator check --page docs/architecture/api.md --exact internal/api
+```
+
+The first command checks the five arrows in the original overview. The second checks the two arrows on the new page and the API's complete set of direct imports. If the API starts importing a third module package, the summary can still pass. The second command points to the new import. Decide whether to keep that dependency before editing the diagram.
+
+Each command covers one page. A missing detail page fails its own check, even with a clean overview. If two maps share an arrow, a refactor may require editing both. Stick to one map while it remains readable. See [page selection](../reference/cli.md#select-an-import-page) for path restrictions.
+
 ### Adopt a map in an existing module
 
 To start by hand, pick a dependency you expect to keep after a refactor. Suppose `cmd/orders/main.go` imports `example.org/orders/internal/cli` in the module `example.org/orders`. Copy the entire block below into `docs/architecture/overview.md`, including the legend after the diagram. Keep any other sections of your page. The same block is available offline in `sator check --help`.

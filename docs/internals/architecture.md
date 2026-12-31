@@ -68,6 +68,9 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | A starter's printed exact command covers every non-test source, and a dashed wiring line cannot hide a missing adapter arrow | `TestCheckGeneratedProjects` and `TestStarterAdapterArrow` (`internal/cli`) |
 | The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |
 | Previewed sources and physical import locations agree with a subsequent exact review | `TestImportMap` (`internal/check`) |
+| Larger maps change direction without changing import evidence | `TestImportMapLayout` (`internal/check`) |
+| A named import page has independent evidence, locations and module boundaries | `TestImportPage` and `TestPageBoundaries` (`internal/check`) |
+| Both commands carry the selected page and reject repeated or unsafe arguments | `TestPageCommand` and `TestPageSelection` (`internal/cli`) |
 | An exact selection catches undocumented direct dependencies even for a previously isolated package | `TestExactImports` (`internal/check`) |
 | The CLI can verify a copied preview offline and report omitted imports | `TestMapCommand` and `TestCheckExact` (`internal/cli`) |
 | A test-only import cannot support a production claim and gaps preserve independent findings | `TestStaleImports` and `TestIndependentEvidence` (`internal/check`) |

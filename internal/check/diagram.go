@@ -33,8 +33,9 @@ type diagram struct {
 	public, command string
 }
 
+// The reader attaches the page path to each parser diagnostic.
 func diagramGap(code string, line int, message string) *Gap {
-	return &Gap{Code: code, Path: overview, Line: line, Message: message}
+	return &Gap{Code: code, Line: line, Message: message}
 }
 
 // Keep the command and arrow semantics explicit. Only diagrams that use
@@ -61,7 +62,7 @@ type importGraph struct {
 
 func readDiagram(data []byte, exact bool) (importGraph, *Gap) {
 	if !utf8.Valid(data) {
-		return importGraph{}, diagramGap("invalid_document", 0, "The architecture overview is not valid UTF-8.")
+		return importGraph{}, diagramGap("invalid_document", 0, "The import page is not valid UTF-8.")
 	}
 	doc := markdown.Parse(data)
 	var selected diagram
@@ -87,7 +88,7 @@ func readDiagram(data []byte, exact bool) (importGraph, *Gap) {
 		selected = diagram{lines: lines, start: start, public: pkg, command: cmd}
 	}
 	if selected.lines == nil {
-		return importGraph{}, diagramGap("no_diagram", 0, "No supported Go imports diagram in the overview.")
+		return importGraph{}, diagramGap("no_diagram", 0, "No supported Go imports diagram on this page.")
 	}
 	return selected.claims(exact)
 }

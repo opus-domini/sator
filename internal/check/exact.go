@@ -12,7 +12,6 @@ import (
 
 // Selectors are module-relative directories, never paths to normalize.
 var (
-	ErrExactConflict   = errors.New("--exact requires the Go import check")
 	ErrInvalidPackages = errors.New("use up to 256 distinct module-relative package paths or . for the root")
 	packagePath        = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$`)
 )
@@ -47,12 +46,12 @@ func (g importGraph) declaredOnce(dir string) bool {
 
 // Check each set independently. An empty, readable leaf is one promise.
 // A missing node or unreadable source cannot prove any such promise.
-func (r *Result) checkExact(g importGraph, read func(string) *source) {
+func (r *Result) checkExact(page string, g importGraph, read func(string) *source) {
 	remaining := maxClaims
 	for _, dir := range r.Exact {
 		if !g.declaredOnce(dir) {
 			r.Gaps = append(r.Gaps, Gap{
-				Code: "exact_node", Path: overview,
+				Code: "exact_node", Path: page,
 				Message: fmt.Sprintf("Declare exactly one node for %s.", packageLabel(dir)),
 			})
 			continue
