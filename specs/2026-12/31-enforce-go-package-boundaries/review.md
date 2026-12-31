@@ -10,22 +10,27 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**The native gate accepts forbidden imports in compiled files marked as generated**
+**The native gate now rejects forbidden imports in ordinary and generated Go files**
 
-- **Verdict** blocked · [EVAL-001](#eval-001)
-- **Reviewed** 2026-12-31 on 325de40
-- **Limit** I tested Linux amd64 with the pinned toolchain and the active build configuration. I did not run other platforms or tool versions.
+- **Verdict** approved · [EVAL-002](#eval-002)
+- **Reviewed** 2026-12-31 on 42c42c5
+- **Limit** I tested Linux amd64 with the pinned tools, the default build and one custom build tag. I did not run other platforms or every supported build configuration.
 
 ### Findings
 
-- [ ] [REV-001](#rev-001) (blocker): Files marked as generated escape the package rules
+- [ ] [REV-002](#rev-002) (minor): Fixture write errors are reported through the parent test
+- [x] [REV-001](#rev-001) (blocker): Files marked as generated escape the package rules · resolved in [EVAL-002](#eval-002)
 
 ### Criteria
 
-- **Failed** AC-01 ([REV-001](#rev-001)): Ordinary diagnostics accepted `internal/client` and rejected `internal/cli` and its child. The same child passed native CI in `internal/health/child_gen.go` with the generated header.
-- **Failed** AC-02 ([REV-001](#rev-001)): The ordinary imports behaved as expected for all four module names. A marked production file could expose Cobra and a marked external test could import `internal/health`.
-- **Failed** AC-04 ([REV-001](#rev-001)): The English and Portuguese overviews describe production checks, test scope and the dotless prefix limit. Offline native CI accepted production Cobra under the generated header without either generator on PATH. The guides do not qualify that guarantee.
-- **Passed** AC-03
+- **Passed** AC-01–AC-04
+
+### History
+
+| Evaluation | Reviewed | Verdict | Open |
+| --- | --- | --- | ---: |
+| [EVAL-002](#eval-002) The native gate now rejects forbidden imports in ordinary and generated Go files | 2026-12-31 on 42c42c5 | approved | 1 |
+| [EVAL-001](#eval-001) The native gate accepts forbidden imports in compiled files marked as generated | 2026-12-31 on 325de40 | blocked | 1 |
 
 ## 2. Evaluations
 
@@ -64,3 +69,41 @@ A fresh CLI accepted `pkg/demo/version_gen.go` with the standard `// Code genera
 I compared `b75b4bb..325de40` and the clean working tree to the approved records and [EV-001](execution.md#ev-001). In a detached worktree, `make ci-full` passed with 88.8% coverage. `make test-portal`, `git diff --check`, ShellCheck and the non-empty golden, storage and overview tests passed. I checked the three edited guides and two localized overviews in a browser.
 
 With `GOPROXY=off` and no Sator or Faber on PATH, four CLI projects and four storage profiles passed their legal controls. I checked 56 CLI diagnostics, 25 storage-profile diagnostics and 13 more exact or descendant imports by file, dependency and rule. I removed the duplicate diagnostic cap for repeated messages. I confirmed the documented `netbox/shared` limitation. The generated-header controls were separate, one change at a time.
+
+### EVAL-002
+
+**The native gate now rejects forbidden imports in ordinary and generated Go files**
+
+- **Verdict** approved
+- **Reviewed** 2026-12-31 on 42c42c5
+- **Limit** I tested Linux amd64 with the pinned tools, the default build and one custom build tag. I did not run other platforms or every supported build configuration.
+
+<!-- faber:reviewed content sha256:e7780f8b4ef729cb19822cd060b4cb6a144798f42857d3cd67a2e6120a1d34cc after EV-003 -->
+
+#### Findings
+
+- **Resolved** [REV-001](#rev-001): I replayed the four failures from [EVAL-001](#eval-001) separately on the repair in [EV-003](execution.md#ev-003). Production Cobra, a private import in a public test and the HTTP and CLI children in health all failed native CI by their expected rules. Removing only `generated: disable` made each pass. Restoring it rejected all four. In a separate copy, removing that setting also failed both generated-file golden subtests while the ordinary subtests passed.
+
+##### REV-002
+
+**Fixture write errors are reported through the parent test**
+
+- **Severity** minor
+- **Where** `internal/scaffold/golden_test.go:168,229`
+
+`writeSource` closes over the parent test, including when called from `checkDenied` in a subtest. I forced a write failure by creating a directory at the first probe path in an isolated copy. Go reported that the subtest may have called `FailNow` on its parent and skipped the generated-file sibling. The suite still failed as required.
+
+- **Fix** Pass the current `*testing.T` into `writeSource` so each fixture error belongs to the subtest that wrote it.
+
+#### Criteria
+
+- **Passed** AC-01: Health accepted the client and rejected the CLI and its child in ordinary and marked files. The HTTP, Cobra, SQL and driver controls named the expected rules across all four storage engines.
+- **Passed** AC-02: The four module names accepted `fmt`, `runtime/debug` and the external metadata test. All prohibited dependencies were rejected by file, import and rule, including private imports in marked public tests and subpackage tests.
+- **Passed** AC-03: The restored example passed the expiration, JSON, import map and flags controls. In separate runs of the lesson, a bare prefix rejected the client and deleting the child entry caused a missing CLI diagnostic while HTTP remained blocked.
+- **Passed** AC-04: Eight offline projects passed native CI with neither generator on PATH. The active build rejected marked Cobra imports. The same import behind an inactive tag passed until the tag was enabled. The rendered English and Portuguese guidance matches the generated-file setting and its wider effect. I verified that `errcheck` also reports a discarded `Sync` error in a marked file, and returning the error restored a clean build.
+
+#### Checks
+
+I compared `325de40..42c42c5`, the approved records and [EV-003](execution.md#ev-003). In a detached worktree, `make ci-full` passed with 88.8% coverage, as did `make test-portal`, ShellCheck, `git diff --check` and seven focused non-empty suites. I inspected the three Go and feature guides and two generated overviews in a browser.
+
+With `GOPROXY=off`, four CLI projects and four storage profiles compiled, tested and rejected 216 deliberate import violations in total. I reran native lint after removing them. The documented `netbox/shared` prefix limitation remains reproducible.
