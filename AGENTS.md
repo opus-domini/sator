@@ -44,10 +44,11 @@ Always use `Makefile` targets so local checks match CI identically:
 - `make docs-check`: run `TestDocsSidebar`, `TestDocsReferences`, `TestDocumentedWorkflow` and `TestDocsNameNoPinnedVersion` via `scripts/go-test-nonempty.sh`.
 - `make self-check`: verify Faber, documentation navigation and the complete direct imports of the eight packages in the binary with `bin/sator check --exact`. When adding or moving a production package, update both this target and `docs/architecture/overview.md`.
 - `make test-install`: test source/release installer modes, completions and tampered checksum rejection in a temp dir.
+- `make test-pr-review`: verify advisory import summaries on disposable merge commits with Git and `jq`.
 - `make test-generated`: exercise freshly generated Go, embedded web and standalone TypeScript starters (including `env -i` isolation, `faber adr check 0001`, `faber docs init`, `faber docs check` and negative controls).
 - `make example` / `make test-example`: build or mutation-test the `examples/flag-service/` (Go) and `examples/pulse-service/` (TypeScript) lessons.
 - `make ci-fast`: fast Pull Request gate (`tidy-check`, `fmt-check`, `vet`, `lint`, `test-coverage`, `docs-check`, `build`, `self-check`).
-- `make ci-full`: mainline gate (`ci-fast`, `test-install`, `test-generated`, `test-example`, `vuln`).
+- `make ci-full`: mainline gate (`ci-fast`, `test-install`, `test-pr-review`, `test-generated`, `test-example`, `vuln`).
 - `make release-check` / `make release-snapshot`: validate `.goreleaser.yaml` or build unsigned local archives/SBOMs in `dist/`.
 - `make clean`: remove `bin/`, `dist/`, `.work/tmp/` and stray root test/coverage files (preserving `.work/refs/` and `.work/notes/`).
 

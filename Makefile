@@ -74,6 +74,10 @@ test-portal: check-agent-browser ## Check diagrams, ADRs and comparisons in a br
 test-generated: build ## Run first-build gates for Go, embedded web and standalone TypeScript starters
 	./scripts/test-generated.sh "$(BIN)"
 
+.PHONY: test-pr-review
+test-pr-review: build ## Test the advisory import summary on local merge commits (requires jq)
+	./scripts/test-pr-review.sh "$(abspath $(BIN))"
+
 .PHONY: example
 example: build ## Build and keep a working flag-service under .work/tmp
 	./examples/flag-service/run.sh "$(abspath $(BIN))" keep
@@ -193,7 +197,7 @@ vuln: check-go check-govulncheck ## Run vulnerability scanner
 ci-fast: tidy-check fmt-check vet lint test-coverage docs-check build self-check ## Fast CI gate for pull requests
 
 .PHONY: ci-full
-ci-full: ci-fast test-install test-generated test-example vuln ## Full CI gate for mainline
+ci-full: ci-fast test-install test-pr-review test-generated test-example vuln ## Full CI gate for mainline
 
 .PHONY: ci
 ci: ci-full ## Alias for ci-full

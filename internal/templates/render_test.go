@@ -464,6 +464,39 @@ func TestRenderProjectGitignoreSQLiteFiles(t *testing.T) {
 	}
 }
 
+func TestStatusContractGuidance(t *testing.T) {
+	const command = "scripts/go-test-nonempty.sh TestServerHealthEndpoints -count=1 -run '^TestServerHealthEndpoints$' ./internal/api"
+	for _, tc := range []struct {
+		lang, apiText, webText string
+	}{
+		{"en", "HTTP contract test", "The UI tests"},
+		{"pt-BR", "teste de contrato HTTP", "Os testes da interface"},
+		{"pt", "teste de contrato HTTP", "Os testes da interface"},
+	} {
+		for _, mode := range []string{"base", "api", "web"} {
+			t.Run(tc.lang+"/"+mode, func(t *testing.T) {
+				cfg := spec.Default("orders")
+				cfg.DocsLang = tc.lang
+				cfg.API, cfg.Web = mode == "api", mode == "web"
+				files, err := templates.RenderProject(cfg)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var guide string
+				for _, file := range files {
+					if file.Path == "docs/getting-started/quickstart.md" {
+						guide = string(file.Content)
+					}
+				}
+				if guide == "" || strings.Contains(guide, command) != cfg.HasHTTP() ||
+					strings.Contains(guide, tc.apiText) != cfg.HasHTTP() || strings.Contains(guide, tc.webText) != cfg.Web {
+					t.Fatalf("contract guidance does not match the selected language and features:\n%s", guide)
+				}
+			})
+		}
+	}
+}
+
 func TestRenderProjectLocalesDefaultPTBRAndHybrid(t *testing.T) {
 	cases := []struct {
 		name           string

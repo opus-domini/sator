@@ -54,9 +54,13 @@ Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enfor
 
 ## Review after handoff
 
+The [review command](../reference/cli.md#sator-review) inventories each selected module once, compares the declared pairs and evaluates a page against that inventory. An invalid source aborts the comparison. An incomplete diagram leaves the source changes available but prevents classification of findings. [ADR 0009](adr/0009-review-go-module-pairs.md) explains why callers provide directories.
+
 The [map command](../reference/cli.md#sator-map) reads selected packages directly. It assembles a full proposal before printing it, so a missing file or exhausted budget cannot produce a partial diagram. It shares the module reader, import evidence and literal legends with the checker.
 
 The [check command](../reference/cli.md#sator-check) goes from the CLI to `internal/check` without passing through scaffold, templates or generation defaults. It reads the module's own declarations and keeps gaps separate from contradictions. A stale import arrow can be reported even if another package could not be read. The independent generator test still requires complete graph equality. [ADR 0005](adr/0005-inspect-live-go-claims.md) describes the boundary and its trade-offs.
+
+`why` follows the same inventory forward from an importer. `impact` works backward from a target. A breadth-first search visits each reachable package once in lexical neighbor order. One import per reached package is enough to reconstruct a shortest path even when several paths converge.
 
 ## Claims and their proofs
 
@@ -64,6 +68,10 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 
 | Claim | Proof |
 |---|---|
+| Two stable trees expose import changes, withdrawn claims and incomplete evidence even at equal counts | `TestReviewSources`, `TestReviewBoundaries` and `TestReviewClaims` (`internal/check`) |
+| Review reports inherited issues without failing the change and returns one JSON report on regressions | `TestReviewCommand` (`internal/cli`) |
+| Import paths and reverse distances retain physical evidence across cycles, ties and missing endpoints | `TestWhy`, `TestImpact` and `TestPathBoundaries` (`internal/check`) |
+| Both path queries distinguish an empty answer from invalid usage and unavailable source | `TestPathCommands` (`internal/cli`) |
 | All 64 Go capability combinations generate Mermaid diagrams matching real `go/parser` imports | `TestRenderProjectArchitectureOverviewAllCombinations` (`internal/templates`) |
 | A starter's printed exact command covers every non-test source, and a dashed wiring line cannot hide a missing adapter arrow | `TestCheckGeneratedProjects` and `TestStarterAdapterArrow` (`internal/cli`) |
 | The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |
@@ -99,6 +107,8 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Sator's own docs sidebar, links, anchors, cited tests and this table match the repository | `TestDocsSidebar` and `TestDocsReferences` (`internal/contract`) |
 | Every pinned toolchain, CI action and starter version is listed once, stays in sync across copies and is never hardcoded in living prose | `TestEveryWrittenVersionIsListed`, `TestCopiesOfAVersionAgree` and `TestDocsNameNoPinnedVersion` (`internal/versions`) |
 | `THIRD_PARTY_NOTICES` matches every Go module linked into the `sator` binary | `TestNoticesCoverWhatTheBinaryLinks` (`internal/versions`) |
+
+The [pull request summary](../guides/day-two.md#use-the-json-report-in-a-pull-request) runs outside the inspection engine. `.github/scripts/review-imports.sh` verifies both merge parents and checks out the target and merge in temporary directories with private Git indexes. This keeps tracked sources even when `export-ignore` excludes them from archives. The helper uses `jq` to select counts and bounded package names from the local binary's JSON. The pull request supplies that binary, so reviewers still need independent checks. The job reports missing evidence explicitly. `make test-pr-review` tests this integration on disposable merges and runs as part of `make ci-full`.
 
 In addition to Go tests, `make ci-full` exercises the installer checksum and tamper checks in `scripts/test-install.sh`. The generated projects run under `env -i` in `scripts/test-generated.sh`, including Go, embedded web and TypeScript verification, `faber adr check 0001`, `faber docs init`, `faber docs check` and negative controls.
 

@@ -11,7 +11,7 @@ Bring a concrete starting point. Show the command a developer would type, the fi
 
 ## Set up
 
-Use the tool versions pinned in [mise.toml](mise.toml) and install [Faber](https://opus-domini.github.io/faber/#/getting-started/installation) on `PATH`. Go race tests require Git and a C compiler; `make ci-full` also uses Bash, Make, Node.js and npm.
+Use the tool versions pinned in [mise.toml](mise.toml) and install [Faber](https://opus-domini.github.io/faber/#/getting-started/installation) on `PATH`. Go race tests require Git and a C compiler. `make ci-full` also uses Bash, Make, jq, Node.js and npm.
 
 ```bash
 git clone https://github.com/opus-domini/sator.git
@@ -65,7 +65,8 @@ Every real scaffold runs `faber init` for the engineering workflow ([ADR 0002](d
 | `make skills-link` | Symlink canonical `.agents/skills/*` into `.claude/skills/`. |
 | `make test-generated` | Generate fresh Go, embedded web and TypeScript projects, test `env -i` independence, `faber adr check 0001`, `faber docs init` / `faber docs check` and negative controls. |
 | `make test-example` | Build and mutation-test both `examples/flag-service/` (Go) and `examples/pulse-service/` (TypeScript). |
-| `make ci-full` | `ci-fast` plus `test-install`, `test-generated`, `test-example` and `govulncheck`. |
+| `make test-pr-review` | Verify the advisory PR summary on disposable merge commits, including missing coverage and invalid reports. |
+| `make ci-full` | `ci-fast` plus `test-install`, `test-pr-review`, `test-generated`, `test-example` and `govulncheck`. |
 
 `make help` lists every target. Disposable artifacts belong in `.work/tmp/`, never at the repository root.
 

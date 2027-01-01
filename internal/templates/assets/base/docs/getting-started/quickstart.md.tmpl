@@ -60,6 +60,12 @@ curl -i http://127.0.0.1:8080/api/v1/status
 ```
 
 As sondas retornam `200` sem corpo quando o servidor está pronto. A última rota retorna JSON.[[ if .HasStorage]] Se o banco falhar durante a execução, `/livez` continua em `200`. As outras duas rotas retornam `503` até o banco se recuperar.[[ end]]
+
+Antes de alterar um campo, rode o teste de contrato HTTP. Ele confere as chaves recebidas pelo cliente, incluindo `version` e `timestamp`, sem usar o tipo de resposta do servidor.
+
+```bash
+scripts/go-test-nonempty.sh TestServerHealthEndpoints -count=1 -run '^TestServerHealthEndpoints$' ./internal/api
+```
 [[- end]]
 [[- end]]
 [[- if .HasStorage]]
@@ -96,6 +102,8 @@ make dev-web    # Servidor de desenvolvimento Vite com hot reload
 make test-web   # Executa testes da SPA (Vitest)
 make build-web  # Compila a SPA (incluído em make run, make build e make ci-fast)
 ```
+
+Os testes da interface verificam o que aparece na tela. Um diagnóstico válido com HTTP 503 mostra `degraded`. Uma resposta inválida ou uma falha de rede mostra `unavailable`.
 
 Versione `web/package-lock.json` e os dois arquivos `.gitkeep`. O Git ignora os arquivos compilados. Após `make clean`, `internal/ui/dist/.gitkeep` permite testar Go sem compilar a SPA.
 [[- end]]
@@ -171,6 +179,12 @@ curl -i http://127.0.0.1:8080/api/v1/status
 ```
 
 Both probes return `200` with empty bodies when the server is ready. The last route returns JSON.[[ if .HasStorage]] If storage fails at runtime, `/livez` stays at `200`. The other two routes return `503` until storage recovers.[[ end]]
+
+Run the HTTP contract test before changing a field. It checks the keys that clients receive, including `version` and `timestamp`, independently of the server's response type.
+
+```bash
+scripts/go-test-nonempty.sh TestServerHealthEndpoints -count=1 -run '^TestServerHealthEndpoints$' ./internal/api
+```
 [[- end]]
 [[- end]]
 [[- if .HasStorage]]
@@ -207,6 +221,8 @@ make dev-web    # Vite dev server with hot reload
 make test-web   # Run SPA tests (Vitest)
 make build-web  # Build the SPA (included in make run, make build and make ci-fast)
 ```
+
+The UI tests check what users see. A valid diagnostic with HTTP 503 displays `degraded`. An invalid response or a failed request displays `unavailable`.
 
 Commit `web/package-lock.json` and both `.gitkeep` files. Git ignores the bundle. After `make clean`, `internal/ui/dist/.gitkeep` lets you test Go without building the SPA.
 [[- end]]

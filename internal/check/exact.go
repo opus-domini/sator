@@ -101,6 +101,7 @@ func (g importGraph) omissions(dir string, src *source, remaining int) ([]Findin
 			return missing, diagramLimit(dir)
 		}
 		missing = append(missing, Finding{
+			kind: missingArrow,
 			Path: loc.path, Line: loc.line, From: dir, To: target,
 			Message: fmt.Sprintf("Undocumented direct import of %s in %s.", packageLabel(target), packageLabel(dir)),
 			Hint:    "Add the missing solid arrow if intentional, or reconsider the dependency.",

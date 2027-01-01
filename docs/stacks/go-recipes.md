@@ -32,6 +32,28 @@ With `--api`, keep wire types in `internal/api` so internal structs can change w
 2. Register `s.mux.HandleFunc("GET /api/v1/flags/{id}", s.handleGetFlag)` in `Server.routes()`. Pass `r.Context()` into the domain evaluator, map `flags.ErrNotFound` to `404` and keep driver errors private.
 3. Test `srv.Handler()` in `server_test.go` using `httptest.NewRequestWithContext` and `httptest.NewRecorder`. Assert both status and body for success, malformed input and storage failure. Close every response body you open.
 
+### Verify the status response
+
+A change from `json:"version"` to `json:"release"` still compiles and leaves the import graph untouched. To spot it, exercise the handler and read the keys a client expects. Decoding into the server's own response type would let a producer and its test agree on the wrong key.
+
+Run this in a generated HTTP service.
+
+```bash
+scripts/go-test-nonempty.sh TestServerHealthEndpoints -count=1 -run '^TestServerHealthEndpoints$' ./internal/api
+```
+
+In a scratch copy, rename just that tag in `internal/api/dto.go` and run the test again. It should fail on `status version`. Restore it, try the same with `timestamp` and expect `status timestamp`. Restore the original and verify the test passes. The timestamp uses RFC 3339 in UTC at second precision.
+
+With storage, run the generated failure case as well. It checks the same core fields on a 503 and verifies that connection details stay private.
+
+```bash
+scripts/go-test-nonempty.sh TestServerHealthDegradedOnStorageError -count=1 -run '^TestServerHealthDegradedOnStorageError$' ./internal/api
+```
+
+With `--web`, run `make test-web`. Vitest mounts the actual React component and supplies responses through `fetch`. A valid 503 diagnostic shows `degraded`. A missing core field, malformed body, inconsistent HTTP status or failed request shows `unavailable`. Run `make build-web` to type-check and bundle the app.
+
+In an existing project, start with one field the UI depends on. Assert the literal key at the HTTP boundary and exercise the rendered result when it is absent. Keep these tests in the application so they run independently of Sator.
+
 ### Add a Cobra command
 
 With `--cli`, create a `*cobra.Command` in `internal/cli/<cmd>.go` and register it with `addGrouped(root, groupCore, ...)` in `newRoot()`. Without HTTP or a daemon, declare `groupCore = "core"` alongside `groupSetup` and add `&cobra.Group{ID: groupCore, Title: "CORE COMMANDS"}` via `root.AddGroup(...)`.

@@ -1,27 +1,46 @@
 import { useEffect, useState } from "react";
 
-interface HealthPayload {
-  service: string;
-  status: string;
-  version: string;
-  timestamp: string;
+const unavailable = "unavailable";
+
+async function loadStatus(signal: AbortSignal): Promise<string> {
+  const response = await fetch("/api/v1/status", { signal });
+  if (response.status !== 200 && response.status !== 503) return unavailable;
+
+  const body: unknown = await response.json();
+  const expected = response.status === 200 ? "ok" : "degraded";
+  if (
+    !body || typeof body !== "object" ||
+    !("service" in body) || body.service !== [[jsonQuote .Name]] ||
+    !("status" in body) || body.status !== expected ||
+    !("version" in body) || typeof body.version !== "string" || !body.version.trim() ||
+    !("timestamp" in body) || typeof body.timestamp !== "string" || body.timestamp.length !== 20
+  ) return unavailable;
+
+  // The Go handler emits UTC timestamps at second precision.
+  const time = new Date(body.timestamp);
+  if (Number.isNaN(time.valueOf()) || time.toISOString().replace(".000Z", "Z") !== body.timestamp) {
+    return unavailable;
+  }
+  return expected + " (" + body.version + ")";
 }
 
 export function App() {
-  const [health, setHealth] = useState<HealthPayload | null>(null);
+  const [status, setStatus] = useState("loading...");
 
   useEffect(() => {
-    fetch("/api/v1/status")
-      .then((res) => (res.ok ? (res.json() as Promise<HealthPayload>) : null))
-      .then((data) => setHealth(data))
-      .catch(() => setHealth(null));
+    const controller = new AbortController();
+    const show = (text: string) => {
+      if (!controller.signal.aborted) setStatus(text);
+    };
+    loadStatus(controller.signal).then(show, () => show(unavailable));
+    return () => controller.abort();
   }, []);
 
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: "2rem" }}>
       <h1>[[.Title]]</h1>
       <p>{[[jsonQuote .Description]]}</p>
-      <p>Status: {health ? `${health.status} (${health.version})` : "loading..."}</p>
+      <p role="status">Status: {status}</p>
     </main>
   );
 }

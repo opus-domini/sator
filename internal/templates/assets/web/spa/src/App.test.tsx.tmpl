@@ -1,8 +1,75 @@
-import { describe, expect, it } from "vitest";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 
-describe("App", () => {
-  it("exports root component", () => {
-    expect(typeof App).toBe("function");
+const healthy = {
+  service: [[jsonQuote .Name]],
+  status: "ok",
+  version: "preview-build",
+  timestamp: "2026-05-20T14:30:00Z",
+};
+const degraded = { ...healthy, status: "degraded", storage: "error" };
+const detail = "private-connection-marker-" + crypto.randomUUID();
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+async function renderStatus(reply: Response | Error) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const request = vi.fn<typeof fetch>();
+  if (reply instanceof Error) request.mockRejectedValue(reply);
+  else request.mockResolvedValue(reply);
+  vi.stubGlobal("fetch", request);
+
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<App />));
+    expect(request.mock.calls[0]?.[0]).toBe("/api/v1/status");
+    expect(container.textContent).not.toContain(detail);
+    return container.querySelector('[role="status"]')?.textContent;
+  } finally {
+    await act(async () => root.unmount());
+  }
+}
+
+describe("service status", () => {
+  it("shows the version on success", async () => {
+    expect(await renderStatus(Response.json(healthy))).toBe("Status: ok (preview-build)");
+  });
+
+  it("recognizes a degraded service on HTTP 503", async () => {
+    const response = Response.json({ ...degraded, detail }, { status: 503 });
+    expect(await renderStatus(response)).toBe("Status: degraded (preview-build)");
+  });
+
+  it.each([
+    ["null", null],
+    ["wrong service", { ...healthy, service: "" }],
+    ["renamed version", { ...healthy, version: undefined, release: healthy.version }],
+    ["numeric version", { ...healthy, version: 123 }],
+    ["blank version", { ...healthy, version: " " }],
+    ["missing timestamp", { ...healthy, timestamp: undefined }],
+    ["invalid timestamp", { ...healthy, timestamp: "2026-02-31T10:00:00Z" }],
+    ["expanded year", { ...healthy, timestamp: "+010000-01-01T00:00:00Z" }],
+    ["negative year", { ...healthy, timestamp: "-000001-01-01T00:00:00Z" }],
+    ["nonzero milliseconds", { ...healthy, timestamp: "2026-05-20T14:30:00.123Z" }],
+    ["zero milliseconds", { ...healthy, timestamp: "2026-05-20T14:30:00.000Z" }],
+    ["wrong status for HTTP 200", degraded],
+  ])("rejects %s", async (_name, body) => {
+    expect(await renderStatus(Response.json(body))).toBe("Status: unavailable");
+  });
+
+  it("leaves loading on inconsistent HTTP errors, invalid JSON and network failure", async () => {
+    for (const reply of [
+      Response.json(healthy, { status: 503 }),
+      Response.json(degraded, { status: 500 }),
+      new Response(detail),
+      new Error(detail),
+    ]) {
+      expect(await renderStatus(reply)).toBe("Status: unavailable");
+    }
   });
 });
