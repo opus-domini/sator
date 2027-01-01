@@ -10,21 +10,27 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**A missing review argument can consume --json and even select an unintended base**
+**Review now reports missing values in JSON and preserves explicit directory names**
 
-- **Verdict** blocked · [EVAL-001](#eval-001)
-- **Reviewed** 2027-01-01 on e26b8c4
-- **Limit** I ran the Linux checks on stable local trees and replayed only the Sator history. I did not verify the second history or the pull request sample in [EV-001](execution.md#ev-001) and [EV-002](execution.md#ev-002).
-- **Limit** I inspected the successful full gate log from [EV-002](execution.md#ev-002) and reran `make ci-fast` and `make test-portal`. I did not repeat the full gate.
+- **Verdict** approved · [EVAL-002](#eval-002)
+- **Reviewed** 2027-01-01 on a652fbc
+- **Limit** I tested on Linux and repeated only the Sator history. I did not independently replay the second history or the pull request sample.
+- **Limit** I inspected the full gate and portal logs for [EV-004](execution.md#ev-004). I reran `make ci-fast` and the focused checks.
 
 ### Findings
 
-- [ ] [REV-001](#rev-001) (blocker): A missing value swallows the JSON flag on review
+- [x] [REV-001](#rev-001) (blocker): A missing value swallows the JSON flag on review · resolved in [EVAL-002](#eval-002)
 
 ### Criteria
 
-- **Failed** AC-05 ([REV-001](#rev-001)): Help, completion, repeated flags, the offline example and ordinary exit codes passed. A missing flag value immediately before `--json` broke the one-document guarantee and could yield a false success.
-- **Passed** AC-01–AC-04
+- **Passed** AC-01–AC-05
+
+### History
+
+| Evaluation | Reviewed | Verdict | Open |
+| --- | --- | --- | ---: |
+| [EVAL-002](#eval-002) Review now reports missing values in JSON and preserves explicit directory names | 2027-01-01 on a652fbc | approved | — |
+| [EVAL-001](#eval-001) A missing review argument can consume --json and even select an unintended base | 2027-01-01 on e26b8c4 | blocked | 1 |
 
 ## 2. Evaluations
 
@@ -63,3 +69,30 @@
 #### Checks
 
 I reviewed `9604154..e26b8c4` and ran `TestReviewSources`, `TestReviewClaims`, `TestReviewBoundaries` and `TestReviewCommand` via `scripts/go-test-nonempty.sh` with race detection. All four passed. `make ci-fast` passed with 91.1% coverage, as did `faber adr check 0009`, `faber docs check`, `git diff --check` and `make test-portal`. With empty `PATH`, the guide produced the added dependency on line 2 without changing either input. All 27 Sator history pairs through `9604154` matched a separate source scan for additions, removals and line locations. Independent flag probes exposed [REV-001](#rev-001).
+
+### EVAL-002
+
+**Review now reports missing values in JSON and preserves explicit directory names**
+
+- **Verdict** approved
+- **Reviewed** 2027-01-01 on a652fbc
+- **Limit** I tested on Linux and repeated only the Sator history. I did not independently replay the second history or the pull request sample.
+- **Limit** I inspected the full gate and portal logs for [EV-004](execution.md#ev-004). I reran `make ci-fast` and the focused checks.
+
+<!-- faber:reviewed content sha256:f9556030c4ac708ad3be11516304f2974748bf8ac117005911af061dde834d58 after EV-004 -->
+
+#### Findings
+
+- **Resolved** [REV-001](#rev-001): [EV-004](execution.md#ev-004) repairs the problem reopened in [EV-003](execution.md#ev-003). All 48 probes varying flag order, output spelling and presence of a valid module named `--json` gave exit 64, exactly one usage envelope and empty stderr. Explicit `--base=./--json` still compared the selected directory.
+
+#### Criteria
+
+- **Passed** AC-01: The same-count replacement reported the expected pair locations, excluding ignored inputs and nested modules. All 27 historical Sator pairs matched the separate import scan.
+- **Passed** AC-02: I repeated the 256 combinations of source declarations and diagram claims. The four categories still matched the independent expectations for each pair.
+- **Passed** AC-03: The adoption case passed. Page loss, an ambiguous diagram, a missing exact node and a title mismatch kept the source changes and withheld classification.
+- **Passed** AC-04: The boundary tests rejected identical directories, mismatched modules, invalid sources, cancellation, links and excessive inputs. The binary also refused a FIFO and an exhausted entry budget without a partial report.
+- **Passed** AC-05: I verified help, completion, repeated flags, all three exit codes, JSON errors and the offline guide. `check` and `map` still rejected missing values. With `new --dry-run`, a literal `--json` description still worked independently of output selection.
+
+#### Checks
+
+I compared `e26b8c4..a652fbc`. The only production edit was the output flag guard in `internal/cli/cli.go`. Nine focused tests passed under `scripts/go-test-nonempty.sh` with `-race`, including `TestReviewCommand` and `TestCLIErgonomicsJSONAndDryRunWithoutFaber`. `make ci-fast` passed with 91.1% coverage. `git diff --check`, `faber adr check 0009`, `faber execution check` and `faber docs check` passed. Binary checks ran with empty `PATH`.
