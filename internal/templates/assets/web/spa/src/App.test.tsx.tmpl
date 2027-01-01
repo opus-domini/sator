@@ -10,7 +10,7 @@ const healthy = {
   timestamp: "2026-05-20T14:30:00Z",
 };
 const degraded = { ...healthy, status: "degraded", storage: "error" };
-const detail = "private-connection-marker";
+const detail = "private-connection-marker-" + crypto.randomUUID();
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -28,6 +28,7 @@ async function renderStatus(reply: Response | Error) {
   try {
     await act(async () => root.render(<App />));
     expect(request.mock.calls[0]?.[0]).toBe("/api/v1/status");
+    expect(container.textContent).not.toContain(detail);
     return container.querySelector('[role="status"]')?.textContent;
   } finally {
     await act(async () => root.unmount());
@@ -52,6 +53,10 @@ describe("service status", () => {
     ["blank version", { ...healthy, version: " " }],
     ["missing timestamp", { ...healthy, timestamp: undefined }],
     ["invalid timestamp", { ...healthy, timestamp: "2026-02-31T10:00:00Z" }],
+    ["expanded year", { ...healthy, timestamp: "+010000-01-01T00:00:00Z" }],
+    ["negative year", { ...healthy, timestamp: "-000001-01-01T00:00:00Z" }],
+    ["nonzero milliseconds", { ...healthy, timestamp: "2026-05-20T14:30:00.123Z" }],
+    ["zero milliseconds", { ...healthy, timestamp: "2026-05-20T14:30:00.000Z" }],
     ["wrong status for HTTP 200", degraded],
   ])("rejects %s", async (_name, body) => {
     expect(await renderStatus(Response.json(body))).toBe("Status: unavailable");

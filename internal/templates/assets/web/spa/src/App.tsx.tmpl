@@ -13,7 +13,7 @@ async function loadStatus(signal: AbortSignal): Promise<string> {
     !("service" in body) || body.service !== [[jsonQuote .Name]] ||
     !("status" in body) || body.status !== expected ||
     !("version" in body) || typeof body.version !== "string" || !body.version.trim() ||
-    !("timestamp" in body) || typeof body.timestamp !== "string"
+    !("timestamp" in body) || typeof body.timestamp !== "string" || body.timestamp.length !== 20
   ) return unavailable;
 
   // The Go handler emits UTC timestamps at second precision.
