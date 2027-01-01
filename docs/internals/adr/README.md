@@ -12,3 +12,4 @@ These records explain choices that constrain how Sator generates and verifies pr
 | 0006 | [Keep exact import coverage in the review command](0006-explicit-import-coverage.md) | Proposed | 2026-12-31 | Extends [0005](0005-inspect-live-go-claims.md) |
 | 0007 | [Reject a module path that overlaps a starter dependency](0007-classify-starter-imports.md) | Proposed | 2026-12-31 | Extends [0005](0005-inspect-live-go-claims.md) |
 | 0008 | [Check one Go import page at a time](0008-named-import-pages.md) | Proposed | 2026-12-31 | Extends [0005](0005-inspect-live-go-claims.md) |
+| 0009 | [Compare local Go declarations across two stable trees](0009-review-go-module-pairs.md) | Proposed | 2027-01-01 | Extends [0005](0005-inspect-live-go-claims.md) |

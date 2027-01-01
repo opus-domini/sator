@@ -54,6 +54,8 @@ Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enfor
 
 ## Review after handoff
 
+The [review command](../reference/cli.md#sator-review) inventories each selected module once, compares the declared pairs and evaluates a page against that inventory. An invalid source aborts the comparison. An incomplete diagram leaves the source changes available but prevents classification of findings. [ADR 0009](adr/0009-review-go-module-pairs.md) explains why callers provide directories.
+
 The [map command](../reference/cli.md#sator-map) reads selected packages directly. It assembles a full proposal before printing it, so a missing file or exhausted budget cannot produce a partial diagram. It shares the module reader, import evidence and literal legends with the checker.
 
 The [check command](../reference/cli.md#sator-check) goes from the CLI to `internal/check` without passing through scaffold, templates or generation defaults. It reads the module's own declarations and keeps gaps separate from contradictions. A stale import arrow can be reported even if another package could not be read. The independent generator test still requires complete graph equality. [ADR 0005](adr/0005-inspect-live-go-claims.md) describes the boundary and its trade-offs.
@@ -64,6 +66,8 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 
 | Claim | Proof |
 |---|---|
+| Two stable trees expose import changes, withdrawn claims and incomplete evidence even at equal counts | `TestReviewSources`, `TestReviewBoundaries` and `TestReviewClaims` (`internal/check`) |
+| Review reports inherited issues without failing the change and returns one JSON report on regressions | `TestReviewCommand` (`internal/cli`) |
 | All 64 Go capability combinations generate Mermaid diagrams matching real `go/parser` imports | `TestRenderProjectArchitectureOverviewAllCombinations` (`internal/templates`) |
 | A starter's printed exact command covers every non-test source, and a dashed wiring line cannot hide a missing adapter arrow | `TestCheckGeneratedProjects` and `TestStarterAdapterArrow` (`internal/cli`) |
 | The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |

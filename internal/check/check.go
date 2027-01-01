@@ -56,6 +56,7 @@ type Result struct {
 
 // Finding identifies a contradicted claim with the evidence for its check.
 type Finding struct {
+	kind    string
 	Path    string `json:"path"`
 	Line    int    `json:"line"`
 	From    string `json:"from,omitempty"`

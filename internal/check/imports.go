@@ -64,6 +64,19 @@ func readImportPage(root *os.Root, page string, exact bool) (importGraph, *Gap) 
 }
 
 func checkImports(ctx context.Context, root *os.Root, module string, opts Options) Result {
+	budget := newReadBudget()
+	result, _ := evaluateImports(root, opts, func(dir string) (*source, *Gap) {
+		if ctx.Err() != nil {
+			return nil, nil
+		}
+		return budget.readPackage(ctx, root, dir, module)
+	})
+	return result
+}
+
+// A focused check loads only selected packages. A comparison uses its existing
+// inventory so the page and the import changes refer to the same declarations.
+func evaluateImports(root *os.Root, opts Options, load func(string) (*source, *Gap)) (Result, importGraph) {
 	result := newResult(DirectImportID)
 	result.Page = opts.Page
 	result.Exact = slices.Clone(opts.Exact)
@@ -73,23 +86,19 @@ func checkImports(ctx context.Context, root *os.Root, module string, opts Option
 	if gap != nil {
 		switch gap.Code {
 		case "no_overview", "no_page", "no_diagram":
-			return result.withGap(NoCoverage, *gap)
+			return result.withGap(NoCoverage, *gap), graph
 		default:
-			return result.withGap(Incomplete, *gap)
+			return result.withGap(Incomplete, *gap), graph
 		}
 	}
 
 	result.Gaps = append(result.Gaps, graph.gaps...)
 	packages := make(map[string]*source)
-	budget := newReadBudget()
 	read := func(dir string) *source {
 		if src, ok := packages[dir]; ok {
 			return src
 		}
-		if ctx.Err() != nil {
-			return nil
-		}
-		src, problem := budget.readPackage(ctx, root, dir, module)
+		src, problem := load(dir)
 		packages[dir] = src
 		if problem != nil {
 			result.Gaps = append(result.Gaps, *problem)
@@ -104,6 +113,7 @@ func checkImports(ctx context.Context, root *os.Root, module string, opts Option
 		result.Checked++
 		if _, ok := src.imports[edge.to]; !ok {
 			result.Findings = append(result.Findings, Finding{
+				kind: staleArrow,
 				Path: page, Line: edge.line, From: edge.from, To: edge.to,
 				Message: fmt.Sprintf("No direct import of %s in %s (%d non-test Go %s checked).", packageLabel(edge.to), packageLabel(edge.from), src.files, fileNoun(src.files)),
 				Hint:    "Remove or correct the solid arrow if the dependency changed. Test imports do not count.",
@@ -117,7 +127,7 @@ func checkImports(ctx context.Context, root *os.Root, module string, opts Option
 	case len(result.Findings) != 0:
 		result.Status = Findings
 	}
-	return result
+	return result, graph
 }
 
 func packageLabel(dir string) string {
@@ -164,6 +174,14 @@ func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, module
 	if gap != nil {
 		return nil, gap
 	}
+	src, gap := b.readFiles(ctx, root, dir, module, entries)
+	if src != nil && src.files == 0 {
+		return nil, &Gap{Code: "empty_package", Path: dir, Message: "No non-test Go files. Check the module-relative path."}
+	}
+	return src, gap
+}
+
+func (b *readBudget) readFiles(ctx context.Context, root *os.Root, dir, module string, entries []os.DirEntry) (*source, *Gap) {
 	src := &source{imports: make(map[string]location)}
 	for _, entry := range entries {
 		if ctx.Err() != nil {
@@ -187,9 +205,6 @@ func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, module
 		if !src.collect(data, file, module) {
 			return nil, &Gap{Code: "invalid_go", Path: file, Message: "Cannot parse Go source. Check this file before reviewing the package."}
 		}
-	}
-	if src.files == 0 {
-		return nil, &Gap{Code: "empty_package", Path: dir, Message: "No non-test Go files. Check the module-relative path."}
 	}
 	return src, nil
 }
@@ -249,9 +264,6 @@ func nestedModule(root *os.Root, dir string) *Gap {
 
 func (b *readBudget) list(root *os.Root, dir string) ([]os.DirEntry, *Gap) {
 	exhausted := &Gap{Code: "limit", Path: dir, Message: "Directory entries exceed the module review limit."}
-	if b.entries == 0 {
-		return nil, exhausted
-	}
 	d, err := root.Open(filepath.FromSlash(dir))
 	if err != nil {
 		return nil, &Gap{Code: "unavailable_package", Path: dir, Message: "Cannot open this package. Check the module-relative path."}

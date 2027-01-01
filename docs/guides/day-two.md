@@ -2,6 +2,33 @@
 
 **Your team owns every application file.** You can edit, replace, or delete any generated package, Makefile target, or workflow without running Sator again.
 
+## Compare two revisions
+
+From the module root, point `--base` at a different directory containing the earlier version. Both copies must declare the same module. Keep them still during review. Sator reads the files on disk, including uncommitted changes, and never invokes Git.
+
+```bash
+sator review --base ../before
+sator review --base ../before --json
+```
+
+For a pull request, choose the point where your branch diverged. For example, with a current `origin/main` and a module at the repository root, you can prepare a temporary sibling checkout yourself. Use a fresh path.
+
+```bash
+git worktree add --detach ../orders-before "$(git merge-base origin/main HEAD)"
+sator review --base ../orders-before
+git worktree remove ../orders-before
+```
+
+Read `+` lines in the current tree and `−` lines in the base. Suppose your CLI starts importing `internal/ledger`. An overview that only says the command imports the CLI still passes. The review shows the new pair and where to look.
+
+```text
+    +  internal/cli → internal/ledger  internal/cli/pkg.go:2
+```
+
+Decide whether that dependency belongs in the CLI. If it does, decide whether readers need to see it in the overview. To hold the CLI to a complete map, run `sator review --base ../before --exact internal/cli`. Use `--page docs/architecture/entrypoints.md` too if the team keeps that detail on a separate page.
+
+An inherited problem alone leaves the exit code at zero. Use `sator check --only go.direct-import` to see every current contradiction. A withdrawn arrow means the overview stopped making a claim. Review that edit before accepting it. See the [review reference](../reference/cli.md#sator-review) for limits and JSON fields.
+
 ## Review a Go module
 
 If your module has no import diagram yet, [start with a preview](#preview-your-first-map).
