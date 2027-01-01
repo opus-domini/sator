@@ -20,17 +20,17 @@
 
 ### M01: Summarize a proposed merge
 
-- [x] M01.TASK01 (IMP-01): Update `.github/workflows/ci.yml` and add `.github/scripts/review-imports.sh` · [EV-003](#ev-003)
-- [x] M01.TASK02 (IMP-02): Test snapshot selection and summary rendering in `scripts/test-pr-review.sh` and `Makefile` · [EV-003](#ev-003)
+- [x] M01.TASK01 (IMP-01): Update `.github/workflows/ci.yml` and add `.github/scripts/review-imports.sh` · [EV-005](#ev-005)
+- [x] M01.TASK02 (IMP-02): Test snapshot selection and summary rendering in `scripts/test-pr-review.sh` and `Makefile` · [EV-005](#ev-005)
 - [x] M01.TASK03 (IMP-03): Document usage in the Day-2 guide, architecture page and repository command list · [EV-001](#ev-001)
-- [x] M01.VAL01 (AC-01, AC-02): Exercise the helper with `make test-pr-review` · [EV-003](#ev-003)
+- [x] M01.VAL01 (AC-01, AC-02): Exercise the helper with `make test-pr-review` · [EV-005](#ev-005)
 - [x] M01.VAL02 (AC-03): Run the documented review on real archives · [EV-001](#ev-001)
-- [x] M01.CLOSE01: `make ci-fast` and `git diff --check` pass · [EV-003](#ev-003)
+- [x] M01.CLOSE01: `make ci-fast` and `git diff --check` pass · [EV-005](#ev-005)
 
 ### FINAL: Final Validation
 
-- [x] FINAL01: Run `make ci-full release-check` and `make test-portal` and inspect the rendered guide · [EV-003](#ev-003)
-- [x] FINAL02: Check tracked branch snapshots and run Faber structural checks on the four specs · [EV-003](#ev-003)
+- [x] FINAL01: Run `make ci-full release-check` and `make test-portal` and inspect the rendered guide · [EV-005](#ev-005)
+- [x] FINAL02: Check tracked branch snapshots and run Faber structural checks on the four specs · [EV-005](#ev-005)
 
 ## 2. Evidence
 
@@ -66,3 +66,23 @@
 - **Passed** M01.CLOSE01 ([REV-001](review.md#rev-001), [REV-002](review.md#rev-002), [REV-003](review.md#rev-003)): make ci-fast passed as part of ci-full with 91.6% coverage. git diff --check and git diff --cached --check passed.
 - **Passed** FINAL01 ([REV-001](review.md#rev-001), [REV-002](review.md#rev-002), [REV-003](review.md#rev-003)): make ci-full release-check and make test-portal passed. Confirmed the recipe and private index description in the rendered guide and architecture page.
 - **Passed** FINAL02 ([REV-001](review.md#rev-001), [REV-002](review.md#rev-002), [REV-003](review.md#rev-003)): The tracked implementation preserved 11 pairs and 19 exact checks on Sator. Faber checked the four sets of records and ADR 0009. Matched the real helper against CLI JSON for 400 ordered combinations of four import sets and five overview states on either side. There were 192 incomplete, 105 without regressions on covered pages, 87 regressions and 16 import-only comparisons.
+
+### EV-004
+
+**Check the source pairs behind the reported findings**
+
+- **Recorded** 2027-01-01 on d4ded0f
+- **Reopened** M01.TASK01, M01.TASK02, M01.VAL01 ([REV-004](review.md#rev-004), [REV-005](review.md#rev-005), [REV-006](review.md#rev-006)): The helper displayed a resolved contradiction without a matching new import. It accepted gaps in a covered snapshot and treated external paths as package selectors.
+- **Also reopened** M01.CLOSE01, FINAL01, FINAL02
+
+### EV-005
+
+**Tie the diagram claims to their source changes and check relative package names**
+
+- **Recorded** 2027-01-01 on d4ded0f, uncommitted
+- **Repairs** [EV-004](#ev-004)
+- **Done** M01.TASK01, M01.TASK02 ([REV-004](review.md#rev-004), [REV-005](review.md#rev-005), [REV-006](review.md#rev-006))
+- **Passed** M01.VAL01 ([REV-004](review.md#rev-004), [REV-005](review.md#rev-005), [REV-006](review.md#rev-006)): make test-pr-review, ShellCheck and actionlint passed. Captured a repair with the real CLI, then mutated its pair, imports, gaps, classification and paths. The valid repair and a root import were reported. Invalid reports failed with empty output. A separate probe initially accepted 30 of 34 mutations on five comparisons. It rejected all 34 after the fix. Repeated the three workflow failures and retained both summaries and failed gates.
+- **Passed** M01.CLOSE01 ([REV-004](review.md#rev-004), [REV-005](review.md#rev-005), [REV-006](review.md#rev-006)): make ci-fast passed within ci-full with 91.6% coverage. git diff --check and git diff --cached --check passed.
+- **Passed** FINAL01 ([REV-004](review.md#rev-004), [REV-005](review.md#rev-005), [REV-006](review.md#rev-006)): make ci-full release-check and make test-portal passed. Repeated the guide commands and checked the rendered guide and architecture page.
+- **Passed** FINAL02 ([REV-004](review.md#rev-004), [REV-005](review.md#rev-005), [REV-006](review.md#rev-006)): The tracked implementation retained all 19 exact checks. The four sets of Faber records and ADR 0009 passed structural checks. Confirmed all 400 synthetic summaries and bounded a comparison of 8,192 added and 8,192 removed imports to 356 bytes. Reconstructed merge objects from the ten historical comparisons. Six summaries covered only imports, three found no new contradictions on covered overviews and one showed new contradictions.

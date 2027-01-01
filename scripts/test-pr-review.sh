@@ -119,9 +119,12 @@ review
 expect '0 new · 1 inherited · 0 resolved'
 expect 'Withdrawn `a` → `c`'
 base=$merge
+mkdir "$work/prior"
+cp -R go.mod a b c docs "$work/prior"
 echo 'import _ "example.org/orders/b"' >>a/file.go
 review
 expect '0 new · 0 inherited · 1 resolved'
+valid=$("$binary" review --base "$work/prior" --json | jq -c .)
 rm "$page"
 review
 expect 'Incomplete diagram evidence'
@@ -140,6 +143,11 @@ expect '6 added · 0 removed'
 expect '3 more in this group'
 reject 'unexpected'
 reject 'z3'
+base=$merge
+printf 'package orders\nimport _ "example.org/orders/a"\n' >root.go
+git add -- root.go
+review
+expect 'Added `.` → `a`'
 # Break the package declaration itself. Import inspection stops before function bodies.
 echo 'invalid source' >a/file.go
 propose
@@ -150,33 +158,52 @@ cat >"$work/fake" <<'FAKE'
 cat "$REPORT_FILE"
 FAKE
 chmod +x "$work/fake"
-valid='{"status":"no_regressions","base":{"checked":1,"coverage":"clean"},"head":{"checked":1,"coverage":"clean"},"new":[],"inherited":[],"resolved":[],"withdrawn":[],"added":[],"removed":[]}'
 export REPORT_FILE="$work/report"
 printf '%s' "$valid" >"$REPORT_FILE"
 summary="$(bash "$reviewer" "$work/fake" "$base" "$head" "$merge")"
-expect 'No new diagram contradictions'
+expect '0 new · 0 inherited · 1 resolved'
+expect 'Added `a` → `b`'
 # jq can preserve the original spelling of a number with redundant decimals.
-printf -v padded '1.%01200000d' 0
-printf '%s' "${valid//:1/:$padded}" >"$REPORT_FILE"
+count='"checked":1'
+printf -v zeros '%01200000d' 0
+printf '%s' "${valid//"$count"/"$count.$zeros"}" >"$REPORT_FILE"
+[[ "$(wc -c <"$REPORT_FILE")" -gt 2400000 ]]
 bash "$reviewer" "$work/fake" "$base" "$head" "$merge" >"$work/padded"
 [[ "$(wc -c <"$work/padded")" -lt 4096 ]]
 grep -Fq '1 → 1 claims checked' "$work/padded"
-issue='{"from":"a","to":"b","kind":"stale_arrow"}'
-for report in "" "{" "$valid$valid" \
-  "$(jq '.error="internal detail"' <<<"$valid")" \
-  "$(jq 'del(.removed)' <<<"$valid")" \
-  "$(jq '.new=[{"from":"a","to":"b"}]' <<<"$valid")" \
-  "$(jq '.added=[{"from":"a","to":"`\n# injection"}]' <<<"$valid")" \
-  "$(jq '.head.checked=-1' <<<"$valid")" \
-  "$(jq '.head.checked=0' <<<"$valid")" \
-  "$(jq '.head.coverage="findings"' <<<"$valid")" \
-  "$(jq '.head.coverage="incomplete"' <<<"$valid")" \
-  "$(jq '.head={checked:0,coverage:"no_coverage"}' <<<"$valid")" \
-  "$(jq --argjson i "$issue" '.base={checked:0,coverage:"no_coverage"} | .resolved=[$i]' <<<"$valid")" \
-  "$(jq --argjson i "$issue" '.head.coverage="findings" | .inherited=[$i]' <<<"$valid")" \
-  "$(jq --argjson i "$issue" '.base={checked:2,coverage:"findings"} | .resolved=[$i] | .withdrawn=[$i]' <<<"$valid")" \
-  "$(jq '.status="regressions"' <<<"$valid")"; do
+for report in "" "{" "$valid$valid"; do
   printf '%s' "$report" >"$REPORT_FILE"
+  unavailable "$work/fake" "$base" "$head" "$merge"
+done
+
+# Change the CLI's actual repair report, keeping unrelated evidence intact.
+for mutation in \
+  '.error="internal detail"' \
+  'del(.removed)' \
+  '.new=.resolved' \
+  '.head.checked=-1' \
+  '.head.checked=0' \
+  '.head.coverage="findings"' \
+  '.head.coverage="incomplete"' \
+  '.head.checked=0 | .head.coverage="no_coverage" | .head.gaps=[{code:"no_overview"}]' \
+  '.base.checked=0 | .base.coverage="no_coverage" | .base.gaps=[{code:"no_overview"}]' \
+  '.base.coverage="clean"' \
+  '.base.checked=2 | .withdrawn=.resolved' \
+  '.status="regressions"' \
+  '.added[0].to="c"' \
+  '.added+=.added | .head.imports=2' \
+  '.removed=.added | .base.imports=1' \
+  '.head.imports=0' \
+  '.inherited=.resolved | .resolved=[] | .head.coverage="findings"' \
+  '.base.gaps=[{code:"limit"}]' \
+  '.head.gaps=[{code:"limit"}]' \
+  '.head.unclassified=.resolved' \
+  '.resolved[0].kind="missing_arrow"' \
+  '(.added[0].from,.resolved[0].from)="`\n# injection"' \
+  '(.added[0].from,.resolved[0].from)="../external/file.go"' \
+  '(.added[0].from,.resolved[0].from)="/absolute/file.go"'; do
+  jq -c "$mutation" <<<"$valid" >"$REPORT_FILE"
+  [[ "$(cat "$REPORT_FILE")" != "$valid" ]]
   unavailable "$work/fake" "$base" "$head" "$merge"
 done
 [[ -z "$(find "$work" -type d -name 'pr-review.*' -print -quit)" ]]

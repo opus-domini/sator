@@ -35,11 +35,21 @@ rc=0
 # Stage the whole summary so a malformed report cannot publish a partial verdict.
 jq -ers --argjson rc "$rc" '
 	def selector:
-		type == "string" and test("\\A[A-Za-z0-9_./-]{1,128}\\z");
+		type == "string" and length <= 128 and
+		(. == "." or (test("\\A[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\\z")
+			and (test("\\.(/|\\z)") | not)));
+	def count: type == "number" and . >= 0 and . <= 10000 and . == floor;
 	def snapshot:
-		(.checked | type == "number" and . >= 0 and . <= 10000 and . == floor)
-		and ((.checked > 0 and (.coverage == "clean" or .coverage == "findings")) or
-		     (.checked == 0 and .coverage == "no_coverage") or .coverage == "incomplete");
+		(.checked | count) and (.imports | count) and (.gaps | type == "array")
+		and (if .coverage == "clean" or .coverage == "findings" then .checked > 0 and .gaps == []
+		     elif .coverage == "no_coverage" then .checked == 0 and .gaps != []
+		     else .coverage == "incomplete" and .gaps != [] end);
+	def pairs: map([.from, .to]);
+	def distinct: length == (pairs | unique | length);
+	def changes:
+		(.added + .removed | distinct)
+		and (.removed | length) <= .base.imports and (.added | length) <= .head.imports
+		and .base.imports - (.removed | length) == .head.imports - (.added | length);
 	def incomplete:
 		.base.coverage == "incomplete" or .head.coverage == "incomplete"
 		or (.base.coverage != "no_coverage" and .head.coverage == "no_coverage");
@@ -49,7 +59,12 @@ jq -ers --argjson rc "$rc" '
 		(.inherited + .resolved | length) as $prior |
 		(.new + .inherited | length) as $current |
 		(.withdrawn | length) as $withdrawn |
-		(.new + .inherited + .resolved + .withdrawn | length == (unique_by([.from,.to]) | length))
+		all(.base, .head; .unclassified == null or .unclassified == [])
+		and all(.new[], .inherited[], .resolved[]; .kind == "stale_arrow")
+		and (.new + .inherited + .resolved + .withdrawn | distinct)
+		and (.new + .inherited + .added | distinct)
+		and (.inherited + .removed | distinct)
+		and ((.resolved | pairs) - (.added | pairs) == [])
 		and ($prior + $withdrawn <= .base.checked)
 		and ($current + (.resolved | length) <= .head.checked)
 		and (if .base.coverage == "findings" then $prior + $withdrawn > 0 else $prior == 0 end)
@@ -59,9 +74,11 @@ jq -ers --argjson rc "$rc" '
 		(if length > 3 then "  - \(length - 3) more in this group" else empty end);
 
 	if length != 1 then error("expected one review document") end | .[0] |
-	if has("error") or (.base | snapshot | not) or (.head | snapshot | not)
+	if has("error") or .page != "docs/architecture/overview.md" or has("exact")
+		or (.base | snapshot | not) or (.head | snapshot | not)
 		or any(.new, .inherited, .resolved, .withdrawn, .added, .removed;
 			type != "array" or any(.[]; (.from | selector | not) or (.to | selector | not)))
+		or (changes | not)
 	then error("unavailable review evidence") end |
 
 	"### Sator · Go import review", "",
