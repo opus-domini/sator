@@ -25,6 +25,8 @@ Sator is a single Go binary that generates runnable Go projects (stdlib `net/htt
 
 **What changed in this PR?** Run `sator review --base ../before ./orders` on two stable copies of the same Go module. See added and removed imports with file and line, even without a diagram. If a diagram exists, the report separates new findings from inherited ones. [Try the two-directory workflow](https://opus-domini.github.io/sator/#/guides/day-two?id=compare-two-revisions).
 
+**Who depends on this package?** Run `sator impact internal/health ./orders` to list its direct and indirect importers. Follow a specific path with `sator why internal/api internal/health ./orders`. Both commands show where to look in the source.
+
 After a refactor, see which documented imports disappeared and which imports are missing from the map. After a Go upgrade, check whether `mise.toml` still pins a version that meets `go.mod`. The [offline review](https://opus-domini.github.io/sator/#/guides/day-two?id=review-a-go-module) works on hand-written modules too. It needs no installed Go, Git, mise or Faber.
 
 ```bash

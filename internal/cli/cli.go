@@ -224,7 +224,8 @@ func newRoot(deps runtimeDeps) *cobra.Command {
 		Long: "Sator creates Go projects and TypeScript services with native checks.\n" +
 			"Use sator map to preview an import diagram for selected Go packages.\n" +
 			"Use sator check to review documented imports and the Go toolchain pin offline.\n" +
-			"Use sator review --base ../before to compare two Go module directories.\n\n" +
+			"Use sator review --base ../before to compare two Go module directories.\n" +
+			"Trace a Go import path with sator why and list importers with sator impact.\n\n" +
 			"Preview any scaffold with --dry-run (even before installing Faber).\n" +
 			"Real generation runs faber init and hands full ownership to your team.\n\n" +
 			"Exit codes: 0 success, 1 non-clean review or operational error, 64 usage error.",
@@ -252,7 +253,8 @@ func newRoot(deps runtimeDeps) *cobra.Command {
 	root.SetCompletionCommandGroupID(groupAdditional)
 	applyHelpStyle(root)
 
-	addGrouped(root, groupCore, newNewCmd(deps.stdinIsTTY, deps.stdoutIsTTY), newCheckCmd(), newMapCmd(), newReviewCmd())
+	addGrouped(root, groupCore, newNewCmd(deps.stdinIsTTY, deps.stdoutIsTTY),
+		newCheckCmd(), newMapCmd(), newReviewCmd(), newWhyCmd(), newImpactCmd())
 	addGrouped(root, groupAdditional, newVersionCmd(), newCompletionCmd())
 
 	root.SuggestionsMinimumDistance = 2

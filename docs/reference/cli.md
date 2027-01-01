@@ -29,6 +29,8 @@ Every command prints its own help with `--help`. This page documents all command
 | [`sator check [dir] [--only id] [--exact path]`](#sator-check) | Review explicit claims in a Go module without writing files or running project code. |
 | [`sator map [dir] --from path`](#sator-map) | Preview Go imports as a reviewable Markdown diagram. |
 | [`sator review --base directory [dir]`](#sator-review) | Compare Go imports and diagram evidence in two stable directories. |
+| [`sator why from to [dir]`](#sator-why) | Follow one shortest path of Go imports. |
+| [`sator impact package [dir]`](#sator-impact) | Find the Go packages that import a target directly or indirectly. |
 | [`sator version`](#sator-version) | Print the Sator version, commit and Go runtime (`sator -v` and `sator --version` print the short line). |
 | [`sator completion <shell>`](#sator-completion) | Print a shell completion script for `bash`, `zsh` or `fish`. |
 | `sator help [command]` | Show help for a command. Exits `64` on an unknown topic. |
@@ -57,6 +59,39 @@ The default page is `docs/architecture/overview.md`. Use one `--page` or repeat 
 The report covers non-test declarations across build variants. It skips directories starting with `.` or `_`, `vendor`, `testdata`, `node_modules` and nested modules. It never traverses symlink directories. A module-prefix import still counts when its destination has no scanned production source. This describes declarations, with no guarantee about linking or execution.
 
 In each tree the [read limits](#read-limits) apply across the entire scan. Directory entries include files skipped in a visited directory. Discovery allows 64 directory levels, 2,048 source packages and 8,192 distinct import pairs. Package paths must be representable as [selectors](#sator-map). A bad source file, exhausted budget, empty inventory or mismatched root fails with an operational error and no delta. Invalid arguments exit 64.
+
+## sator why
+
+```bash
+sator why internal/api internal/health ./orders
+sator why cmd/orders internal/ledger --base ../before --json
+```
+
+Give two distinct module-relative package paths, using `.` for a package at the module root. The optional directory defaults to `.`. Use `--base` once to compare two directories under the same [module and scan limits](#sator-review). Neither query needs a diagram.
+
+Each step follows a declared import from one scanned package to another. The search visits neighbors in lexical order and shows one shortest path. Files from different build variants can contribute to one path. An explanation does not demonstrate a runtime call.
+
+JSON includes `module`, `from`, `to`, `head` and, when requested, `base`. Each side has a `status` and an ordered `steps` array of imports with `from`, `to`, `path` and `line`.
+
+| Status | Meaning |
+|---|---|
+| `direct` | The source imports the target. |
+| `indirect` | The shortest path goes through at least one other package. |
+| `no_path` | Both packages exist in this inventory, with no path in this direction. |
+| `absent` | The `absent` array names endpoints without scanned production source on this side. Only possible in a comparison. |
+
+The last two outcomes have empty `steps`. All four exit 0. At least one tree must contain both packages. An unavailable answer exits 1. Invalid arguments exit 64.
+
+## sator impact
+
+```bash
+sator impact internal/health ./orders
+sator impact internal/ledger --json
+```
+
+Select one scanned package. The directory, package spelling, [scope and exits](#sator-why) follow `why` for a single tree. A target with no importers produces a successful empty list.
+
+JSON includes `module`, `package`, `direct`, `indirect` and `importers`. Each other package with a path to the target appears once, sorted by `distance` then `from`. The distance is the smallest number of imports to the target. Each row gives the first step with `from`, `to`, `path` and `line`. For indirect importers, follow `to` to the row whose `from` matches it. Each step reduces distance by one. See [the worked example](../guides/day-two.md#trace-a-dependency).
 
 ## sator map
 

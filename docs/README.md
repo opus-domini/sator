@@ -2,7 +2,9 @@
 
 Sator generates runnable Go projects and standalone TypeScript services with enforced import boundaries, non-empty test gates, and native CI, then hands every application file to your team. Every repository starts with [Faber](https://opus-domini.github.io/faber/) initialized for Day-2+ requirements, plans, execution evidence, and reviews (browsable locally via `faber ui`)—while your build and tests remain independent of both CLIs.
 
-**Reviewing a change?** [Compare two revisions](guides/day-two.md#compare-two-revisions) with `sator review --base ../before`. It reports direct Go import changes even without a diagram. [Check the current module](guides/day-two.md#review-a-go-module) with `sator check` or [preview a map](guides/day-two.md#preview-your-first-map) with `sator map`. All three commands work offline and leave your files untouched.
+**Reviewing a change?** [Compare two revisions](guides/day-two.md#compare-two-revisions) with `sator review --base ../before`. [Trace a dependency](guides/day-two.md#trace-a-dependency) with `sator why` or list its importers with `sator impact`. These commands work offline on Go modules, even without a diagram.
+
+To document the relationships you care about, [preview a map](guides/day-two.md#preview-your-first-map) with `sator map` and [check the current module](guides/day-two.md#review-a-go-module) with `sator check`.
 
 <nav class="learning-paths" aria-label="Choose a starting point">
 
