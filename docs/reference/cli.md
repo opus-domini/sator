@@ -43,7 +43,7 @@ sator review --base ../before ./orders --json
 sator review --base ../before ./orders --page docs/architecture/api.md --exact internal/api
 ```
 
-`--base` takes one directory. The head defaults to `.`. Use [two distinct local trees](../guides/day-two.md#compare-two-revisions) with the same Go module path. Changes are additions and removals of direct module imports, identified by source and target package. File moves, additional occurrences, diagram IDs and line changes do not create new pairs. The comparison does not evaluate the toolchain pin.
+`--base` takes one directory. For a directory named `--base`, write `--base ./--base`. Both `review` and `why` treat a separate word starting with `--` as an option. The head defaults to `.`. Use [two distinct local trees](../guides/day-two.md#compare-two-revisions) with the same Go module path. Changes are additions and removals of direct module imports, identified by source and target package. File moves, additional occurrences, diagram IDs and line changes do not create new pairs. The comparison does not evaluate the toolchain pin.
 
 The default page is `docs/architecture/overview.md`. Use one `--page` or repeat `--exact` as for [check](#sator-check). Either flag requires a diagram in the head. A base without one permits adoption. A previously covered page that disappears, an ambiguous diagram or an unavailable selected source makes the comparison incomplete.
 

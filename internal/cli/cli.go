@@ -141,9 +141,9 @@ func outputFlagsFirst(root *cobra.Command, args []string) []string {
 			continue
 		}
 		takes := takesValue(cmd, arg) && i+1 < len(args)
-		// Only new accepts --json as a separate value (for example a description).
-		// Keep missing inspection values invalid when moving the output flag.
-		if takes && cmd.Name() != "new" && isOutputFlag(args[i+1]) {
+		// Inspection commands require --name=--literal or a path like ./--dir.
+		// Keep adjacent options separate. New also accepts free-form flag values.
+		if takes && cmd.Name() != "new" && strings.HasPrefix(args[i+1], "--") {
 			rest = append(rest, arg+"=")
 			continue
 		}

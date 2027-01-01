@@ -67,6 +67,26 @@ func TestPathCommands(t *testing.T) {
 		t.Fatal(result)
 	}
 
+	t.Run("adjacent base flags", func(t *testing.T) {
+		for _, name := range []string{"--base", "--base=before", "--unknown"} {
+			for _, exists := range []bool{false, true} {
+				if exists {
+					putModuleFile(t, name+"/go.mod", "module example.org/orders\n")
+					putModuleFile(t, name+"/old.go", "package old\n")
+					text([]string{"why", "cmd/orders", "internal/ledger", "--base=./" + name}, "base ./"+name+" · absent")
+					text([]string{"review", "--base", "./" + name}, "base ./"+name+" → head .")
+				}
+				for _, command := range [][]string{{"why", "cmd/orders", "internal/ledger"}, {"review"}} {
+					var env cliErrorEnvelope
+					stackCLI(t, exitUsage, &env, append(command, "--base", name, "../before")...)
+					if env.Error.Code != errCodeUsage {
+						t.Fatal(name, env)
+					}
+				}
+			}
+		}
+	})
+
 	for _, args := range [][]string{
 		{"why"}, {"why", "a"}, {"why", "a", "b", "c", "d"}, {"why", ".", "."}, {"why", "../x", "."},
 		{"why", ".", "b", " "}, {"why", "a", "b", "--base"}, {"why", "a", "b", "--base="},
