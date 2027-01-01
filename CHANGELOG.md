@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.1](https://github.com/opus-domini/sator/compare/v0.1.0...v0.1.1) (2027-01-01)
+
+Did this pull request add a dependency? From the current Go module, run `sator review --base ../before` with an earlier copy of the same module in `../before`. You get added and removed imports with file and line, even when neither copy has a diagram. See the [day-two guide](https://opus-domini.github.io/sator/#/guides/day-two?id=compare-two-revisions) and [#31](https://github.com/opus-domini/sator/pull/31).
+
+### Features
+
+- **Review a change.** Separate new contradictions from inherited findings, resolved problems and withdrawn arrows. Use `--exact internal/api` to catch omissions from a selected package. A zero exit code can include import changes or inherited findings. Check coverage in the report.
+- **Trace one dependency.** Run `sator why internal/cli internal/health --base ../before` to see how a shortest path changed. It can show that a removed direct import still leaves an indirect path.
+- **Choose what to test.** Run `sator impact internal/health` to list direct and indirect importers, nearest first. The three commands work offline and accept `--json`. They read Go declarations across build variants and cannot prove runtime calls.
+- **Review Sator itself.** The pull request job now shows an advisory comparison of the target and proposed merge. Existing checks still apply.
+
+### Generated projects
+
+New Go API tests verify the status response fields. The embedded React client displays `degraded` for a valid degraded response and `unavailable` for invalid responses or failed requests. Existing projects keep their files. Generate a fresh project to compare the tests and client.
+
 ## [0.1.0](https://github.com/opus-domini/sator/compare/v0.0.5...v0.1.0) (2026-12-31)
 
 After a refactor, check whether a package gained a dependency that its diagram leaves out. In a Go module, try `sator map --from internal/api` with a package you own. Inspect the proposed arrows before copying the Markdown. Save the printed `sator check` command for future reviews. Both commands run offline and leave the project untouched. See the [day-two guide](https://opus-domini.github.io/sator/#/guides/day-two?id=preview-your-first-map) and [#28](https://github.com/opus-domini/sator/pull/28).
