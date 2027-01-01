@@ -6,6 +6,11 @@ set -euo pipefail
 
 binary=$1
 reviewer="$PWD/.github/scripts/review-imports.sh"
+# A contradiction can fail the exact self-check inside ci-fast. Report first.
+if ! sed '/run: make ci-fast$/q' .github/workflows/ci.yml | grep -F 'bash .github/scripts/review-imports.sh' >/dev/null; then
+  echo 'Report the proposed merge before the required gate can reject its overview' >&2
+  exit 1
+fi
 mkdir -p .work/tmp
 work="$(mktemp -d "$PWD/.work/tmp/review-test.XXXXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
@@ -142,14 +147,22 @@ unavailable "$binary" "$base" "$head" "$merge"
 
 cat >"$work/fake" <<'FAKE'
 #!/usr/bin/env bash
-printf '%s' "$REPORT"
+cat "$REPORT_FILE"
 FAKE
 chmod +x "$work/fake"
 valid='{"status":"no_regressions","base":{"checked":1,"coverage":"clean"},"head":{"checked":1,"coverage":"clean"},"new":[],"inherited":[],"resolved":[],"withdrawn":[],"added":[],"removed":[]}'
-export REPORT="$valid"
+export REPORT_FILE="$work/report"
+printf '%s' "$valid" >"$REPORT_FILE"
 summary="$(bash "$reviewer" "$work/fake" "$base" "$head" "$merge")"
 expect 'No new diagram contradictions'
-for REPORT in "" "{" "$valid$valid" \
+# jq can preserve the original spelling of a number with redundant decimals.
+printf -v padded '1.%01200000d' 0
+printf '%s' "${valid//:1/:$padded}" >"$REPORT_FILE"
+bash "$reviewer" "$work/fake" "$base" "$head" "$merge" >"$work/padded"
+[[ "$(wc -c <"$work/padded")" -lt 4096 ]]
+grep -Fq '1 → 1 claims checked' "$work/padded"
+issue='{"from":"a","to":"b","kind":"stale_arrow"}'
+for report in "" "{" "$valid$valid" \
   "$(jq '.error="internal detail"' <<<"$valid")" \
   "$(jq 'del(.removed)' <<<"$valid")" \
   "$(jq '.new=[{"from":"a","to":"b"}]' <<<"$valid")" \
@@ -159,7 +172,11 @@ for REPORT in "" "{" "$valid$valid" \
   "$(jq '.head.coverage="findings"' <<<"$valid")" \
   "$(jq '.head.coverage="incomplete"' <<<"$valid")" \
   "$(jq '.head={checked:0,coverage:"no_coverage"}' <<<"$valid")" \
+  "$(jq --argjson i "$issue" '.base={checked:0,coverage:"no_coverage"} | .resolved=[$i]' <<<"$valid")" \
+  "$(jq --argjson i "$issue" '.head.coverage="findings" | .inherited=[$i]' <<<"$valid")" \
+  "$(jq --argjson i "$issue" '.base={checked:2,coverage:"findings"} | .resolved=[$i] | .withdrawn=[$i]' <<<"$valid")" \
   "$(jq '.status="regressions"' <<<"$valid")"; do
+  printf '%s' "$report" >"$REPORT_FILE"
   unavailable "$work/fake" "$base" "$head" "$merge"
 done
 [[ -z "$(find "$work" -type d -name 'pr-review.*' -print -quit)" ]]

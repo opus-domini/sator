@@ -40,6 +40,20 @@ jq -ers --argjson rc "$rc" '
 		(.checked | type == "number" and . >= 0 and . <= 10000 and . == floor)
 		and ((.checked > 0 and (.coverage == "clean" or .coverage == "findings")) or
 		     (.checked == 0 and .coverage == "no_coverage") or .coverage == "incomplete");
+	def incomplete:
+		.base.coverage == "incomplete" or .head.coverage == "incomplete"
+		or (.base.coverage != "no_coverage" and .head.coverage == "no_coverage");
+	# Each classified arrow belongs to one group. A withdrawn arrow may
+	# previously have been true or stale. A repair needs evidence on both sides.
+	def classified:
+		(.inherited + .resolved | length) as $prior |
+		(.new + .inherited | length) as $current |
+		(.withdrawn | length) as $withdrawn |
+		(.new + .inherited + .resolved + .withdrawn | length == (unique_by([.from,.to]) | length))
+		and ($prior + $withdrawn <= .base.checked)
+		and ($current + (.resolved | length) <= .head.checked)
+		and (if .base.coverage == "findings" then $prior + $withdrawn > 0 else $prior == 0 end)
+		and ((.head.coverage == "findings") == ($current > 0));
 	def sample($label):
 		(.[:3][] | "- \($label) `\(.from)` → `\(.to)`"),
 		(if length > 3 then "  - \(length - 3) more in this group" else empty end);
@@ -51,11 +65,9 @@ jq -ers --argjson rc "$rc" '
 	then error("unavailable review evidence") end |
 
 	"### Sator · Go import review", "",
-	if .status == "incomplete" and $rc == 1 then
+	if .status == "incomplete" and $rc == 1 and incomplete then
 		"**Incomplete diagram evidence.** Check both copies before classifying findings."
-	elif .base.coverage == "incomplete" or .head.coverage == "incomplete"
-		or (.base.coverage != "no_coverage" and .head.coverage == "no_coverage")
-		or ((.head.coverage == "findings") != ((.new + .inherited | length) > 0))
+	elif incomplete or (classified | not)
 	then error("inconsistent diagram evidence")
 	elif .status == "regressions" and $rc == 1 and (.new | length) > 0 then
 		"**New diagram contradictions.**"
@@ -65,7 +77,7 @@ jq -ers --argjson rc "$rc" '
 	else error("unexpected review outcome") end,
 	"",
 	"- Direct imports · \(.added | length) added · \(.removed | length) removed",
-	"- Overview · \(.base.checked) → \(.head.checked) claims checked",
+	"- Overview · \(.base.checked | floor) → \(.head.checked | floor) claims checked",
 	if .status != "incomplete" and .head.coverage != "no_coverage" then
 		"- Findings · \(.new | length) new · \(.inherited | length) inherited · \(.resolved | length) resolved",
 		"- Claims withdrawn · \(.withdrawn | length)",

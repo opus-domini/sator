@@ -35,6 +35,18 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # The required gate can reject the very diagram this summary explains.
+      - name: Summarize Go import changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if ! make build || ! summary="$(bash .github/scripts/review-imports.sh bin/sator "$BASE_SHA" "$HEAD_SHA" "$GITHUB_SHA")"; then
+            summary=$'### Sator · Go import review unavailable\n\nCheck the merge parents and run the review locally.'
+          fi
+          printf '%s\n' "$summary" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Set up Faber
         run: bash .github/scripts/setup-faber.sh
 
@@ -45,17 +57,6 @@ jobs:
 
       - name: Run ci-fast
         run: make ci-fast
-
-      - name: Summarize Go import changes
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if ! summary="$(bash .github/scripts/review-imports.sh bin/sator "$BASE_SHA" "$HEAD_SHA" "$GITHUB_SHA")"; then
-            summary=$'### Sator · Go import review unavailable\n\nCheck the merge parents and run the review locally.'
-          fi
-          printf '%s\n' "$summary" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Test the review summary on disposable merges
         run: make test-pr-review

@@ -20,17 +20,17 @@
 
 ### M01: Summarize a proposed merge
 
-- [x] M01.TASK01 (IMP-01): Update `.github/workflows/ci.yml` and add `.github/scripts/review-imports.sh` · [EV-001](#ev-001)
-- [x] M01.TASK02 (IMP-02): Test snapshot selection and summary rendering in `scripts/test-pr-review.sh` and `Makefile` · [EV-001](#ev-001)
+- [x] M01.TASK01 (IMP-01): Update `.github/workflows/ci.yml` and add `.github/scripts/review-imports.sh` · [EV-003](#ev-003)
+- [x] M01.TASK02 (IMP-02): Test snapshot selection and summary rendering in `scripts/test-pr-review.sh` and `Makefile` · [EV-003](#ev-003)
 - [x] M01.TASK03 (IMP-03): Document usage in the Day-2 guide, architecture page and repository command list · [EV-001](#ev-001)
-- [x] M01.VAL01 (AC-01, AC-02): Exercise the helper with `make test-pr-review` · [EV-001](#ev-001)
+- [x] M01.VAL01 (AC-01, AC-02): Exercise the helper with `make test-pr-review` · [EV-003](#ev-003)
 - [x] M01.VAL02 (AC-03): Run the documented review on real archives · [EV-001](#ev-001)
-- [x] M01.CLOSE01: `make ci-fast` and `git diff --check` pass · [EV-001](#ev-001)
+- [x] M01.CLOSE01: `make ci-fast` and `git diff --check` pass · [EV-003](#ev-003)
 
 ### FINAL: Final Validation
 
-- [x] FINAL01: Run `make ci-full release-check` and `make test-portal` and inspect the rendered guide · [EV-001](#ev-001)
-- [x] FINAL02: Check tracked branch snapshots and run Faber structural checks on the four specs · [EV-001](#ev-001)
+- [x] FINAL01: Run `make ci-full release-check` and `make test-portal` and inspect the rendered guide · [EV-003](#ev-003)
+- [x] FINAL02: Check tracked branch snapshots and run Faber structural checks on the four specs · [EV-003](#ev-003)
 
 ## 2. Evidence
 
@@ -46,3 +46,23 @@
 - **Passed** FINAL01: make ci-full release-check and make test-portal passed. Inspected the rendered Day-2 guide, including the shell recipe, review decisions and live adoption criteria, and the architecture page with the isolated index explanation.
 - **Passed** FINAL02: Compared the tracked implementation with 9604154. Both had 11 Go import pairs and 19 exact checks across the eight selected packages with no contradictions. Verified the paths, upstream counts and toolchain in an empty environment. The Faber requirements, plan and execution checks passed for all four specs, with review checks for the first three and ADR 0009 recognized.
 - **Observed** M01.VAL01: A tracked import marked export-ignore disappeared from the initial Git archive and the fixture counted zero additions. Checking out the tracked trees with private indexes recovered the addition. A fake no_regressions report with incomplete coverage also passed the first filter. The helper now rejects it before publishing any text.
+
+### EV-002
+
+**Reopen summary scheduling, classification checks and count formatting**
+
+- **Recorded** 2027-01-01 on b1496c7
+- **Reopened** M01.TASK01, M01.TASK02, M01.VAL01 ([REV-001](review.md#rev-001), [REV-002](review.md#rev-002), [REV-003](review.md#rev-003)): The job would skip an available explanation after self-check failed. Earlier coverage did not constrain the claimed repairs and inherited findings. The numeric spelling of one checked count produced a summary larger than a megabyte.
+- **Also reopened** M01.CLOSE01, FINAL01, FINAL02
+
+### EV-003
+
+**Publish the advisory result before required checks and validate the evidence on both sides**
+
+- **Recorded** 2027-01-01 on b1496c7, uncommitted
+- **Repairs** [EV-002](#ev-002)
+- **Done** M01.TASK01, M01.TASK02 ([REV-001](review.md#rev-001), [REV-002](review.md#rev-002), [REV-003](review.md#rev-003))
+- **Passed** M01.VAL01 ([REV-001](review.md#rev-001), [REV-002](review.md#rev-002), [REV-003](review.md#rev-003)): Before the fix a new stale arrow failed self-check before the summary. After reordering, ran the workflow shell and make ci-fast on three disposable merges. The extra arrow produced a new contradiction, a missing overview produced incomplete evidence and a broken build produced unavailable. All three still failed the required gate. make test-pr-review, ShellCheck and actionlint passed. Seven inconsistent classifications now fail with empty output. The original padded input shrank from 1,200,219 bytes of Markdown to 218. The regression test pads both counts.
+- **Passed** M01.CLOSE01 ([REV-001](review.md#rev-001), [REV-002](review.md#rev-002), [REV-003](review.md#rev-003)): make ci-fast passed as part of ci-full with 91.6% coverage. git diff --check and git diff --cached --check passed.
+- **Passed** FINAL01 ([REV-001](review.md#rev-001), [REV-002](review.md#rev-002), [REV-003](review.md#rev-003)): make ci-full release-check and make test-portal passed. Confirmed the recipe and private index description in the rendered guide and architecture page.
+- **Passed** FINAL02 ([REV-001](review.md#rev-001), [REV-002](review.md#rev-002), [REV-003](review.md#rev-003)): The tracked implementation preserved 11 pairs and 19 exact checks on Sator. Faber checked the four sets of records and ADR 0009. Matched the real helper against CLI JSON for 400 ordered combinations of four import sets and five overview states on either side. There were 192 incomplete, 105 without regressions on covered pages, 87 regressions and 16 import-only comparisons.
