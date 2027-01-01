@@ -2,10 +2,18 @@
 
 ## [0.1.1](https://github.com/opus-domini/sator/compare/v0.1.0...v0.1.1) (2027-01-01)
 
+Did this pull request add a dependency? From the current Go module, run `sator review --base ../before` with an earlier copy of the same module in `../before`. You get added and removed imports with file and line, even when neither copy has a diagram. See the [day-two guide](https://opus-domini.github.io/sator/#/guides/day-two?id=compare-two-revisions) and [#31](https://github.com/opus-domini/sator/pull/31).
 
 ### Features
 
-* review Go import changes, trace dependencies and verify starter HTTP responses ([#31](https://github.com/opus-domini/sator/issues/31)) ([0ff6740](https://github.com/opus-domini/sator/commit/0ff67402409263f7c6158999d49d6e9b0f08c8f3))
+- **Review a change.** Separate new contradictions from inherited findings, resolved problems and withdrawn arrows. Use `--exact internal/api` to catch omissions from a selected package. A zero exit code can include import changes or inherited findings. Check coverage in the report.
+- **Trace one dependency.** Run `sator why internal/cli internal/health --base ../before` to see how a shortest path changed. It can show that a removed direct import still leaves an indirect path.
+- **Choose what to test.** Run `sator impact internal/health` to list direct and indirect importers, nearest first. The three commands work offline and accept `--json`. They read Go declarations across build variants and cannot prove runtime calls.
+- **Review Sator itself.** The pull request job now shows an advisory comparison of the target and proposed merge. Existing checks still apply.
+
+### Generated projects
+
+New Go API tests verify the status response fields. The embedded React client displays `degraded` for a valid degraded response and `unavailable` for invalid responses or failed requests. Existing projects keep their files. Generate a fresh project to compare the tests and client.
 
 ## [0.1.0](https://github.com/opus-domini/sator/compare/v0.0.5...v0.1.0) (2026-12-31)
 
