@@ -10,31 +10,32 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**The summary survives failed gates but accepts contradictory evidence and invalid paths**
+**The advisory summary checks the evidence for repairs and preserves required failures**
 
-- **Verdict** blocked · [EVAL-002](#eval-002)
-- **Reviewed** 2027-01-01 on 9e9b2b5
-- **Limit** I ran the workflow shell and gates locally on Linux, without a hosted pull request or live reviewer observations.
-- **Limit** For the second retrospective project I checked only anonymized results. For the full gate and browser checks I inspected execution logs.
+- **Verdict** approved · [EVAL-003](#eval-003)
+- **Reviewed** 2027-01-01 on bbb25a5
+- **Limit** I ran local Linux merges and the workflow shell. Hosted pull requests and live reviewer decisions remain unobserved.
+- **Limit** I replayed the nine Sator comparisons and checked anonymized evidence for the second project. I inspected the full gate and browser results in the execution logs.
+- **Limit** The report checks the default overview and selected JSON fields. The local binary supplies the underlying evidence. The summary cannot authenticate a pull request or establish that every import belongs in the architecture.
 
 ### Findings
 
-- [ ] [REV-004](#rev-004) (blocker): The reported import changes can contradict each other or the claimed repair
-- [ ] [REV-005](#rev-005) (blocker): A gap in covered evidence can appear as a completed repair
-- [ ] [REV-006](#rev-006) (blocker): An absolute path or parent traversal can appear as a package name
 - [x] [REV-001](#rev-001) (blocker): A diagram regression skips the summary that would explain it · resolved in [EVAL-002](#eval-002)
 - [x] [REV-002](#rev-002) (blocker): A report can claim a repair or an inherited finding without earlier evidence · resolved in [EVAL-002](#eval-002)
 - [x] [REV-003](#rev-003) (blocker): A checked count bypasses the summary size bound · resolved in [EVAL-002](#eval-002)
+- [x] [REV-004](#rev-004) (blocker): The reported import changes can contradict each other or the claimed repair · resolved in [EVAL-003](#eval-003)
+- [x] [REV-005](#rev-005) (blocker): A gap in covered evidence can appear as a completed repair · resolved in [EVAL-003](#eval-003)
+- [x] [REV-006](#rev-006) (blocker): An absolute path or parent traversal can appear as a package name · resolved in [EVAL-003](#eval-003)
 
 ### Criteria
 
-- **Failed** AC-02 ([REV-004](#rev-004), [REV-005](#rev-005), [REV-006](#rev-006)): The original failures are fixed. Further mutations of real CLI output still produced false repairs, inconsistent source deltas and out-of-scope filenames.
-- **Passed** AC-01, AC-03
+- **Passed** AC-01–AC-03
 
 ### History
 
 | Evaluation | Reviewed | Verdict | Open |
 | --- | --- | --- | ---: |
+| [EVAL-003](#eval-003) The advisory summary checks the evidence for repairs and preserves required failures | 2027-01-01 on bbb25a5 | approved | — |
 | [EVAL-002](#eval-002) The summary survives failed gates but accepts contradictory evidence and invalid paths | 2027-01-01 on 9e9b2b5 | blocked | 3 |
 | [EVAL-001](#eval-001) CI skips the summary on a contradictory overview and accepts misleading or unbounded reports | 2027-01-01 on be06495 | blocked | 3 |
 
@@ -156,3 +157,31 @@ I changed the source on the added pair and the corresponding resolved pair to `.
 #### Checks
 
 I compared `be06495..9e9b2b5`, [EV-003](execution.md#ev-003) and the earlier review. `make ci-fast` passed with 91.6% coverage and 19 exact claims. `make test-pr-review`, ShellCheck, actionlint and `git diff --check` passed. I extracted the actual workflow shell, compared summary files before and after each failed gate and used a real repaired overview as a control for the JSON mutations.
+
+### EVAL-003
+
+**The advisory summary checks the evidence for repairs and preserves required failures**
+
+- **Verdict** approved
+- **Reviewed** 2027-01-01 on bbb25a5
+- **Limit** I ran local Linux merges and the workflow shell. Hosted pull requests and live reviewer decisions remain unobserved.
+- **Limit** I replayed the nine Sator comparisons and checked anonymized evidence for the second project. I inspected the full gate and browser results in the execution logs.
+- **Limit** The report checks the default overview and selected JSON fields. The local binary supplies the underlying evidence. The summary cannot authenticate a pull request or establish that every import belongs in the architecture.
+
+<!-- faber:reviewed content sha256:01c282bef25e3f143218abe772c65ecca74ead3bf231f78fe8eff4fe51a579c8 after EV-005 -->
+
+#### Findings
+
+- **Resolved** [REV-004](#rev-004): I repeated the stale arrow repair with [EV-005](execution.md#ev-005). Adding the matching import produced one resolved finding. A changed target, duplicate addition, overlapping removal, missing addition, inconsistent total and inherited contradictions on changed pairs all failed with empty output.
+- **Resolved** [REV-005](#rev-005): Using the same real [EV-005](execution.md#ev-005) repair as a control, I inserted a gap or an unclassified finding separately on each side. Each mutation failed without a summary. Missing coverage still gave import-only or incomplete evidence as appropriate.
+- **Resolved** [REV-006](#rev-006): With [EV-005](execution.md#ev-005), absolute paths, parent traversal, empty components, a nested dot, a trailing component dot and a newline failed without output. The root selector passed. Uncontrolled module names and physical filenames stayed out of Markdown.
+
+#### Criteria
+
+- **Passed** AC-01: A depth-two clone with divergent parents counted only the topic addition against the first parent. Dirty staged and untracked sources did not affect it. Swapped parents, a wrong merge, missing history and invalid source yielded no verdict. The index and cleanup checks passed.
+- **Passed** AC-02: A mixed merge showed one new, one inherited, one resolved and one withdrawn claim together with one addition and one removal. A second fixture with 8,192 additions and 8,192 removals printed three samples per group in 388 bytes. The workflow reported a contradiction, a lost overview and a failed build before the required checks failed. Invalid report mutations produced no partial verdict.
+- **Passed** AC-03: The guide recipe reproduced all nine Sator records. The ten anonymized rows cover two projects and agree with the retrospective outcomes. I compared the unchanged guide, required CI checks, starter files and CLI with [EVAL-002](#eval-002). The guide retains a separate live adoption exercise.
+
+#### Checks
+
+I reviewed `9e9b2b5..bbb25a5` and [EV-005](execution.md#ev-005). `make ci-fast` passed with 91.6% coverage and 19 exact claims. `make test-pr-review`, ShellCheck, actionlint and `git diff --check` passed. I ran 21 negative controls on a real repair report and checked for both rejection and empty output. On three disposable failures I ran the extracted workflow step, confirmed `make self-check` failed and compared the summary before and after the failure.
