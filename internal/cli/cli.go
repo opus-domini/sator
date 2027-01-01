@@ -141,9 +141,9 @@ func outputFlagsFirst(root *cobra.Command, args []string) []string {
 			continue
 		}
 		takes := takesValue(cmd, arg) && i+1 < len(args)
-		// Neither inspection command accepts a flag as a value. Keep a missing
-		// value invalid when moving --json ahead of the other arguments.
-		if takes && (cmd.Name() == "check" || cmd.Name() == "map") && isOutputFlag(args[i+1]) {
+		// Only new accepts --json as a separate value (for example a description).
+		// Keep missing inspection values invalid when moving the output flag.
+		if takes && cmd.Name() != "new" && isOutputFlag(args[i+1]) {
 			rest = append(rest, arg+"=")
 			continue
 		}

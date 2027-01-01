@@ -88,7 +88,11 @@ func TestReviewCommand(t *testing.T) {
 		requireText(t, exitOK, []string{"review", "--base=../before"}, "base ../before → head .", "no regressions")
 	})
 	t.Run("usage before opening roots", func(t *testing.T) {
+		putModuleFile(t, "--json/go.mod", "module example.org/orders\n")
+		putModuleFile(t, "--json/a.go", "package a\n")
+		requireText(t, exitOK, []string{"review", "after", "--base=./--json"}, "base ./--json → head after")
 		for _, flags := range [][]string{
+			{"after", "--base"}, {"after", "--base=before", "--page"}, {"after", "--base=before", "--exact"},
 			{}, {"--base="}, {"--base", " "}, {"--base", "before", "--base=after"},
 			{"--base=a", "--page", "p.md", "--page=p.md"}, {"--base=a", "--page="}, {"--base=a", "--page=../bad.md"},
 			{"--base=a", "--exact=.", "--exact", "."}, {"--base=a", "--exact=/tmp"}, {"--base=a", "--only", "go.toolchain"},
