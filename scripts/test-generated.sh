@@ -47,6 +47,26 @@ check_project() {
 	make -C "$name" ci-fast
 }
 
+# Mutate the actual response tags without changing the Go field names.
+check_status_contract() (
+	cd "$1"
+	local dto=internal/api/dto.go field
+	local -a test_status=(scripts/go-test-nonempty.sh TestServerHealthEndpoints -count=1 -run '^TestServerHealthEndpoints$' ./internal/api)
+	cp "$dto" "$work/status-dto.go"
+	"${test_status[@]}" | tail -1
+	for field in version timestamp; do
+		sed "s/json:\"$field\"/json:\"renamed\"/" "$work/status-dto.go" >"$dto"
+		if "${test_status[@]}" >"$work/status-failure" 2>&1; then
+			echo "Status contract missed the renamed $field key in $1" >&2
+			exit 1
+		fi
+		grep -Fq "status $field =" "$work/status-failure" || { cat "$work/status-failure" >&2; exit 1; }
+		echo "Detected the renamed $field key in $1"
+	done
+	cp "$work/status-dto.go" "$dto"
+	"${test_status[@]}" | tail -1
+)
+
 # After scaffolding, the native service checks need neither generator on PATH.
 "$binary" new pulse --stack typescript
 (
@@ -258,9 +278,13 @@ check_project health
 check_project standalone --storage
 check_project pg-job --daemon --storage postgres
 check_project cobra --cli --api --storage
+check_project status-api --api --docs-lang pt-BR
+check_status_contract status-api
 check_project time --web --daemon --omarchy --storage --specs-lang pt-BR
+check_status_contract time
 (
 	cd time
+	scripts/go-test-nonempty.sh TestServerHealthDegradedOnStorageError -count=1 -run '^TestServerHealthDegradedOnStorageError$' ./internal/api | tail -1
 	test -s "$dist/index.html"
 	compgen -G "$dist/assets/*.js" >/dev/null
 	git add -A -- .

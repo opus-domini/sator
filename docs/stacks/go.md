@@ -40,6 +40,8 @@ curl -s http://127.0.0.1:8080/api/v1/status
 {"service":"flag-service","version":"dev","status":"ok","storage":"ok","timestamp":"2026-12-13T12:00:00Z"}
 ```
 
+The generated [HTTP contract test](go-recipes.md#verify-the-status-response) checks the response keys through the real handler. The embedded app displays a healthy or degraded status with the build version. A failed request or an invalid diagnostic shows `unavailable`.
+
 If liveness succeeds while readiness returns `503`, check [running locally](go-recipes.md#run-the-service-locally). Stop the server with Ctrl+C.
 
 ## Base vs full-stack layout
