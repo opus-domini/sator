@@ -10,21 +10,27 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**The embedded app reports a healthy status for timestamps its Go contract rejects**
+**The SPA rejects malformed dates and its tests catch raw errors outside the status text**
 
-- **Verdict** blocked · [EVAL-001](#eval-001)
-- **Reviewed** 2027-01-01 on 829b25f
-- **Limit** I tested on Linux with a Chromium browser, SQLite and a failing storage double. I did not exercise other browser engines or live database servers.
+- **Verdict** approved · [EVAL-002](#eval-002)
+- **Reviewed** 2027-01-01 on fa8fd4f
+- **Limit** I tested Linux with Chromium, SQLite and a failing storage double. I did not run other browser engines or external database servers.
 
 ### Findings
 
-- [ ] [REV-001](#rev-001) (blocker): The SPA accepts expanded years and nonzero milliseconds
-- [ ] [REV-002](#rev-002) (major): The UI tests miss a raw error rendered outside the status paragraph
+- [x] [REV-001](#rev-001) (blocker): The SPA accepts expanded years and nonzero milliseconds · resolved in [EVAL-002](#eval-002)
+- [x] [REV-002](#rev-002) (major): The UI tests miss a raw error rendered outside the status paragraph · resolved in [EVAL-002](#eval-002)
 
 ### Criteria
 
-- **Failed** AC-02 ([REV-001](#rev-001), [REV-002](#rev-002)): The live SPA accepted invalid timestamps and the test suite missed a visible diagnostic outside the status paragraph. Healthy, degraded, invalid JSON and failed request fixtures otherwise rendered the expected status.
-- **Passed** AC-01, AC-03
+- **Passed** AC-01–AC-03
+
+### History
+
+| Evaluation | Reviewed | Verdict | Open |
+| --- | --- | --- | ---: |
+| [EVAL-002](#eval-002) The SPA rejects malformed dates and its tests catch raw errors outside the status text | 2027-01-01 on fa8fd4f | approved | — |
+| [EVAL-001](#eval-001) The embedded app reports a healthy status for timestamps its Go contract rejects | 2027-01-01 on 829b25f | blocked | 2 |
 
 ## 2. Evaluations
 
@@ -71,3 +77,28 @@ The helper reads only the status element. In a scratch project I rendered the re
 #### Checks
 
 I reviewed `57f5ee0..829b25f` and [EV-001](execution.md#ev-001). In a detached checkout, `make ci-fast test-generated test-example`, `make test-portal` and `git diff --check 57f5ee0..829b25f` passed. I ran `TestStatusContractGuidance`, `TestServerHealthEndpoints` and `TestServerHealthDegradedOnStorageError` through `scripts/go-test-nonempty.sh`. I ran `make tidy ci-fast` in the generated projects. With the previous fetch logic, `make test-web` failed 10 of 11 cases. Restoring the client brought back 11 passes and `make build-web` succeeded. Three additional timestamp cases failed. An assertion on the full container caught the separate error disclosure mutation.
+
+### EVAL-002
+
+**The SPA rejects malformed dates and its tests catch raw errors outside the status text**
+
+- **Verdict** approved
+- **Reviewed** 2027-01-01 on fa8fd4f
+- **Limit** I tested Linux with Chromium, SQLite and a failing storage double. I did not run other browser engines or external database servers.
+
+<!-- faber:reviewed content sha256:96b6d346d30b576a5d91bc95034b8838fa40a388abafe17fb1b70370084ceb5c after EV-003 -->
+
+#### Findings
+
+- **Resolved** [REV-001](#rev-001): I verified the width check from [EV-003](execution.md#ev-003). The Go handler test and live browser both rejected expanded and negative years, zero and nonzero milliseconds and February 29 in 2026. Both accepted February 29 in 2028 and the restored handler. Removing the width check failed three mounted cases.
+- **Resolved** [REV-002](#rev-002): With [EV-003](execution.md#ev-003), adding the raw rejected request error to a sibling `aside` failed the whole-component assertion. The test identified the unique marker even when the project description included its prefix. The unmodified app passed with both the default description and one containing the marker prefix.
+
+#### Criteria
+
+- **Passed** AC-01: Both generated storage modes caught independent `version` and `timestamp` renames and passed after restoration. The focused degraded storage test also passed.
+- **Passed** AC-02: All 15 mounted cases passed after restoration. The component rendered valid statuses with the version and showed `unavailable` for bad fields, mismatched HTTP codes, invalid JSON and network failure. No private marker appeared.
+- **Passed** AC-03: Both fresh web variants passed `make tidy ci-fast` with neither generator on PATH. I checked the English and Portuguese quickstarts, the rendered import limitation and the embedded page against live 200 and 503 responses.
+
+#### Checks
+
+I compared `829b25f..fa8fd4f` with [EV-002](execution.md#ev-002) and [EV-003](execution.md#ev-003). `git diff --check`, `make ci-fast test-generated test-example`, `make test-portal` and the focused `TestStatusContractGuidance` run passed. I used `scripts/go-test-nonempty.sh` on each timestamp mutation and `agent-browser` on the rebuilt application. Restoring the original fetch logic failed 14 of 15 tests. The repaired client passed `make test-web build-web`.
