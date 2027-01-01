@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# Exercise the workflow helper against real merge objects without a remote.
+# Backticks in these fixtures are literal Markdown.
+# shellcheck disable=SC2016
+set -euo pipefail
+
+binary=$1
+reviewer="$PWD/.github/scripts/review-imports.sh"
+mkdir -p .work/tmp
+work="$(mktemp -d "$PWD/.work/tmp/review-test.XXXXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+git init -q --initial-branch=main --object-format=sha1 "$work/repo"
+cd "$work/repo"
+git config user.name Fixture
+git config user.email fixture@example.org
+git config core.hooksPath /dev/null
+
+snapshot() {
+  git add -A -- go.mod a b c docs
+  git commit-tree "$(git write-tree)" -m fixture "$@"
+}
+page=docs/architecture/overview.md
+diagram() {
+  cat >"$page" <<'NODES'
+```mermaid
+flowchart TB
+  accTitle: Go imports
+  A("a")
+  B("b")
+  C("c")
+NODES
+  printf '  %s\n' "$@" >>"$page"
+  cat >>"$page" <<'LEGEND'
+```
+
+Package labels are relative to the module root. Solid arrows represent direct Go package imports.
+LEGEND
+}
+propose() {
+  head=$(git commit-tree "$base^{tree}" -p "$base" -m topic)
+  merge=$(snapshot -p "$base" -p "$head")
+  git update-ref HEAD "$merge"
+}
+review() {
+  propose
+  echo 'invalid source' >a/untracked.go
+  summary="$(bash "$reviewer" "$binary" "$base" "$head" "$merge")"
+  rm a/untracked.go
+}
+expect() {
+  grep -Fq -- "$1" <<<"$summary" || { printf 'Missing %s in\n%s\n' "$1" "$summary" >&2; exit 1; }
+}
+reject() {
+  if grep -Fq -- "$1" <<<"$summary"; then
+    printf 'Unexpected %s in\n%s\n' "$1" "$summary" >&2
+    exit 1
+  fi
+}
+unavailable() {
+  if bash "$reviewer" "$@" >"$work/out" 2>"$work/err" || [[ -s "$work/out" ]]; then
+    echo 'A failed comparison must leave the summary empty' >&2
+    exit 1
+  fi
+}
+
+mkdir -p a b c docs/architecture
+echo 'module example.org/orders' >go.mod
+echo 'package a' >a/file.go
+echo 'package b' >b/file.go
+echo 'package c' >c/file.go
+base=$(snapshot)
+# A tracked source can be excluded from release tarballs and still ship in a checkout.
+echo 'file.go export-ignore' >a/.gitattributes
+echo 'import _ "example.org/orders/b"' >>a/file.go
+review
+expect 'Imports only'
+expect '1 added · 0 removed'
+expect 'Added `a` → `b`'
+reject 'No new'
+# CI has a shallow checkout. Its two parents are sufficient.
+git clone -q --no-local --depth 2 . "$work/shallow"
+(
+  cd "$work/shallow"
+  echo 'invalid source' >a/file.go
+  git add -- a/file.go
+  index=$(git write-tree)
+  [[ "$(bash "$reviewer" "$binary" "$base" "$head" "$merge")" == "$summary" ]]
+  [[ "$(git write-tree)" == "$index" && "$(cat a/file.go)" == 'invalid source' ]]
+)
+unavailable "$binary" "$head" "$base" "$merge"
+unavailable "$binary" "$base" "$head" "$head"
+unavailable "$binary" HEAD "$head" "$merge"
+git clone -q --no-local --depth 1 . "$work/truncated"
+(cd "$work/truncated" && unavailable "$binary" "$base" "$head" "$merge")
+
+base=$merge
+diagram 'A --> B'
+review
+expect 'No new diagram contradictions'
+expect '0 → 1 claims checked'
+base=$merge
+echo 'package a' >a/file.go
+diagram 'A --> B' 'A --> C'
+review
+expect 'New diagram contradictions'
+expect '2 new · 0 inherited · 0 resolved'
+expect 'New contradiction `a` → `c`'
+expect 'Removed `a` → `b`'
+base=$merge
+diagram 'A --> B'
+review
+expect '0 new · 1 inherited · 0 resolved'
+expect 'Withdrawn `a` → `c`'
+base=$merge
+echo 'import _ "example.org/orders/b"' >>a/file.go
+review
+expect '0 new · 0 inherited · 1 resolved'
+rm "$page"
+review
+expect 'Incomplete diagram evidence'
+expect '1 → 0 claims checked'
+expect '1 added · 0 removed'
+reject 'resolved'
+reject 'No new'
+
+hostile='a/`@unexpected`.go'
+echo 'package a' >"$hostile"
+for target in z1 z2 z3 z4 z5; do
+  printf 'import _ "example.org/orders/%s"\n' "$target" >>"$hostile"
+done
+review
+expect '6 added · 0 removed'
+expect '3 more in this group'
+reject 'unexpected'
+reject 'z3'
+# Break the package declaration itself. Import inspection stops before function bodies.
+echo 'invalid source' >a/file.go
+propose
+unavailable "$binary" "$base" "$head" "$merge"
+
+cat >"$work/fake" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s' "$REPORT"
+FAKE
+chmod +x "$work/fake"
+valid='{"status":"no_regressions","base":{"checked":1,"coverage":"clean"},"head":{"checked":1,"coverage":"clean"},"new":[],"inherited":[],"resolved":[],"withdrawn":[],"added":[],"removed":[]}'
+export REPORT="$valid"
+summary="$(bash "$reviewer" "$work/fake" "$base" "$head" "$merge")"
+expect 'No new diagram contradictions'
+for REPORT in "" "{" "$valid$valid" \
+  "$(jq '.error="internal detail"' <<<"$valid")" \
+  "$(jq 'del(.removed)' <<<"$valid")" \
+  "$(jq '.new=[{"from":"a","to":"b"}]' <<<"$valid")" \
+  "$(jq '.added=[{"from":"a","to":"`\n# injection"}]' <<<"$valid")" \
+  "$(jq '.head.checked=-1' <<<"$valid")" \
+  "$(jq '.head.checked=0' <<<"$valid")" \
+  "$(jq '.head.coverage="findings"' <<<"$valid")" \
+  "$(jq '.head.coverage="incomplete"' <<<"$valid")" \
+  "$(jq '.head={checked:0,coverage:"no_coverage"}' <<<"$valid")" \
+  "$(jq '.status="regressions"' <<<"$valid")"; do
+  unavailable "$work/fake" "$base" "$head" "$merge"
+done
+[[ -z "$(find "$work" -type d -name 'pr-review.*' -print -quit)" ]]
+echo 'Verified merge selection, review outcomes, bounded Markdown and unavailable evidence.'

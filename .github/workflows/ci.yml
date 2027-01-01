@@ -27,6 +27,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Setup Go
@@ -44,6 +45,20 @@ jobs:
 
       - name: Run ci-fast
         run: make ci-fast
+
+      - name: Summarize Go import changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if ! summary="$(bash .github/scripts/review-imports.sh bin/sator "$BASE_SHA" "$HEAD_SHA" "$GITHUB_SHA")"; then
+            summary=$'### Sator · Go import review unavailable\n\nCheck the merge parents and run the review locally.'
+          fi
+          printf '%s\n' "$summary" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Test the review summary on disposable merges
+        run: make test-pr-review
 
       - name: Exercise the source and release installers
         run: make test-install

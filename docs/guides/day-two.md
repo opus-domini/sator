@@ -62,6 +62,32 @@ Review the direct importer first. Follow the two-hop row back to the CLI to see 
 
 See [why](../reference/cli.md#sator-why) for missing packages and [impact](../reference/cli.md#sator-impact) for the JSON fields.
 
+## Use the JSON report in a pull request
+
+With the two [module copies](#compare-two-revisions) still in place, keep the full report when a command returns a nonzero exit code.
+
+```bash
+rc=0
+report=$(sator review --base ../before --json) || rc=$?
+printf '%s\n' "$report"
+printf 'Exit code %s\n' "$rc"
+```
+
+Read `status` alongside the exit code. A `regressions` or `incomplete` report exits with 1 and still describes the import changes. An error envelope has no comparison. An empty `new` list alone cannot tell you whether any claims were checked.
+
+| Evidence | Question for the reviewer |
+|---|---|
+| Added or removed import | Does that direction belong here? Use `why` with both copies to see whether another path exists. Use `impact` on the imported package to select tests. |
+| New or inherited contradiction | Which change introduced it? Open the reported location. Record an existing problem separately. |
+| Resolved finding or withdrawn claim | Was the claim verified again, or did the diagram stop making it? |
+| Imports only, incomplete or unavailable | Check coverage and the two input revisions before drawing a conclusion about the overview. |
+
+Sator's own CI compares the target branch with the [proposed merge](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request). This answers what would change on the target today. The local merge-base example answers what changed on your branch since it diverged. To reproduce CI, use the first parent of the proposed merge as the base and the proposed merge itself as the current copy.
+
+The [job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary) shows counts and up to three examples per displayed group. It covers the default overview. Run the full command locally for locations or to select a detailed page. The summary is advisory and the generated projects keep their own CI.
+
+Before deciding whether to block merges, try ten live pull request reviews across two Go projects. Record the revisions, coverage, decision and a short reason for each. Count how often a reviewer changed code, clarified a diagram, accepted the change as intended, found noise or lacked evidence. Check for missed dependencies too. Replaying history tests the comparison. Only reviewers can say whether seeing it in time changed a decision.
+
 ## Review a Go module
 
 If your module has no import diagram yet, [start with a preview](#preview-your-first-map).
