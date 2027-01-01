@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/opus-domini/sator/compare/v0.1.0...v0.1.1) (2027-01-01)
+
+
+### Features
+
+* review Go import changes, trace dependencies and verify starter HTTP responses ([#31](https://github.com/opus-domini/sator/issues/31)) ([0ff6740](https://github.com/opus-domini/sator/commit/0ff67402409263f7c6158999d49d6e9b0f08c8f3))
+
 ## [0.1.0](https://github.com/opus-domini/sator/compare/v0.0.5...v0.1.0) (2026-12-31)
 
 After a refactor, check whether a package gained a dependency that its diagram leaves out. In a Go module, try `sator map --from internal/api` with a package you own. Inspect the proposed arrows before copying the Markdown. Save the printed `sator check` command for future reviews. Both commands run offline and leave the project untouched. See the [day-two guide](https://opus-domini.github.io/sator/#/guides/day-two?id=preview-your-first-map) and [#28](https://github.com/opus-domini/sator/pull/28).
