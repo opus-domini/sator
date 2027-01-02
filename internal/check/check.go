@@ -169,6 +169,11 @@ func openModule(ctx context.Context, dir string) (*os.Root, *modfile.File, error
 	}
 	_, root, err := safefs.OpenDir(dir)
 	if err != nil {
+		// PathError prints the absolute path without escaping control characters.
+		// Name the selected directory once and retain the underlying cause.
+		if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
+			err = pathErr.Err
+		}
 		return nil, nil, fmt.Errorf("open module directory %q: %w", dir, err)
 	}
 	mod, err := readModule(root)

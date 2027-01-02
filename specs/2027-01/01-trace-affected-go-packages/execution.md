@@ -20,19 +20,19 @@
 
 ### M01: Identify changed Go packages and explain their unchanged consumers
 
-- [x] M01.TASK01 (IMP-01): Extend `internal/check/` with file comparisons and reverse searches · [EV-001](#ev-001)
-- [x] M01.TASK02 (IMP-02): Expose `affected` in `internal/cli/{cli,affected,affected_test}.go` · [EV-001](#ev-001)
+- [x] M01.TASK01 (IMP-01): Extend `internal/check/` with file comparisons and reverse searches · [EV-003](#ev-003)
+- [x] M01.TASK02 (IMP-02): Expose `affected` in `internal/cli/{cli,affected,affected_test}.go` · [EV-003](#ev-003)
 - [x] M01.TASK03 (IMP-03): Update the README, docs landing page, Day-2 guide, reference and architecture page · [EV-001](#ev-001)
-- [x] M01.VAL01 (AC-01): Run `TestAffectedFiles` and `TestSourceBudget` with the nonempty runner · [EV-001](#ev-001)
-- [x] M01.VAL02 (AC-02): Run `TestAffectedPaths`, `TestImpact` and `TestReviewRoutes` with the same runner · [EV-001](#ev-001)
-- [x] M01.VAL03 (AC-03, AC-04): Run `TestAffectedCommand` and `TestAffectedBoundaries` with the nonempty runner · [EV-001](#ev-001)
-- [x] M01.VAL04 (AC-02, AC-04): Exercise the built binary against a separate graph calculation · [EV-001](#ev-001)
-- [x] M01.CLOSE01: `make ci-fast`, `make test-pr-review` and `git diff --check` pass · [EV-001](#ev-001)
+- [x] M01.VAL01 (AC-01): Run `TestAffectedFiles` and `TestSourceBudget` with the nonempty runner · [EV-003](#ev-003)
+- [x] M01.VAL02 (AC-02): Run `TestAffectedPaths`, `TestImpact` and `TestReviewRoutes` with the same runner · [EV-003](#ev-003)
+- [x] M01.VAL03 (AC-03, AC-04): Run `TestAffectedCommand` and `TestAffectedBoundaries` with the nonempty runner · [EV-003](#ev-003)
+- [x] M01.VAL04 (AC-02, AC-04): Exercise the built binary against a separate graph calculation · [EV-003](#ev-003)
+- [x] M01.CLOSE01: `make ci-fast`, `make test-pr-review` and `git diff --check` pass · [EV-003](#ev-003)
 
 ### FINAL: Final Validation
 
-- [x] FINAL01: Replay all 881 comparable snapshots and check selected consumers and file evidence · [EV-001](#ev-001)
-- [x] FINAL02: Run `make test-portal`, verify the guide with the binary and inspect rendered pages · [EV-001](#ev-001)
+- [x] FINAL01: Replay all 881 comparable snapshots and check selected consumers and file evidence · [EV-003](#ev-003)
+- [x] FINAL02: Run `make test-portal`, verify the guide with the binary and inspect rendered pages · [EV-003](#ev-003)
 
 ## 2. Evidence
 
@@ -49,3 +49,26 @@
 - **Passed** M01.CLOSE01: make ci-fast passed with 92.4% statement coverage and 19 exact checks. make test-pr-review, faber docs check and git diff --check passed.
 - **Passed** FINAL01: Compared all 881 eligible transitions against file paths and blob identities from Git and a separate traversal. All 2,314 file changes and 1,649 unchanged importer rows matched. Rechecked 245 paths with why, 24 inspection suggestions and 11 map previews with missing-import controls in isolated copies.
 - **Passed** FINAL02: make test-portal passed. Reproduced the guide with unchanged import pairs and a modified ledger under an empty PATH. Matched the binary output in the guide and inspected the rendered guide, reference and architecture page using agent-browser.
+
+### EV-002
+
+**Remove the repeated unsafe path from failed directory opens**
+
+- **Recorded** 2027-01-01 on 80a0ee9
+- **Reopened** M01.TASK01, M01.TASK02, M01.VAL01–VAL04 ([REV-001](review.md#rev-001)): The failed module open echoed an unquoted path after a quoted one on both sides. Recheck the shared module opener and the CLI boundary.
+- **Also reopened** M01.CLOSE01, FINAL01, FINAL02
+
+### EV-003
+
+**Keep module directory failures on one line**
+
+- **Recorded** 2027-01-01 on 80a0ee9, uncommitted
+- **Repairs** [EV-002](#ev-002)
+- **Done** M01.TASK01, M01.TASK02 ([REV-001](review.md#rev-001))
+- **Passed** M01.VAL01 ([REV-001](review.md#rev-001)): TestAffectedFiles and TestSourceBudget passed after the repair. The production file comparison and budget are unchanged.
+- **Passed** M01.VAL02 ([REV-001](review.md#rev-001)): TestAffectedPaths, TestImpact and TestReviewRoutes passed again through the nonempty runner. Compared 245 changes with why and verified 7,077 random import changes.
+- **Passed** M01.VAL03 ([REV-001](review.md#rev-001)): TestAffectedDirectoryErrors caught 24 raw diagnostics before the repair. It and both affected boundary and CLI tests passed after the shared module opener retained the cause and named the selected directory once. Both OpenDir tests passed. Rechecked 216 bad directory selections across seven commands in text and JSON on Linux.
+- **Passed** M01.VAL04 ([REV-001](review.md#rev-001)): Rechecked all 1,322 importer witnesses in 360 comparisons. At 2,048 packages the longest chain reached 2,047. At 8,192 pairs the longest route reached 512. Both scans refused one extra item without a partial report.
+- **Passed** M01.CLOSE01 ([REV-001](review.md#rev-001)): make ci-fast passed with 92.4% coverage and 19 exact checks. make test-pr-review, shellcheck on both summary scripts, faber docs check and git diff --check passed.
+- **Passed** FINAL01 ([REV-001](review.md#rev-001)): The same 881 historical comparisons passed again after the directory repair. Verified 2,314 changed files and 1,649 importer rows independently. Retested 24 inspection examples, all eleven proposed pages and their negative controls.
+- **Passed** FINAL02 ([REV-001](review.md#rev-001)): Reproduced the ledger example, ran make test-portal and read the guide, reference and architecture page rendered by agent-browser after the fix.
