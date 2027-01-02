@@ -58,6 +58,8 @@ The [inspect command](../reference/cli.md#sator-inspect) uses one snapshot of th
 
 The [review command](../reference/cli.md#sator-review) inventories each selected module once, compares the declared pairs and evaluates a page against that inventory. An invalid source aborts the comparison. An incomplete diagram leaves the source changes available but prevents classification of findings. [ADR 0009](adr/0009-review-go-module-pairs.md) explains why callers provide directories.
 
+For each added import the comparison looks for a path in the base. For removals it searches the head. It groups changes by source to reuse a breadth-first walk of the opposite tree. Each indirect result keeps just the distance and first hop. An unscanned endpoint prevents a conclusion about reachability.
+
 The [map command](../reference/cli.md#sator-map) reads selected packages directly. It assembles a full proposal before printing it, so a missing file or exhausted budget cannot produce a partial diagram. It shares the module reader, import evidence and literal legends with the checker.
 
 The [check command](../reference/cli.md#sator-check) goes from the CLI to `internal/check` without passing through scaffold, templates or generation defaults. It reads the module's own declarations and keeps gaps separate from contradictions. A stale import arrow can be reported even if another package could not be read. The independent generator test still requires complete graph equality. [ADR 0005](adr/0005-inspect-live-go-claims.md) describes the boundary and its trade-offs.
@@ -88,6 +90,7 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Reviewers can distinguish skipped, contradicted and incomplete checks in the same report | `TestCheckToolchainCoverage` and `TestCheckMixedResults` (`internal/cli`) |
 | Discovery counts distinct declared pairs shown on one page and preserves the inventory on page errors | `TestInspect` and `TestInspectBoundaries` (`internal/check`) |
 | Inspection suggests real package names and distinguishes observations from failed queries | `TestInspectCommand` (`internal/cli`) |
+| A direct change carries evidence from the opposite tree even if the diagram is incomplete | `TestReviewRoutes` (`internal/check`) |
 | A selected review requires evidence from that check, rejects ambiguous selectors and completes both IDs | `TestCheckOnly`, `TestCheckOnlyUsage` and `TestCheckOnlyCompletion` (`internal/cli`) |
 | Unsafe, oversized and ambiguous inputs cannot earn a clean diagram review | `TestMissingAndUnsafeInput`, `TestSourceBudget` and `TestDiagramSelection` (`internal/check`) |
 | Generated Go profiles across all 4 SQL engines and full capabilities compile, test and pass `golangci-lint` | `TestGoldenGeneratedProjectsCompileTestAndLint` (`internal/scaffold`) |

@@ -76,12 +76,21 @@ The default page is `docs/architecture/overview.md`. Use one `--page` or repeat 
 |---|---|
 | `module`, `page`, `exact` | The common module and page, plus the sorted exact sources when requested. |
 | `base`, `head` | Each has `packages`, `imports`, `unresolved` target paths without scanned sources, diagram `coverage`, `checked` count and `gaps`. |
-| `added`, `removed` | Distinct pairs with `from`, `to`, `path` and `line`. Read additions in the head and removals in the base. |
+| `added`, `removed` | Distinct pairs with `from`, `to`, `path`, `line` and `other`. Read additions in the head and removals in the base. |
 | `new`, `inherited` | Head evidence for contradictions. A `stale_arrow` points to the page. A `missing_arrow` points to Go source under exact coverage. |
 | `resolved`, `withdrawn` | Base evidence. A supported repair resolves a finding. Deleting an arrow withdraws a promise, including a previously true one. |
 | `status` | `no_regressions` exits 0 even with inherited findings or changed imports. `regressions` exits 1 on new findings. `incomplete` exits 1 with the source delta and any `unclassified` findings on their respective sides. |
 
-The report covers non-test declarations across build variants. It skips directories starting with `.` or `_`, `vendor`, `testdata`, `node_modules` and nested modules. It never traverses symlink directories. A module-prefix import still counts when its destination has no scanned production source. This describes declarations, with no guarantee about linking or execution.
+Each `other` object describes a path in the same direction in the **base for additions** and the **head for removals**. These observations leave the diagram verdict unchanged, even if the page is incomplete.
+
+| `other.status` | Evidence in that tree |
+|---|---|
+| `indirect` | `distance` counts imports on a shortest path. `via` is the first package after the source. Run [`sator why`](#sator-why) for every step on that path. |
+| `no_path` | Both endpoints were scanned. No path connects them in this direction. |
+| `absent` | `absent` lists the endpoints without scanned source, once each in source then target order. |
+| `self` | The declaration names its own source package and that package exists in the other tree. No path is inferred. An absent package takes precedence. |
+
+The report covers non-test declarations across build variants. It skips directories starting with `.` or `_`, `vendor`, `testdata`, `node_modules` and nested modules. It never traverses symlink directories. A module-prefix import still counts when its destination has no scanned production source. Check `unresolved` on the declaring side too. This describes declarations, with no guarantee about linking or execution.
 
 In each tree the [read limits](#read-limits) apply across the entire scan. Directory entries include files skipped in a visited directory. Discovery allows 64 directory levels, 2,048 source packages and 8,192 distinct import pairs. Package paths must be representable as [selectors](#sator-map). A bad source file, exhausted budget, empty inventory or mismatched root fails with an operational error and no delta. Invalid arguments exit 64.
 

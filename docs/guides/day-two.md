@@ -47,13 +47,21 @@ sator review --base ../before
 
 Keep the temporary checkout for any follow-up questions. When you finish, remove it with `git worktree remove ../before`.
 
-Read `+` lines in the current tree and `−` lines in the base. Suppose your CLI starts importing `internal/ledger`. An overview that only says the command imports the CLI still passes. The review shows the new pair and where to look.
+Read `+` locations in the current tree and `−` locations in the base. The end of each line describes the **other** tree. Suppose your CLI starts importing an existing `internal/ledger` package. An overview that only says the command imports the CLI still passes. The review shows the new pair and where to look.
 
 ```text
-    +  internal/cli → internal/ledger  internal/cli/pkg.go:2
+    +  internal/cli → internal/ledger  internal/cli/pkg.go:2  · base no path
 ```
 
-Decide whether that dependency belongs in the CLI. If it does, decide whether readers need to see it in the overview. To hold the CLI to a complete map, run `sator review --base ../before --exact internal/cli`. Use `--page docs/architecture/entrypoints.md` too if the team keeps that detail on a separate page.
+Both packages existed before, with no path from the CLI to the ledger. Decide whether that dependency belongs in the CLI. If it does, decide whether readers need to see it in the overview. To hold the CLI to a complete map, run `sator review --base ../before --exact internal/cli`. Use `--page docs/architecture/entrypoints.md` too if the team keeps that detail on a separate page.
+
+Consider a second change where the command removes a direct import but still reaches the ledger through the CLI.
+
+```text
+    −  cmd/orders → internal/ledger  cmd/orders/main.go:3  · head indirect via internal/cli (2 hops)
+```
+
+The command now delegates that dependency to the CLI. If the goal was full isolation, [trace the remaining path](#trace-a-dependency). If you see `absent`, first check the named endpoints against the scan exclusions. A missing endpoint leaves the path question open.
 
 An inherited problem alone leaves the exit code at zero. Use `sator check --only go.direct-import` to see every current contradiction. A withdrawn arrow means the overview stopped making a claim. Review that edit before accepting it. See the [review reference](../reference/cli.md#sator-review) for limits and JSON fields.
 
@@ -104,7 +112,7 @@ Read `status` alongside the exit code. A `regressions` or `incomplete` report ex
 
 | Evidence | Question for the reviewer |
 |---|---|
-| Added or removed import | Does that direction belong here? Use `why` with both copies to see whether another path exists. Use `impact` on the imported package to select tests. |
+| Added or removed import | Does that direction belong here? Read the opposite tree on the same line. Use `why` for the full path and `impact` on the imported package to select tests. |
 | New or inherited contradiction | Which change introduced it? Open the reported location. Record an existing problem separately. |
 | Resolved finding or withdrawn claim | Was the claim verified again, or did the diagram stop making it? |
 | Imports only, incomplete or unavailable | Check coverage and the two input revisions before drawing a conclusion about the overview. |

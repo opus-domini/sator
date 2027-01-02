@@ -27,12 +27,28 @@ type Review struct {
 	Exact     []string `json:"exact,omitempty"`
 	Base      Snapshot `json:"base"`
 	Head      Snapshot `json:"head"`
-	Added     []Import `json:"added"`
-	Removed   []Import `json:"removed"`
+	Added     []Change `json:"added"`
+	Removed   []Change `json:"removed"`
 	New       []Issue  `json:"new"`
 	Inherited []Issue  `json:"inherited"`
 	Resolved  []Issue  `json:"resolved"`
 	Withdrawn []Import `json:"withdrawn"`
+}
+
+// Change locates a declaration and summarizes the same direction in the
+// other tree (base for an addition, head for a removal).
+type Change struct {
+	Import
+	Other Connection `json:"other"`
+}
+
+// Connection names the first hop and length of an indirect route. Missing
+// endpoints, self-imports and disconnected packages have no route to display.
+type Connection struct {
+	Status   string   `json:"status"`
+	Distance int      `json:"distance,omitempty"`
+	Via      string   `json:"via,omitempty"`
+	Absent   []string `json:"absent,omitempty"`
 }
 
 // Snapshot reports diagram evidence independently of source inventory size.
@@ -87,7 +103,7 @@ func Compare(ctx context.Context, base, dir string, opts Options) (Review, error
 	review := Review{
 		Module: module, Status: NoRegressions, Page: cmp.Or(opts.Page, overview),
 		Exact: slices.Sorted(slices.Values(opts.Exact)), Base: before.summary, Head: after.summary,
-		Added: after.changesFrom(before.packages), Removed: before.changesFrom(after.packages),
+		Added: after.changesFrom(ctx, before), Removed: before.changesFrom(ctx, after),
 		New: []Issue{}, Inherited: []Issue{}, Resolved: []Issue{}, Withdrawn: []Import{},
 	}
 	review.compareClaims(before, after, opts.Page != "" || len(opts.Exact) > 0)
@@ -136,17 +152,51 @@ func readEvidence(ctx context.Context, root *os.Root, module string, opts Option
 	return e, nil
 }
 
-func (e evidence) changesFrom(other inventory) []Import {
-	delta := []Import{}
+func (e evidence) changesFrom(ctx context.Context, other evidence) []Change {
+	delta := []Change{}
+	var graph *traversal
+	var start string
 	for _, edge := range e.imports {
-		if src := other[edge.From]; src != nil {
+		if ctx.Err() != nil {
+			return nil // Compare discards the whole report on cancellation.
+		}
+		if src := other.packages[edge.From]; src != nil {
 			if _, found := src.imports[edge.To]; found {
 				continue
 			}
 		}
-		delta = append(delta, edge)
+		var connection Connection
+		switch missing := other.packages.absent(edge.From, edge.To); {
+		case len(missing) != 0:
+			connection = Connection{Status: "absent", Absent: missing}
+		case edge.From == edge.To:
+			connection = Connection{Status: "self"}
+		default:
+			if graph == nil {
+				graph = other.packages.traversal(other.imports, false)
+			}
+			// The input is sorted by source, then target.
+			if start != edge.From {
+				start = edge.From
+				graph.walk(start)
+			}
+			connection = graph.connection(edge.To)
+		}
+		delta = append(delta, Change{Import: edge, Other: connection})
 	}
 	return delta
+}
+
+func (g *traversal) connection(to string) Connection {
+	hop, ok := g.reached[to]
+	if !ok {
+		return Connection{Status: "no_path"}
+	}
+	distance := hop.Distance
+	for hop.Distance > 1 {
+		hop = g.reached[hop.From]
+	}
+	return Connection{Status: "indirect", Distance: distance, Via: hop.To}
 }
 
 func orderedPairs[T any](items map[pair]T) []pair {

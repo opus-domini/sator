@@ -171,8 +171,33 @@ func FuzzImportWalk(f *testing.F) {
 		if _, ok := forward["."]; ok {
 			t.Fatal("cycle returned the starting package")
 		}
+		// Complete the first row and check every newly declared shortcut.
+		// Existing direct imports must never appear in the delta.
+		var added evidence
+		for _, name := range names[1:] {
+			added.imports = append(added.imports, Import{From: ".", To: name})
+		}
+		changes := added.changesFrom(t.Context(), evidence{packages: inv, imports: inv.imports()})
+		seen := make(map[string]bool)
+		for _, c := range changes {
+			hop := forward[c.To]
+			if seen[c.To] || hop.Distance == 1 || hop.Distance != c.Other.Distance {
+				t.Fatalf("wrong delta: %+v", c)
+			}
+			seen[c.To] = true
+			for hop.Distance > 1 {
+				hop = forward[hop.From]
+			}
+			if hop.To != c.Other.Via || (hop.Distance == 0 && c.Other.Status != "no_path") ||
+				(hop.Distance == 1 && c.Other.Status != "indirect") {
+				t.Fatalf("wrong opposite path: %+v", c)
+			}
+		}
 		for _, name := range names[1:] {
 			got := forward[name]
+			if seen[name] != (got.Distance != 1) {
+				t.Fatalf("wrong membership for %s: %+v", name, changes)
+			}
 			back := inv.walk(name, true)
 			if got.Distance != back["."].Distance {
 				t.Fatalf("different distances to %s: %+v, %+v", name, got, back["."])

@@ -43,16 +43,68 @@ func TestReviewSources(t *testing.T) {
 	removed := Import{"pkg", "leaf", "pkg/old.go", 2}
 	if r.Base.Packages != 3 || r.Head.Packages != 3 || r.Base.Imports != 2 || r.Head.Imports != 2 ||
 		r.Base.Coverage != NoCoverage || r.Head.Coverage != NoCoverage || r.Page != overview ||
-		!slices.Equal(r.Added, []Import{added}) || !slices.Equal(r.Removed, []Import{removed}) {
+		!reflect.DeepEqual(r.Added, []Change{{Import: added, Other: Connection{Status: "no_path"}}}) ||
+		!reflect.DeepEqual(r.Removed, []Change{{Import: removed, Other: Connection{Status: "no_path"}}}) {
 		t.Fatalf("wrong source delta: %+v", r)
 	}
-	if swapped := compareTrees(t, head, base, Options{}, NoRegressions); !slices.Equal(swapped.Added, r.Removed) || !slices.Equal(swapped.Removed, r.Added) {
+	if swapped := compareTrees(t, head, base, Options{}, NoRegressions); !reflect.DeepEqual(swapped.Added, r.Removed) || !reflect.DeepEqual(swapped.Removed, r.Added) {
 		t.Fatal(swapped)
 	}
 	write(t, head, "app.go", "package app\nimport (\n _ \"example.org/orders/new\"\n _ \"example.org/orders/separate\"\n _ \"example.org/orders/pkg\"\n)\n")
 	r = compareTrees(t, base, head, Options{}, NoRegressions)
 	if !slices.Equal(r.Head.Unresolved, []string{"new", "separate"}) || len(r.Added) != 3 || r.Added[0].From != "." || r.Added[0].To != "new" || r.Added[1].To != "separate" {
 		t.Fatalf("declared targets outside inventory: %+v", r)
+	}
+}
+
+func TestReviewRoutes(t *testing.T) {
+	left, right := newModule(t), newModule(t)
+	for _, root := range []string{left, right} {
+		writeImports(t, root, ".", "z", "a")
+		writeImports(t, root, "a", "join")
+		writeImports(t, root, "z", "join")
+		writeImports(t, root, "join", "sink")
+		writeImports(t, root, "sink", ".")
+		writeImports(t, root, "island")
+	}
+	writeImports(t, right, ".", "a", "z", "join", "sink", "island", "gone", ".")
+	writeImports(t, right, "fresh", "sink", "unknown", "fresh")
+	writeImports(t, right, "island", "a")
+	write(t, right, overview, literalMap("A(\"a\")\nA --> UNKNOWN"))
+	r := compareTrees(t, left, right, Options{}, Incomplete)
+	want := []Change{
+		{Import{".", ".", "pkg.go", 8}, Connection{Status: "self"}},
+		{Import{".", "gone", "pkg.go", 7}, Connection{Status: "absent", Absent: []string{"gone"}}},
+		{Import{".", "island", "pkg.go", 6}, Connection{Status: "no_path"}},
+		{Import{".", "join", "pkg.go", 4}, Connection{Status: "indirect", Distance: 2, Via: "a"}},
+		{Import{".", "sink", "pkg.go", 5}, Connection{Status: "indirect", Distance: 3, Via: "a"}},
+		{Import{"fresh", "fresh", "fresh/pkg.go", 4}, Connection{Status: "absent", Absent: []string{"fresh"}}},
+		{Import{"fresh", "sink", "fresh/pkg.go", 2}, Connection{Status: "absent", Absent: []string{"fresh"}}},
+		{Import{"fresh", "unknown", "fresh/pkg.go", 3}, Connection{Status: "absent", Absent: []string{"fresh", "unknown"}}},
+		{Import{"island", "a", "island/pkg.go", 2}, Connection{Status: "no_path"}},
+	}
+	if !reflect.DeepEqual(r.Added, want) || len(r.Removed) != 0 || !slices.Equal(r.Head.Unresolved, []string{"gone", "unknown"}) {
+		t.Fatalf("unexpected additions: %+v", r)
+	}
+	back := compareTrees(t, right, left, Options{}, Incomplete)
+	if !reflect.DeepEqual(back.Removed, want) || len(back.Added) != 0 {
+		t.Fatalf("unexpected removals: %+v", back)
+	}
+	for _, c := range r.Added {
+		if c.Other.Status != "indirect" {
+			continue
+		}
+		why, err := Why(t.Context(), right, PathQuery{From: c.From, To: c.To, Base: left})
+		if err != nil || why.Head.Status != "direct" || why.Base.Status != "indirect" ||
+			len(why.Base.Steps) != c.Other.Distance || why.Base.Steps[0].To != c.Other.Via {
+			t.Fatalf("inconsistent path: %+v %v", why, err)
+		}
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	e := evidence{imports: []Import{{From: ".", To: "a"}}}
+	if changes := e.changesFrom(canceled, evidence{}); changes != nil {
+		t.Fatal("canceled changes", changes)
 	}
 }
 
