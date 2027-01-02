@@ -74,6 +74,67 @@ mkdir -p a b c docs/architecture
 echo 'module example.org/orders' >go.mod
 echo 'package a' >a/file.go
 echo 'package b' >b/file.go
+echo 'package c' >c/file.go
+# Keep the primary comparison intact and change only the advisory evidence.
+cat >"$work/corrupt" <<'CORRUPT'
+#!/usr/bin/env bash
+set -eo pipefail
+if [[ "$1" == affected ]]; then
+  "$SATOR_BINARY" "$@" | jq -c "$MUTATION"
+else
+  exec "$SATOR_BINARY" "$@"
+fi
+CORRUPT
+chmod +x "$work/corrupt"
+corrupt() {
+  local original=$summary
+  local summary
+  summary=$(SATOR_BINARY="$binary" MUTATION="$1" bash "$reviewer" "$work/corrupt" "$base" "$head" "$merge")
+  expect 'Review candidates unavailable'
+  reject 'Changed packages'
+  reject 'Unchanged importers'
+  reject 'No non-test'
+  [[ "${summary%%'**Review candidates'*}" == "${original%%'**Review candidates'*}" ]]
+}
+base=$(snapshot)
+echo 'const Edit = 1' >>b/file.go
+review
+expect 'Changed packages · 1 · `b`'
+expect 'Unchanged importers · 0'
+invent='.importers=[{from:"c",path:"c/file.go",line:2,to:"b",target:"b",distance:1,tree:"head"}]'
+corrupt "$invent"
+for dir in vendor testdata node_modules demo/_hidden nested/vendor/lib; do
+  corrupt ".changed[0] |= (.path=\"$dir\" | .files[0].path=\"$dir/file.go\")"
+done
+echo 'import _ "example.org/orders/ghost"' >>a/file.go
+base=$(snapshot)
+echo 'package b' >b/file.go
+review
+expect 'Unscanned targets · 1 in base · 1 in head'
+corrupt '.changed[0] |= (.path="ghost" | .files[0].path="ghost/file.go")'
+corrupt "$invent | .importers[0] |= (.from=\"ghost\" | .path=\"ghost/file.go\")"
+corrupt "$invent"
+# Same number of packages, same imports, but b disappears and returns.
+printf 'package a\nimport _ "example.org/orders/b"\n' >a/file.go
+base=$(snapshot)
+mkdir c/new
+mv b/file.go c/new/file.go
+review
+expect 'Unchanged importers · 1 · `a`'
+expect 'Unscanned targets · 0 in base · 1 in head'
+corrupt '.changed=[] | .importers=[]'
+base=$merge
+mv c/new/file.go b/file.go
+review
+expect 'Unchanged importers · 1 · `a`'
+expect 'Unscanned targets · 1 in base · 0 in head'
+corrupt '.changed=[] | .importers=[]'
+base=$merge
+echo 'import _ "example.org/orders/vendor"' >>a/file.go
+review
+expect 'Unscanned targets · 0 in base · 1 in head'
+
+echo 'package a' >a/file.go
 printf 'package c\nimport _ "example.org/orders/a"\n' >c/file.go
 base=$(snapshot)
 # A tracked source can be excluded from release tarballs and still ship in a checkout.
@@ -248,6 +309,10 @@ for mutation in \
   '.changed[0].files=[]' \
   '.changed[0].files=[null]' \
   '.changed[0].files[0].path="other/pkg.go"' \
+  '.changed[0].files[0].path="a/.skip.go"' \
+  '.changed[0].files[0].path="a/_skip.go"' \
+  '.changed[0].files[0].path="a/other.go"' \
+  '.changed[0].files[0].status="removed"' \
   '.changed[0].files[0].status="unknown"' \
   '.changed[0].status="added"' \
   '.changed[0].status="removed"' \
@@ -259,8 +324,14 @@ for mutation in \
   '.importers[0].from="x\n"' \
   '.importers[0].target="b"' \
   '.importers[0].tree="other"' \
+  '.importers[0].tree="base"' \
   'del(.importers[0].line)' \
   '.importers[0].path="a/wrong.go"' \
+  '.importers[0].path="c/_skip.go"' \
+  '.importers[0].path="c/.skip.go"' \
+  '.importers[0].path="c/bad\\name.go"' \
+  '.importers[0].path="c/bad\u0000name.go"' \
+  '.importers[0] |= (.from="testdata/c" | .path="testdata/c/file.go")' \
   '.importers[0].distance=2 | .importers[0].to="c"' \
   '.importers[0].distance=0' \
   '.base_unresolved=["unexpected"]' \

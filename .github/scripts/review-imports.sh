@@ -81,9 +81,15 @@ jq -ers --argjson rc "$rc" --rawfile affected "$work/affected.json" '
 		"- \($label) · \(length)"
 		+ (if length > 0 then " · " + (.[:3] | map("`\(.)`") | join(", ")) else "" end)
 		+ (if length > 3 then " · \(length - 3) more" else "" end);
+	# Excluded directories can be unresolved targets, never scanned sources.
+	def scanned:
+		selector and (. == "." or (split("/") | all(.[];
+			(startswith("_") or . == "vendor" or . == "testdata" or . == "node_modules") | not)));
 	def source_in($dir):
 		type == "string" and endswith(".go") and (endswith("_test.go") | not)
-		and (split("/") | .[:-1] == (if $dir == "." then [] else ($dir | split("/")) end));
+		and index("\\") == null and index("\u0000") == null
+		and (split("/") | (.[-1] | startswith(".") or startswith("_") | not)
+			and .[:-1] == (if $dir == "." then [] else ($dir | split("/")) end));
 	def change:
 		.path as $dir | .status as $status |
 		($status == "added" or $status == "modified" or $status == "removed")
@@ -93,17 +99,40 @@ jq -ers --argjson rc "$rc" --rawfile affected "$work/affected.json" '
 			and ($status == "modified" or .status == $status));
 	# After the first hop, an unchanged importer must be one step closer
 	# to the same chosen target. Its own imports are identical in both trees.
-	def importer($index; $before; $after):
+	def importer($index; $removed; $after):
 		(.from as $dir | .path | source_in($dir))
-		and (.line | type == "number" and . > 0 and . == floor)
+		and (.line | type == "number" and . > 0 and . <= 2097152 and . == floor)
 		and (.distance | count and . > 0) and (.to | selector)
-		and (if .tree == "base" then ([.target] - $before) == []
+		and (if .tree == "base" then ([.target] - $removed) == []
 			elif .tree == "head" then ([.target] - $after) == []
 			else false end)
 		and (if .distance == 1 then .to == .target
 			else $index[.to] as $next | $next.distance == .distance - 1
 				and $next.target == .target and $next.tree == .tree end);
 
+	# A missing target unique to this tree requires a new import or a
+	# disappeared package. A changed import must come from a changed file.
+	def consistent($tree; $other; $delta; $present; $absent; $exclude):
+		$tree.unresolved as $missing |
+		($present + [.importers[].from]) as $known |
+		([$delta[].to] - $missing | unique) as $resolved |
+		$missing == ($missing | unique) and all($missing[]; selector)
+		and ($missing - $known) == $missing
+		and ($missing - $other.unresolved - [$delta[].to] - $absent) == []
+		and ($resolved - $absent) == $resolved and all($resolved[]; scanned)
+		and ($known + $resolved | unique | length) <= $tree.packages
+		and ([.importers[].to] - $known - $missing) == []
+		and ([$delta[].from] - $present) == []
+		and ([$delta[].path] - [.changed[].files[] | select(.status != $exclude) | .path]) == [];
+	# Each unchanged importer needs a distinct shared pair. Reserve another
+	# pair for each unresolved target not explained by a change or first hop.
+	def shared_pairs($review; $removed):
+		($review.base.imports - ($review.removed | length)) as $common |
+		(.base_unresolved - [$review.removed[].to]) as $base |
+		(.head_unresolved - [$review.added[].to]) as $head |
+		($base + $head - [.importers[].to] | unique | length) as $extra |
+		(.importers | length) + $extra <= $common
+		and ($common == 0 or ($removed | length) < $review.base.packages);
 	# Removed packages count only in base, added ones only in head. Every
 	# remaining package is unchanged and can appear at most once as an importer.
 	def candidates($review):
@@ -117,14 +146,18 @@ jq -ers --argjson rc "$rc" --rawfile affected "$work/affected.json" '
 		(.importers | map(.from)) as $importers |
 		(.changed | map(select(.status != "added") | .path)) as $before |
 		(.changed | map(select(.status != "removed") | .path)) as $after |
+		($before - $after) as $removed |
+		($after - $before) as $added |
 		($review.base.packages - ($before | length)) as $unchanged |
 		INDEX(.importers[]; .from) as $index |
-		if ($changed + $importers | any(.[]; selector | not) or length != (unique | length))
+		if ($changed + $importers | any(.[]; scanned | not) or length != (unique | length))
 			or $changed != ($changed | sort) or .importers != (.importers | sort_by(.distance, .from))
 			or $unchanged != $review.head.packages - ($after | length)
 			or ($importers | length) > $unchanged
-			or ([$review.added[].from] - $after) != [] or ([$review.removed[].from] - $before) != []
-			or any(.importers[]; importer($index; $before; $after) | not)
+			or (shared_pairs($review; $removed) | not)
+			or (consistent($review.base; $review.head; $review.removed; $before; $added; "added") | not)
+			or (consistent($review.head; $review.base; $review.added; $after; $removed; "removed") | not)
+			or any(.importers[]; importer($index; $removed; $after) | not)
 		then error("inconsistent candidate groups") end |
 		[
 			if $changed == [] then "- No non-test Go files changed."
