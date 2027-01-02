@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.2](https://github.com/opus-domini/sator/compare/v0.1.1...v0.1.2) (2027-01-02)
+
+A change can affect callers even when every import stays in place. With an earlier copy of the same Go module in `../before`, run `sator affected --base ../before` to see which packages changed and where to start reading their importers. See the [walkthrough](https://opus-domini.github.io/sator/#/guides/day-two?id=find-consumers-of-changed-code) and [#33](https://github.com/opus-domini/sator/pull/33).
+
+### Features
+
+- **Explore one module.** Run `sator inspect` to list packages, imports and direct importers. The report shows how many distinct imports appear on the selected diagram. You can start without a diagram. Use `sator check` to enforce claims.
+- **Understand an import change.** `sator review --base ../before` now shows whether a new direct import shortened a path or a removed import still leaves an indirect dependency. JSON includes `other` for each added or removed pair.
+- **Find consumers of edited code.** `sator affected --base ../before --json` lists changed non-test Go files and one nearest changed target per unchanged importer. Sator's own pull request job previews these packages alongside the diagram evidence.
+
+The queries work offline and read local declarations across build variants. Comments and formatting count as edits. Tests, configuration and assets are outside the source comparison. Keep your project's full test suite.
+
+### Fixes
+
+Failed module opens now quote the selected directory once and escape control characters. Use `error.code` and the exit status in scripts. Existing projects and starter templates need no updates.
+
 ## [0.1.1](https://github.com/opus-domini/sator/compare/v0.1.0...v0.1.1) (2027-01-01)
 
 Did this pull request add a dependency? From the current Go module, run `sator review --base ../before` with an earlier copy of the same module in `../before`. You get added and removed imports with file and line, even when neither copy has a diagram. See the [day-two guide](https://opus-domini.github.io/sator/#/guides/day-two?id=compare-two-revisions) and [#31](https://github.com/opus-domini/sator/pull/31).
