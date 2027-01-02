@@ -532,6 +532,8 @@ Usage and operational errors with `--json` print a single object on stdout with 
 
 `error.code` is `"usage_error"` (exit `64`) or `"operational_error"` (exit `1`). `error.hint` is included whenever Sator has an actionable recovery step (and printed as `Hint:` on stderr in text mode).
 
+If a Go inspection cannot open a directory, `error.message` quotes the directory you selected once and escapes control characters. Comparisons identify the failing side as `base` or `head`. The reason can vary by operating system. Branch on `error.code` and the exit status in scripts.
+
 ## Environment variables
 
 | Variable | Effect |

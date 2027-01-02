@@ -4,11 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"runtime"
-	"strconv"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/opus-domini/sator/internal/check"
 )
@@ -97,33 +94,6 @@ func TestAffectedCommand(t *testing.T) {
 		stackCLI(t, exitGeneric, &env, append([]string{"affected"}, flags...)...)
 		if env.Error.Code != errCodeOperational || env.Error.ExitCode != 1 {
 			t.Fatal(flags, env)
-		}
-	}
-}
-
-func TestAffectedDirectoryErrors(t *testing.T) {
-	t.Chdir(t.TempDir())
-	putModuleFile(t, "go.mod", "module example.org/orders\n")
-	putModuleFile(t, "main.go", "package main\n")
-	for _, control := range []string{"\n", "\r", "\t", "\x1b", "\u2028", "\xff"} {
-		name := "bad" + control + "dir"
-		paths := []string{name + "-missing"}
-		if runtime.GOOS != "windows" {
-			putModuleFile(t, name, "regular file")
-			paths = append(paths, name, name+"/child")
-		}
-		for _, bad := range paths {
-			for _, args := range [][]string{{"affected", "--base", bad}, {"affected", "--base", ".", bad}} {
-				out, stderr := runCLIForDoc(t, exitGeneric, args...)
-				var env cliErrorEnvelope
-				stackCLI(t, exitGeneric, &env, args...)
-				msg := env.Error.Message
-				if out != "" || env.Error.Code != errCodeOperational || stderr != "Error: "+msg+"\n" ||
-					!utf8.ValidString(msg) || strings.ContainsAny(msg, "\n\r\t\x1b\u2028") ||
-					!strings.Contains(msg, strings.Trim(strconv.Quote(bad), `"`)) {
-					t.Errorf("unsafe diagnostic for %q: stdout %q, stderr %q, JSON message %q", args, out, stderr, msg)
-				}
-			}
 		}
 	}
 }

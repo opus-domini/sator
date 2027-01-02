@@ -80,6 +80,8 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Both path queries distinguish an empty answer from invalid usage and unavailable source | `TestPathCommands` (`internal/cli`) |
 | A comparison identifies production edits, keeps the nearest unchanged importers across trees and refuses unreliable inputs | `TestAffectedFiles`, `TestAffectedPaths` and `TestAffectedBoundaries` (`internal/check`) |
 | Changed files and importers have separate lists, safe file display and advisory exit codes | `TestAffectedCommand` (`internal/cli`) |
+| Failed module opens preserve the filesystem cause | `TestOpenModuleErrors` (`internal/check`) |
+| Go inspections quote the selected directory once in text and JSON errors | `TestInspectionDirectoryErrors` (`internal/cli`) |
 | All 64 Go capability combinations generate Mermaid diagrams matching real `go/parser` imports | `TestRenderProjectArchitectureOverviewAllCombinations` (`internal/templates`) |
 | A starter's printed exact command covers every non-test source, and a dashed wiring line cannot hide a missing adapter arrow | `TestCheckGeneratedProjects` and `TestStarterAdapterArrow` (`internal/cli`) |
 | The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |

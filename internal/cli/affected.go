@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -40,8 +39,7 @@ func newAffectedCmd() *cobra.Command {
 			}
 			report, err := check.AffectedBy(cmd.Context(), base, dir)
 			if err != nil {
-				// A filesystem error can repeat a path with terminal controls.
-				return errors.New(displayPath(strings.ToValidUTF8(err.Error(), "\uFFFD")))
+				return err
 			}
 			if asJSON(cmd) {
 				return writeJSON(cmd.OutOrStdout(), report)
