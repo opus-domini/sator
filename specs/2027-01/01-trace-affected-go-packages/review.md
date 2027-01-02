@@ -10,16 +10,16 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**Affected now quotes failed paths, but six other commands changed their error output**
+**Affected escapes directory errors and preserves the other six commands’ outputs**
 
-- **Verdict** blocked · [EVAL-002](#eval-002)
-- **Reviewed** 2027-01-01 on c774dcb
-- **Limit** I tested on Linux and read the aggregate replay results in [EV-003](execution.md#ev-003). I used synthetic modules for the independent comparisons.
+- **Verdict** approved · [EVAL-003](#eval-003)
+- **Reviewed** 2027-01-01 on 3e61acc
+- **Limit** I tested on Linux with synthetic modules and inspected the aggregate results for the 881 historical comparisons in [EV-005](execution.md#ev-005). The other commands retain their existing handling of unusual directory names under NG-02.
 
 ### Findings
 
-- [ ] [REV-002](#rev-002) (blocker): The shared repair changes the error output of six commands outside the approved scope
 - [x] [REV-001](#rev-001) (blocker): A failed directory open repeats the file name with raw control characters · resolved in [EVAL-002](#eval-002)
+- [x] [REV-002](#rev-002) (blocker): The shared repair changes the error output of six commands outside the approved scope · resolved in [EVAL-003](#eval-003)
 
 ### Criteria
 
@@ -29,6 +29,7 @@
 
 | Evaluation | Reviewed | Verdict | Open |
 | --- | --- | --- | ---: |
+| [EVAL-003](#eval-003) Affected escapes directory errors and preserves the other six commands’ outputs | 2027-01-01 on 3e61acc | approved | — |
 | [EVAL-002](#eval-002) Affected now quotes failed paths, but six other commands changed their error output | 2027-01-01 on c774dcb | blocked | 1 |
 | [EVAL-001](#eval-001) An invalid module path can split the affected diagnostic across terminal lines | 2027-01-01 on 224554d | blocked | 1 |
 
@@ -103,3 +104,28 @@ NG-02 requires other commands to retain their outputs. I compared `ecd2e77`, `22
 #### Checks
 
 I reviewed `224554d..c774dcb`, [EV-002](execution.md#ev-002) and [EV-003](execution.md#ev-003), built all three revisions and compared the captured streams and exit codes. The ten focused tests passed through `scripts/go-test-nonempty.sh`. `make ci-fast` passed with 92.4% coverage and 19 exact checks. `make test-pr-review`, `make test-portal` and `git diff --check` passed.
+
+### EVAL-003
+
+**Affected escapes directory errors and preserves the other six commands’ outputs**
+
+- **Verdict** approved
+- **Reviewed** 2027-01-01 on 3e61acc
+- **Limit** I tested on Linux with synthetic modules and inspected the aggregate results for the 881 historical comparisons in [EV-005](execution.md#ev-005). The other commands retain their existing handling of unusual directory names under NG-02.
+
+<!-- faber:reviewed content sha256:ce75f607e0e6a23f106c221af781f5d786b72cc37a8e47ef7634c03089feaf14 after EV-005 -->
+
+#### Findings
+
+- **Resolved** [REV-002](#rev-002): I reproduced all 24 ordinary path differences at `c774dcb`. After [EV-005](execution.md#ev-005) the shared opener and filesystem implementation match `ecd2e77`. For the six existing queries I compared 320 failed selections in both formats with that revision. All 640 outputs and exit codes matched exactly. The valid-directory controls matched too.
+
+#### Criteria
+
+- **Passed** AC-01: I checked file lists in both directions, including edits of equal length, renames, the module root and variant files. Timestamp changes, test files, skipped directories and nested modules produced no changes.
+- **Passed** AC-02: My forward search agreed with every field of 2,026 importer rows in 310 comparisons. They included 208 shorter base paths, 1,062 head ties, cycles and missing destinations. I cross-checked 30 results with the other graph queries.
+- **Passed** AC-03: The guide matched the binary with an empty PATH. I checked identical trees, test-only edits and an edit without consumers in text and JSON. An unresolved destination appeared on the correct side after swapping the roots.
+- **Passed** AC-04: I reproduced [REV-001](#rev-001) at `224554d` and tested 80 failed selections against the repair. Both formats kept the same escaped message on one line, with exit 1. Coverage included control characters, invalid UTF-8, a symlink loop, an unreadable directory and an overlong name. Usage errors retained exit 64. Unsafe sources, malformed modules, cancellation, excessive inputs and failed writes yielded no successful report.
+
+#### Checks
+
+I reviewed `c774dcb..3e61acc`, [EV-004](execution.md#ev-004) and [EV-005](execution.md#ev-005) and built all four revisions. The ten focused tests passed through `scripts/go-test-nonempty.sh`. `make ci-fast` passed with 92.4% coverage and 19 exact claims. `make test-pr-review`, `make test-portal` and `git diff --check` passed. I tested the entry, package and import limits at the boundary and one beyond it.
