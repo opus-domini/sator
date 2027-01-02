@@ -10,22 +10,28 @@
 
 <!-- Faber computes this section from section 2. -->
 
-**The summary accepts impossible importers and can mistake missing changes for an empty result**
+**Invalid candidate evidence now leaves the import review intact with a clear warning**
 
-- **Verdict** blocked · [EVAL-001](#eval-001)
-- **Reviewed** 2027-01-01 on 92fd46d
-- **Limit** Local merges and reports only. I inspected the aggregate replay for [EV-001](execution.md#ev-001) without repeating all 881 pairs. Hosted CI and reviewer decisions remain untested.
+- **Verdict** approved · [EVAL-002](#eval-002)
+- **Reviewed** 2027-01-01 on e1eb50f
+- **Limit** Local merges and reports only. I inspected the aggregate replay of 881 pairs and ran a separate sample. Hosted CI and reviewer decisions remain untested. A plausible but false report can still require independent source inspection.
 
 ### Findings
 
-- [ ] [REV-001](#rev-001) (blocker): An unresolved target can become a scanned package or hide a real change
-- [ ] [REV-002](#rev-002) (blocker): The helper accepts an unchanged importer when neither tree has any imports
-- [ ] [REV-003](#rev-003) (blocker): Excluded Go files and package directories can supply candidate evidence
+- [x] [REV-001](#rev-001) (blocker): An unresolved target can become a scanned package or hide a real change · resolved in [EVAL-002](#eval-002)
+- [x] [REV-002](#rev-002) (blocker): The helper accepts an unchanged importer when neither tree has any imports · resolved in [EVAL-002](#eval-002)
+- [x] [REV-003](#rev-003) (blocker): Excluded Go files and package directories can supply candidate evidence · resolved in [EVAL-002](#eval-002)
 
 ### Criteria
 
-- **Failed** AC-03 ([REV-001](#rev-001), [REV-002](#rev-002), [REV-003](#rev-003)): Invalid primary comparisons emitted no summary. Failed, truncated and concatenated candidate documents produced the warning. The inconsistent reports above still displayed candidates or claimed there were no changes.
-- **Passed** AC-01, AC-02
+- **Passed** AC-01–AC-03
+
+### History
+
+| Evaluation | Reviewed | Verdict | Open |
+| --- | --- | --- | ---: |
+| [EVAL-002](#eval-002) Invalid candidate evidence now leaves the import review intact with a clear warning | 2027-01-01 on e1eb50f | approved | — |
+| [EVAL-001](#eval-001) The summary accepts impossible importers and can mistake missing changes for an empty result | 2027-01-01 on 92fd46d | blocked | 3 |
 
 ## 2. Evaluations
 
@@ -83,3 +89,29 @@ Changing only the reported source basename to `_skip.go` or `.skip.go` still pro
 #### Checks
 
 I read the approved records, the diff from `1ae9c5f` and the workflow. `make test-pr-review`, `make ci-fast`, `make ci-full release-check`, `make test-portal`, `shellcheck` on both scripts and `git diff --check` passed. I checked the rendered guide and architecture page with `agent-browser`. In a detached checkout I compared real two-parent merges with both commands and replaced only the second output for negative controls. A merge over `c96b09f` matched the recorded summary byte for byte, with eleven checked claims per side, three changed packages and two importers.
+
+### EVAL-002
+
+**Invalid candidate evidence now leaves the import review intact with a clear warning**
+
+- **Verdict** approved
+- **Reviewed** 2027-01-01 on e1eb50f
+- **Limit** Local merges and reports only. I inspected the aggregate replay of 881 pairs and ran a separate sample. Hosted CI and reviewer decisions remain untested. A plausible but false report can still require independent source inspection.
+
+<!-- faber:reviewed content sha256:222fc60401fc507c785985434a28a2a0ef19ac22fa80e2b6362b17d932911334 after EV-003 -->
+
+#### Findings
+
+- **Resolved** [REV-001](#rev-001): I repeated the package swap in both directions after [EV-003](execution.md#ev-003). Clearing the candidate groups or substituting the wrong removed package triggered the warning. An unresolved name could no longer appear as a modified package or an unchanged importer.
+- **Resolved** [REV-002](#rev-002): After [EV-003](execution.md#ev-003) the helper refused an invented importer both with zero imports and with a single newly added pair. It kept both real importers when exactly two pairs were shared.
+- **Resolved** [REV-003](#rev-003): I repeated the excluded source cases after [EV-003](execution.md#ev-003). Hidden and test files failed for both changed files and importer locations. Excluded package directories failed at the root and below it. Legitimate unusual filenames and unresolved imports into excluded directories still worked.
+
+#### Criteria
+
+- **Passed** AC-01: The ledger change kept the direct CLI and indirect command in order with no changed import pairs. A test-only edit gave the explicit empty result. The rendered guide still recommends the full test suite.
+- **Passed** AC-02: All 120 additional merges with mixed package and import changes matched the CLI lists, order, omitted counts and unresolved totals. Separate boundary cases covered 4,096 changed packages, 2,047 importers and 8,192 disjoint pairs per side. A filename with a newline and backticks stayed out of the summary.
+- **Passed** AC-03: In 27 independent negative controls the primary Markdown stayed byte for byte identical and the supplement contained only the fixed warning. The integration suite also rejected malformed primary reports without publishing a partial summary.
+
+#### Checks
+
+I compared the repair with `92fd46d`, read [EV-003](execution.md#ev-003) and reran `make test-pr-review`, `make ci-full release-check`, `make test-portal`, `shellcheck` on both scripts and `git diff --check` in a disposable checkout. All passed. I inspected the rendered guide and architecture page with `agent-browser`. The local two-parent merge over `c96b09f` matched both commands and the earlier summary, with eleven checked claims on each side, three changed packages and two importers.
