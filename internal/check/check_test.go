@@ -3,10 +3,13 @@ package check
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -36,6 +39,30 @@ func newModule(t *testing.T) string {
 	root := t.TempDir()
 	write(t, root, "go.mod", "module example.org/orders\n\ngo 1.25\n")
 	return root
+}
+
+func TestOpenModuleErrors(t *testing.T) {
+	dir := newModule(t)
+	check := func(t *testing.T, path string, cause error) {
+		t.Helper()
+		root, mod, err := openModule(t.Context(), path)
+		if root != nil || mod != nil || !errors.Is(err, cause) {
+			t.Fatalf("openModule(%q) = %v, %v, %v, want %v", path, root, mod, err, cause)
+		}
+	}
+	check(t, filepath.Join(dir, "missing"), fs.ErrNotExist)
+	check(t, filepath.Join(dir, "go.mod"), syscall.ENOTDIR)
+	t.Run("permission denied", func(t *testing.T) {
+		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+			t.Skip("requires POSIX permission checks for a non-root user")
+		}
+		locked := filepath.Join(dir, "locked")
+		if err := os.Mkdir(locked, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+		check(t, locked, fs.ErrPermission)
+	})
 }
 
 func inspect(t *testing.T, root, status string) Result {
@@ -187,7 +214,7 @@ func TestSourceBudget(t *testing.T) {
 		exact := limits.bytes == 2*int64(len(body)) && limits.entries == 2
 		got, gap := limits.readPackage(t.Context(), root, "internal/demo", "example.org/orders")
 		if exact {
-			if gap != nil || got == nil || got.files != 2 {
+			if gap != nil || got == nil || len(got.files) != 2 {
 				t.Fatalf("exact budget: %v, %+v", got, gap)
 			}
 		} else if got != nil || gap == nil || gap.Code != "limit" {

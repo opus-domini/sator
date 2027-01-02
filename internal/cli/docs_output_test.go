@@ -289,6 +289,11 @@ func TestDocumentedWorkflow(t *testing.T) {
 	t.Run("Go module review", func(t *testing.T) {
 		runCLIForDoc(t, exitOK, "new", "orders", "--api", "--storage")
 		t.Setenv("PATH", "")
+		inventory, stderr := runCLIForDoc(t, exitOK, "inspect", "./orders")
+		if stderr != "" {
+			t.Fatalf("unexpected inspection stderr: %s", stderr)
+		}
+		assertTextMatchesDoc(t, "docs/guides/day-two.md", "$ sator inspect ./orders", inventory, ordersDir, false, repo)
 		out, stderr := runCLIForDoc(t, exitOK, "check", "./orders")
 		if stderr != "" {
 			t.Fatalf("unexpected check stderr: %s", stderr)

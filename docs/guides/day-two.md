@@ -2,6 +2,33 @@
 
 **Your team owns every application file.** You can edit, replace, or delete any generated package, Makefile target, or workflow without running Sator again.
 
+## Choose a package
+
+Run `sator inspect` from any Go module root. It works offline with one copy, including projects created by hand. For example, here is the module from `sator new orders --api --storage`.
+
+```text
+$ sator inspect ./orders
+example.com/orders · declared Go imports
+  5 packages · 5 direct imports · 5 shown on this page
+  docs/architecture/overview.md · clean · 5 checked
+
+  Imports  Importers  Shown  Package
+        2          0      2  cmd/orders
+        2          1      2  internal/api
+        0          2      0  internal/health
+        1          1      1  internal/storage/sqlite
+        0          1      0  pkg/orders
+
+  From the module root
+    Preview a map     sator map --from internal/storage/sqlite
+    Trace importers   sator impact internal/health
+    Check claims      sator check --only go.direct-import
+```
+
+Choose a row based on your change. The API imports two packages. Run `sator map --from internal/api --json` inside `orders` to see the files and lines. Health has two direct importers. Run `sator impact internal/health` to find them before changing its interface.
+
+**Shown** counts direct imports drawn on this page. A summary can show one of the API's two imports and still be accurate. [Require all imports from a package](../reference/cli.md#require-all-imports-from-a-package) when you want a missing arrow to fail a check. A dash means the diagram offers insufficient evidence. You can still [preview a first map](#preview-your-first-map) from any listed source that fits the map limits.
+
 ## Compare two revisions
 
 From the module root, point `--base` at a different directory containing the earlier version. Both copies must declare the same module. Keep them still during review. Sator reads the files on disk, including uncommitted changes, and never invokes Git.
@@ -20,13 +47,21 @@ sator review --base ../before
 
 Keep the temporary checkout for any follow-up questions. When you finish, remove it with `git worktree remove ../before`.
 
-Read `+` lines in the current tree and `−` lines in the base. Suppose your CLI starts importing `internal/ledger`. An overview that only says the command imports the CLI still passes. The review shows the new pair and where to look.
+Read `+` locations in the current tree and `−` locations in the base. The end of each line describes the **other** tree. Suppose your CLI starts importing an existing `internal/ledger` package. An overview that only says the command imports the CLI still passes. The review shows the new pair and where to look.
 
 ```text
-    +  internal/cli → internal/ledger  internal/cli/pkg.go:2
+    +  internal/cli → internal/ledger  internal/cli/pkg.go:2  · base no path
 ```
 
-Decide whether that dependency belongs in the CLI. If it does, decide whether readers need to see it in the overview. To hold the CLI to a complete map, run `sator review --base ../before --exact internal/cli`. Use `--page docs/architecture/entrypoints.md` too if the team keeps that detail on a separate page.
+Both packages existed before, with no path from the CLI to the ledger. Decide whether that dependency belongs in the CLI. If it does, decide whether readers need to see it in the overview. To hold the CLI to a complete map, run `sator review --base ../before --exact internal/cli`. Use `--page docs/architecture/entrypoints.md` too if the team keeps that detail on a separate page.
+
+Consider a second change where the command removes a direct import but still reaches the ledger through the CLI.
+
+```text
+    −  cmd/orders → internal/ledger  cmd/orders/main.go:3  · head indirect via internal/cli (2 hops)
+```
+
+The command now delegates that dependency to the CLI. If the goal was full isolation, [trace the remaining path](#trace-a-dependency). If you see `absent`, first check the named endpoints against the scan exclusions. A missing endpoint leaves the path question open.
 
 An inherited problem alone leaves the exit code at zero. Use `sator check --only go.direct-import` to see every current contradiction. A withdrawn arrow means the overview stopped making a claim. Review that edit before accepting it. See the [review reference](../reference/cli.md#sator-review) for limits and JSON fields.
 
@@ -62,6 +97,25 @@ Review the direct importer first. Follow the two-hop row back to the CLI to see 
 
 See [why](../reference/cli.md#sator-why) for missing packages and [impact](../reference/cli.md#sator-impact) for the JSON fields.
 
+## Find consumers of changed code
+
+Suppose a later change edits only a price in `internal/ledger/pkg.go`. Both copies already have the imports above. `sator review` finds no added or removed imports. Which packages might rely on that price?
+
+```text
+$ sator affected --base ../before
+example.org/orders · production Go changes
+  base ../before → head .
+  1 changed package · 2 unchanged importers
+    modified  internal/ledger  "internal/ledger/pkg.go"
+    head  1 hop  internal/cli → internal/ledger  internal/cli/pkg.go:2
+    head  2 hops  cmd/orders → internal/cli  cmd/orders/main.go:2  · reaches internal/ledger
+  Declared imports across build variants. Tests, configuration and assets are outside this scan.
+```
+
+Start in the ledger. Then check how the CLI formats the price and whether the command's tests exercise that output. Each unchanged importer appears once, even if it can reach several edited packages. Read a `base` location in the earlier copy. A removed package can still lead you to code that used it.
+
+Use `sator affected --base ../before --json` for [all changed file names and statuses](../reference/cli.md#sator-affected). A comment edit counts too. An import alone cannot tell you whether a caller uses the edited declaration. Keep the full test suite in CI.
+
 ## Use the JSON report in a pull request
 
 With the two [module copies](#compare-two-revisions) still in place, keep the full report when a command returns a nonzero exit code.
@@ -71,20 +125,31 @@ rc=0
 report=$(sator review --base ../before --json) || rc=$?
 printf '%s\n' "$report"
 printf 'Exit code %s\n' "$rc"
+sator affected --base ../before --json
 ```
 
-Read `status` alongside the exit code. A `regressions` or `incomplete` report exits with 1 and still describes the import changes. An error envelope has no comparison. An empty `new` list alone cannot tell you whether any claims were checked.
+Read the first report's `status` alongside its exit code. A `regressions` or `incomplete` report exits with 1 and still describes the import changes. An error envelope has no comparison. An empty `new` list alone cannot tell you whether any claims were checked. Read the separate `affected` document for packages worth investigating.
 
 | Evidence | Question for the reviewer |
 |---|---|
-| Added or removed import | Does that direction belong here? Use `why` with both copies to see whether another path exists. Use `impact` on the imported package to select tests. |
+| Added or removed import | Does that direction belong here? Read the opposite tree on the same line. Use `why` for the full path and `impact` on the imported package to select tests. |
+| Changed packages and unchanged importers | Does a consumer rely on what changed? Run `sator affected --base ../before` to find each first hop, including when the direct import counts stayed flat. |
 | New or inherited contradiction | Which change introduced it? Open the reported location. Record an existing problem separately. |
 | Resolved finding or withdrawn claim | Was the claim verified again, or did the diagram stop making it? |
 | Imports only, incomplete or unavailable | Check coverage and the two input revisions before drawing a conclusion about the overview. |
 
 Sator's own CI compares the target branch with the [proposed merge](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request). This answers what would change on the target today. The local merge-base example answers what changed on your branch since it diverged. To reproduce CI, use the first parent of the proposed merge as the base and the proposed merge itself as the current copy.
 
-The [job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary) shows counts and up to three examples per displayed group. It covers the default overview. Run the full command locally for locations or to select a detailed page. The summary is advisory and the generated projects keep their own CI.
+The [job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary) shows counts and up to three examples per group. It covers the default overview. The [ledger change](#find-consumers-of-changed-code) would add these lines even with zero import changes.
+
+```text
+**Review candidates · non-test Go**
+
+- Changed packages · 1 · `internal/ledger`
+- Unchanged importers · 2 · `internal/cli`, `cmd/orders`
+```
+
+If a line ends with `3 more`, the local report names those three packages too. Unscanned targets can hide further paths. If the candidates are unavailable, the import review can still show a contradiction. If the main comparison fails, check the two revisions before trying again. The lists are advisory. Keep the full test suite because a declared import cannot establish runtime behavior. Generated projects keep their own CI.
 
 Before deciding whether to block merges, try ten live pull request reviews across two Go projects. Record the revisions, coverage, decision and a short reason for each. Count how often a reviewer changed code, clarified a diagram, accepted the change as intended, found noise or lacked evidence. Check for missed dependencies too. Replaying history tests the comparison. Only reviewers can say whether seeing it in time changed a decision.
 
@@ -128,7 +193,8 @@ $ sator check
 example.com/orders · clean · go.toolchain only
   go.direct-import · no coverage · 0 checked · 0 findings
     docs/architecture/overview.md  No architecture overview to check.
-    Try 'sator map --from <package>' or see 'sator check --help' for a one-arrow import map.
+    To find packages, run 'sator inspect' from the module root.
+    See 'sator check --help' for a one-arrow import map.
   go.toolchain · clean · 1 checked · 0 findings
 ```
 

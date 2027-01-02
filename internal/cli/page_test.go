@@ -32,7 +32,7 @@ func TestPageCommand(t *testing.T) {
 		t.Fatal(missing)
 	}
 	out, stderr := runCLIForDoc(t, exitGeneric, "check", "--page="+page, "orders")
-	if stderr != "" || !strings.Contains(out, "sator map --from <package> --page "+page) || strings.Contains(out, overviewPath) {
+	if stderr != "" || !strings.Contains(out, "sator inspect --page "+page) || strings.Contains(out, overviewPath) {
 		t.Fatalf("wrong page recovery: %q, %q", out, stderr)
 	}
 	out, stderr = runCLIForDoc(t, exitGeneric, "check", "orders", "--page", page, "--exact", "internal/health", "--exact", "internal/api")

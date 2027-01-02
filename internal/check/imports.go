@@ -3,6 +3,7 @@ package check
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"go/parser"
@@ -115,7 +116,7 @@ func evaluateImports(root *os.Root, opts Options, load func(string) (*source, *G
 			result.Findings = append(result.Findings, Finding{
 				kind: staleArrow,
 				Path: page, Line: edge.line, From: edge.from, To: edge.to,
-				Message: fmt.Sprintf("No direct import of %s in %s (%d non-test Go %s checked).", packageLabel(edge.to), packageLabel(edge.from), src.files, fileNoun(src.files)),
+				Message: fmt.Sprintf("No direct import of %s in %s (%d non-test Go %s checked).", packageLabel(edge.to), packageLabel(edge.from), len(src.files), fileNoun(len(src.files))),
 				Hint:    "Remove or correct the solid arrow if the dependency changed. Test imports do not count.",
 			})
 		}
@@ -159,7 +160,7 @@ type location struct {
 }
 
 type source struct {
-	files   int
+	files   map[string][sha256.Size]byte
 	imports map[string]location
 }
 
@@ -175,14 +176,14 @@ func (b *readBudget) readPackage(ctx context.Context, root *os.Root, dir, module
 		return nil, gap
 	}
 	src, gap := b.readFiles(ctx, root, dir, module, entries)
-	if src != nil && src.files == 0 {
+	if src != nil && len(src.files) == 0 {
 		return nil, &Gap{Code: "empty_package", Path: dir, Message: "No non-test Go files. Check the module-relative path."}
 	}
 	return src, gap
 }
 
 func (b *readBudget) readFiles(ctx context.Context, root *os.Root, dir, module string, entries []os.DirEntry) (*source, *Gap) {
-	src := &source{imports: make(map[string]location)}
+	src := &source{files: make(map[string][sha256.Size]byte), imports: make(map[string]location)}
 	for _, entry := range entries {
 		if ctx.Err() != nil {
 			return nil, nil // The caller returns the context error without partial results.
@@ -243,7 +244,8 @@ func (s *source) collect(data []byte, name, module string) bool {
 			s.imports[local] = location{name, positions.PositionFor(spec.Path.Pos(), false).Line}
 		}
 	}
-	s.files++
+	// Compare the bytes that supplied the imports, without reopening the file.
+	s.files[name] = sha256.Sum256(data)
 	return true
 }
 

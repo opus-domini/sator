@@ -20,6 +20,8 @@ func newReviewCmd() *cobra.Command {
 		Long: "Compare stable copies of the same Go module. The head defaults to .\n" +
 			"Give --base a directory. Sator never runs Git, builds code or edits files.\n" +
 			"Changes cover direct module imports in non-test files across build variants.\n" +
+			"Each change describes the other tree (base for +, head for −).\n" +
+			"Use sator why with --base for the full declared path.\n" +
 			"The overview is optional. Losing a previously checked diagram prevents comparison.\n" +
 			"--page and --exact require coverage in the head. Use --json for inherited details.\n\n" +
 			"EXIT CODES:\n" +
@@ -94,10 +96,10 @@ func printReview(out io.Writer, r check.Review, base, dir string) error {
 	fmt.Fprintf(&b, "  base %s → head %s\n", displayPath(base), displayPath(dir))
 	fmt.Fprintf(&b, "  %d → %d packages · %d → %d direct imports\n", r.Base.Packages, r.Head.Packages, r.Base.Imports, r.Head.Imports)
 	for _, e := range r.Added {
-		writeImport(&b, "+", e)
+		writeChange(&b, "+", "base", e)
 	}
 	for _, e := range r.Removed {
-		writeImport(&b, "−", e)
+		writeChange(&b, "−", "head", e)
 	}
 	fmt.Fprintf(&b, "\n  %s", r.Page)
 	if len(r.Exact) > 0 {
@@ -124,6 +126,21 @@ func printReview(out io.Writer, r check.Review, base, dir string) error {
 	}
 	_, err := io.WriteString(out, b.String())
 	return err
+}
+
+func writeChange(b *strings.Builder, sign, other string, c check.Change) {
+	fmt.Fprintf(b, "    %s  %s → %s  %s:%d  · %s ", sign, c.From, c.To, displayPath(c.Path), c.Line, other)
+	switch c.Other.Status {
+	case "indirect":
+		fmt.Fprintf(b, "indirect via %s (%d hops)", c.Other.Via, c.Other.Distance)
+	case "absent":
+		fmt.Fprintf(b, "absent (%s)", strings.Join(c.Other.Absent, ", "))
+	case "self":
+		b.WriteString("same package")
+	case "no_path":
+		b.WriteString("no path")
+	}
+	b.WriteByte('\n')
 }
 
 func writeSnapshot(b *strings.Builder, label string, s check.Snapshot) {

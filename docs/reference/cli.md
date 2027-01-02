@@ -26,14 +26,40 @@ Every command prints its own help with `--help`. This page documents all command
 | Command | Purpose |
 |---|---|
 | [`sator new [name]`](#sator-new) | Generate a Go project or standalone TypeScript service and initialize Faber. |
+| [`sator inspect [dir] [--page path]`](#sator-inspect) | List Go packages, direct dependencies and how many imports a page shows. |
 | [`sator check [dir] [--only id] [--exact path]`](#sator-check) | Review explicit claims in a Go module without writing files or running project code. |
 | [`sator map [dir] --from path`](#sator-map) | Preview Go imports as a reviewable Markdown diagram. |
 | [`sator review --base directory [dir]`](#sator-review) | Compare Go imports and diagram evidence in two stable directories. |
+| [`sator affected --base directory [dir]`](#sator-affected) | Locate non-test Go edits and other packages that import the changed ones. |
 | [`sator why from to [dir]`](#sator-why) | Follow one shortest path of Go imports. |
 | [`sator impact package [dir]`](#sator-impact) | Find the Go packages that import a target directly or indirectly. |
 | [`sator version`](#sator-version) | Print the Sator version, commit and Go runtime (`sator -v` and `sator --version` print the short line). |
 | [`sator completion <shell>`](#sator-completion) | Print a shell completion script for `bash`, `zsh` or `fish`. |
 | `sator help [command]` | Show help for a command. Exits `64` on an unknown topic. |
+
+## sator inspect
+
+```bash
+sator inspect
+sator inspect ./orders --json
+sator inspect --page docs/architecture/api.md
+```
+
+Read a stable Go module, defaulting to `.`. Inspection uses the same [whole-module scan](#sator-review) as one side of a review, including build variants, exclusions and read limits. It reads one [import page](#select-an-import-page), by default `docs/architecture/overview.md`. No toolchain pin is needed.
+
+| JSON field | Meaning |
+|---|---|
+| `module`, `page` | Module path and selected module-relative page. |
+| `packages`, `imports` | Number of source packages and distinct direct module import pairs. |
+| `unresolved` | Targets with no scanned source. Their declarations count as imports. They have no package row. |
+| `coverage`, `checked` | Ordinary import check status and number of arrows assessed, including repeated or stale claims. |
+| `findings`, `gaps` | One stale finding per contradicted pair with its first page location, and any evidence gaps. |
+| `shown` | Distinct declared pairs also represented by solid arrows. Unknown (`null`) for `no_coverage` or `incomplete`. |
+| `sources` | Rows sorted by `path`, with outgoing `imports`, incoming `importers` and `shown` for that source. Only direct pairs count. |
+
+A package with zero outgoing imports can still have importers. A zero in **Shown** carries no promise that a leaf must stay independent. Use [an exact check](#require-all-imports-from-a-package) to make that promise.
+
+Exit `0` means the query completed. This includes `findings` and a default page with `no_coverage`. Use `sator check --only go.direct-import` to enforce the claims. Inspection returns the inventory with exit `1` for `incomplete` or `no_coverage` with an explicit `--page`. A failed source scan returns an operational error without totals. Invalid arguments exit `64`.
 
 ## sator review
 
@@ -43,7 +69,7 @@ sator review --base ../before ./orders --json
 sator review --base ../before ./orders --page docs/architecture/api.md --exact internal/api
 ```
 
-`--base` takes one directory. For a directory named `--base`, write `--base ./--base`. Both `review` and `why` treat a separate word starting with `--` as an option. The head defaults to `.`. Use [two distinct local trees](../guides/day-two.md#compare-two-revisions) with the same Go module path. Changes are additions and removals of direct module imports, identified by source and target package. File moves, additional occurrences, diagram IDs and line changes do not create new pairs. The comparison does not evaluate the toolchain pin.
+`--base` takes one directory. For a directory named `--base`, write `--base ./--base`. Commands with `--base` treat a separate word starting with `--` as an option. The head defaults to `.`. Use [two distinct local trees](../guides/day-two.md#compare-two-revisions) with the same Go module path. Changes are additions and removals of direct module imports, identified by source and target package. File moves, additional occurrences, diagram IDs and line changes do not create new pairs. The comparison does not evaluate the toolchain pin.
 
 The default page is `docs/architecture/overview.md`. Use one `--page` or repeat `--exact` as for [check](#sator-check). Either flag requires a diagram in the head. A base without one permits adoption. A previously covered page that disappears, an ambiguous diagram or an unavailable selected source makes the comparison incomplete.
 
@@ -51,14 +77,44 @@ The default page is `docs/architecture/overview.md`. Use one `--page` or repeat 
 |---|---|
 | `module`, `page`, `exact` | The common module and page, plus the sorted exact sources when requested. |
 | `base`, `head` | Each has `packages`, `imports`, `unresolved` target paths without scanned sources, diagram `coverage`, `checked` count and `gaps`. |
-| `added`, `removed` | Distinct pairs with `from`, `to`, `path` and `line`. Read additions in the head and removals in the base. |
+| `added`, `removed` | Distinct pairs with `from`, `to`, `path`, `line` and `other`. Read additions in the head and removals in the base. |
 | `new`, `inherited` | Head evidence for contradictions. A `stale_arrow` points to the page. A `missing_arrow` points to Go source under exact coverage. |
 | `resolved`, `withdrawn` | Base evidence. A supported repair resolves a finding. Deleting an arrow withdraws a promise, including a previously true one. |
 | `status` | `no_regressions` exits 0 even with inherited findings or changed imports. `regressions` exits 1 on new findings. `incomplete` exits 1 with the source delta and any `unclassified` findings on their respective sides. |
 
-The report covers non-test declarations across build variants. It skips directories starting with `.` or `_`, `vendor`, `testdata`, `node_modules` and nested modules. It never traverses symlink directories. A module-prefix import still counts when its destination has no scanned production source. This describes declarations, with no guarantee about linking or execution.
+Each `other` object describes a path in the same direction in the **base for additions** and the **head for removals**. These observations leave the diagram verdict unchanged, even if the page is incomplete.
+
+| `other.status` | Evidence in that tree |
+|---|---|
+| `indirect` | `distance` counts imports on a shortest path. `via` is the first package after the source. Run [`sator why`](#sator-why) for every step on that path. |
+| `no_path` | Both endpoints were scanned. No path connects them in this direction. |
+| `absent` | `absent` lists the endpoints without scanned source, once each in source then target order. |
+| `self` | The declaration names its own source package and that package exists in the other tree. No path is inferred. An absent package takes precedence. |
+
+The report covers non-test declarations across build variants. It skips directories starting with `.` or `_`, `vendor`, `testdata`, `node_modules` and nested modules. It never traverses symlink directories. A module-prefix import still counts when its destination has no scanned production source. Check `unresolved` on the declaring side too. This describes declarations, with no guarantee about linking or execution.
 
 In each tree the [read limits](#read-limits) apply across the entire scan. Directory entries include files skipped in a visited directory. Discovery allows 64 directory levels, 2,048 source packages and 8,192 distinct import pairs. Package paths must be representable as [selectors](#sator-map). A bad source file, exhausted budget, empty inventory or mismatched root fails with an operational error and no delta. Invalid arguments exit 64.
+
+## sator affected
+
+```bash
+sator affected --base ../before
+sator affected --base ../before ./orders --json
+```
+
+[Find consumers of changed code](../guides/day-two.md#find-consumers-of-changed-code) across the same two directories, production source exclusions and scan limits as [review](#sator-review). The head defaults to `.`. This query reads neither diagrams nor toolchain pins. It compares module-relative non-test Go file names and contents. Comments, formatting and platform-specific variants count. A rename removes one file and adds another. Timestamps, test files, configuration, external dependencies and assets do not count.
+
+Text shows the first changed file per package and a count of the remaining files. JSON includes `module` and four arrays, each empty when there are no entries.
+
+| Field | Meaning |
+|---|---|
+| `changed` | Each package's `path`, `status` and `files`. Each file has a module-relative `path` and `status`. Both lists use lexical path order and the statuses `added`, `modified` and `removed`. |
+| `importers` | Each unchanged package (`from`) with a declared path to a changed `target`. The first hop names `to` and the import's `path` and physical `line` in `tree` (`base` or `head`). `distance` counts imports. Rows sort by distance then source. |
+| `base_unresolved`, `head_unresolved` | Local import targets without scanned production source in each tree. Paths stop at the last scanned package. |
+
+Each directory supplies its own paths. The shortest path wins, with preference for the head on ties. Within a tree Sator starts with the changed packages in lexical order and visits importers breadth first in lexical neighbor order. A changed package appears only under `changed`. Use [why](#sator-why) to examine a particular connection.
+
+The query exits 0 even when files changed. Invalid usage exits 64. If either scan fails, Sator exits 1 without a partial report. An empty result says nothing about changes outside this scan. Imports across build variants cannot establish runtime effects or determine which tests are safe to skip.
 
 ## sator why
 
@@ -475,6 +531,8 @@ Usage and operational errors with `--json` print a single object on stdout with 
 ```
 
 `error.code` is `"usage_error"` (exit `64`) or `"operational_error"` (exit `1`). `error.hint` is included whenever Sator has an actionable recovery step (and printed as `Hint:` on stderr in text mode).
+
+If a Go inspection cannot open a directory, `error.message` quotes the directory you selected once and escapes control characters. Comparisons identify the failing side as `base` or `head`. The reason can vary by operating system. Branch on `error.code` and the exit status in scripts.
 
 ## Environment variables
 

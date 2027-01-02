@@ -75,18 +75,9 @@ func Why(ctx context.Context, dir string, q PathQuery) (Explanation, error) {
 			return Explanation{}, fmt.Errorf("no production source for %s", strings.Join(report.Head.Absent, ", "))
 		}
 	} else {
-		left, right, name, err := openPair(ctx, q.Base, dir)
+		before, after, name, err := scanPair(ctx, q.Base, dir)
 		if err != nil {
 			return Explanation{}, err
-		}
-		defer func() { _ = left.Close(); _ = right.Close() }()
-		before, err := scanModule(ctx, left, name)
-		if err != nil {
-			return Explanation{}, fmt.Errorf("base: %w", err)
-		}
-		after, err := scanModule(ctx, right, name)
-		if err != nil {
-			return Explanation{}, fmt.Errorf("head: %w", err)
 		}
 		report.Module = name
 		base := before.route(q.From, q.To)
@@ -104,12 +95,7 @@ func Why(ctx context.Context, dir string, q PathQuery) (Explanation, error) {
 }
 
 func (inv inventory) route(from, to string) Route {
-	result := Route{Status: "no_path", Steps: []Import{}}
-	for _, name := range []string{from, to} {
-		if inv[name] == nil {
-			result.Absent = append(result.Absent, name)
-		}
-	}
+	result := Route{Status: "no_path", Steps: []Import{}, Absent: inv.absent(from, to)}
 	if len(result.Absent) > 0 {
 		result.Status = "absent"
 		return result
@@ -127,6 +113,17 @@ func (inv inventory) route(from, to string) Route {
 		result.Status = "indirect"
 	}
 	return result
+}
+
+func (inv inventory) absent(from, to string) []string {
+	var missing []string
+	if inv[from] == nil {
+		missing = append(missing, from)
+	}
+	if to != from && inv[to] == nil {
+		missing = append(missing, to)
+	}
+	return missing
 }
 
 // ImpactOf follows declared imports backward. Distances count import edges.
@@ -162,12 +159,27 @@ func ImpactOf(ctx context.Context, dir, target string) (Impact, error) {
 	return report, nil
 }
 
-// Breadth-first discovery keeps one shortest witness per owned package.
-// imports is sorted by source then target, so neighbors are lexical in
-// either direction. Keep the original direction on every evidence line.
 func (inv inventory) walk(start string, reverse bool) map[string]Importer {
-	adjacent := make(map[string][]Import)
-	for _, edge := range inv.imports() {
+	return inv.traversal(inv.imports(), reverse).walk(start)
+}
+
+// A comparison reuses the adjacency list and one search across a group of
+// changes from the same source. Neighbors are lexical in either direction.
+type traversal struct {
+	reverse  bool
+	adjacent map[string][]Import
+	reached  map[string]Importer
+	queue    []string
+}
+
+func (inv inventory) traversal(edges []Import, reverse bool) *traversal {
+	g := &traversal{
+		reverse:  reverse,
+		adjacent: make(map[string][]Import),
+		reached:  make(map[string]Importer),
+		queue:    make([]string, 0, len(inv)),
+	}
+	for _, edge := range edges {
 		if inv[edge.To] == nil {
 			continue
 		}
@@ -175,23 +187,36 @@ func (inv inventory) walk(start string, reverse bool) map[string]Importer {
 		if reverse {
 			at = edge.To
 		}
-		adjacent[at] = append(adjacent[at], edge)
+		g.adjacent[at] = append(g.adjacent[at], edge)
 	}
-	reached := make(map[string]Importer)
-	queue := []string{start}
-	for i := 0; i < len(queue); i++ {
-		cur := queue[i]
-		for _, edge := range adjacent[cur] {
+	return g
+}
+
+// Start all selected packages at distance zero so a cycle cannot turn one
+// into another's importer. The next walk replaces the result.
+func (g *traversal) walk(starts ...string) map[string]Importer {
+	clear(g.reached)
+	g.queue = append(g.queue[:0], starts...)
+	for _, start := range starts {
+		g.reached[start] = Importer{}
+	}
+	for i := 0; i < len(g.queue); i++ {
+		cur := g.queue[i]
+		distance := g.reached[cur].Distance + 1
+		for _, edge := range g.adjacent[cur] {
 			next := edge.To
-			if reverse {
+			if g.reverse {
 				next = edge.From
 			}
-			if next == start || reached[next].Distance != 0 {
+			if _, seen := g.reached[next]; seen {
 				continue
 			}
-			reached[next] = Importer{Import: edge, Distance: reached[cur].Distance + 1}
-			queue = append(queue, next)
+			g.reached[next] = Importer{Import: edge, Distance: distance}
+			g.queue = append(g.queue, next)
 		}
 	}
-	return reached
+	for _, start := range starts {
+		delete(g.reached, start)
+	}
+	return g.reached
 }

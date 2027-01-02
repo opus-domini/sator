@@ -54,13 +54,19 @@ Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enfor
 
 ## Review after handoff
 
+The [inspect command](../reference/cli.md#sator-inspect) uses one snapshot of the production declarations. It counts each import pair once and intersects those pairs with resolved solid arrows. The page check can assess the same claim several times. Only the intersection measures how many distinct imports appear. An incomplete page withholds that count.
+
 The [review command](../reference/cli.md#sator-review) inventories each selected module once, compares the declared pairs and evaluates a page against that inventory. An invalid source aborts the comparison. An incomplete diagram leaves the source changes available but prevents classification of findings. [ADR 0009](adr/0009-review-go-module-pairs.md) explains why callers provide directories.
+
+For each added import the comparison looks for a path in the base. For removals it searches the head. It groups changes by source to reuse a breadth-first walk of the opposite tree. Each indirect result keeps just the distance and first hop. An unscanned endpoint prevents a conclusion about reachability.
 
 The [map command](../reference/cli.md#sator-map) reads selected packages directly. It assembles a full proposal before printing it, so a missing file or exhausted budget cannot produce a partial diagram. It shares the module reader, import evidence and literal legends with the checker.
 
 The [check command](../reference/cli.md#sator-check) goes from the CLI to `internal/check` without passing through scaffold, templates or generation defaults. It reads the module's own declarations and keeps gaps separate from contradictions. A stale import arrow can be reported even if another package could not be read. The independent generator test still requires complete graph equality. [ADR 0005](adr/0005-inspect-live-go-claims.md) describes the boundary and its trade-offs.
 
 `why` follows the same inventory forward from an importer. `impact` works backward from a target. A breadth-first search visits each reachable package once in lexical neighbor order. One import per reached package is enough to reconstruct a shortest path even when several paths converge.
+
+The [affected command](../reference/cli.md#sator-affected) compares module-relative paths and SHA-256 digests of the bytes passed to the Go parser. The digests stay in memory. Each tree starts a reverse walk from every changed package present in that tree. The first visit records a nearest changed target and the first import toward it. Keeping the walks separate prevents paths that combine imports from different revisions.
 
 ## Claims and their proofs
 
@@ -72,6 +78,10 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Review reports inherited issues without failing the change and returns one JSON report on regressions | `TestReviewCommand` (`internal/cli`) |
 | Import paths and reverse distances retain physical evidence across cycles, ties and missing endpoints | `TestWhy`, `TestImpact` and `TestPathBoundaries` (`internal/check`) |
 | Both path queries distinguish an empty answer from invalid usage and unavailable source | `TestPathCommands` (`internal/cli`) |
+| A comparison identifies production edits, keeps the nearest unchanged importers across trees and refuses unreliable inputs | `TestAffectedFiles`, `TestAffectedPaths` and `TestAffectedBoundaries` (`internal/check`) |
+| Changed files and importers have separate lists, safe file display and advisory exit codes | `TestAffectedCommand` (`internal/cli`) |
+| Failed module opens preserve the filesystem cause | `TestOpenModuleErrors` (`internal/check`) |
+| Go inspections quote the selected directory once in text and JSON errors | `TestInspectionDirectoryErrors` (`internal/cli`) |
 | All 64 Go capability combinations generate Mermaid diagrams matching real `go/parser` imports | `TestRenderProjectArchitectureOverviewAllCombinations` (`internal/templates`) |
 | A starter's printed exact command covers every non-test source, and a dashed wiring line cannot hide a missing adapter arrow | `TestCheckGeneratedProjects` and `TestStarterAdapterArrow` (`internal/cli`) |
 | The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |
@@ -84,6 +94,9 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | A test-only import cannot support a production claim and gaps preserve independent findings | `TestStaleImports` and `TestIndependentEvidence` (`internal/check`) |
 | An exact Go pin below the module minimum is a finding. A newer release passes and floating selectors stay unassessed | `TestGoToolchain`, `TestToolchainInputs` and `TestToolchainMinimum` (`internal/check`) |
 | Reviewers can distinguish skipped, contradicted and incomplete checks in the same report | `TestCheckToolchainCoverage` and `TestCheckMixedResults` (`internal/cli`) |
+| Discovery counts distinct declared pairs shown on one page and preserves the inventory on page errors | `TestInspect` and `TestInspectBoundaries` (`internal/check`) |
+| Inspection suggests real package names and distinguishes observations from failed queries | `TestInspectCommand` (`internal/cli`) |
+| A direct change carries evidence from the opposite tree even if the diagram is incomplete | `TestReviewRoutes` (`internal/check`) |
 | A selected review requires evidence from that check, rejects ambiguous selectors and completes both IDs | `TestCheckOnly`, `TestCheckOnlyUsage` and `TestCheckOnlyCompletion` (`internal/cli`) |
 | Unsafe, oversized and ambiguous inputs cannot earn a clean diagram review | `TestMissingAndUnsafeInput`, `TestSourceBudget` and `TestDiagramSelection` (`internal/check`) |
 | Generated Go profiles across all 4 SQL engines and full capabilities compile, test and pass `golangci-lint` | `TestGoldenGeneratedProjectsCompileTestAndLint` (`internal/scaffold`) |
@@ -108,7 +121,9 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Every pinned toolchain, CI action and starter version is listed once, stays in sync across copies and is never hardcoded in living prose | `TestEveryWrittenVersionIsListed`, `TestCopiesOfAVersionAgree` and `TestDocsNameNoPinnedVersion` (`internal/versions`) |
 | `THIRD_PARTY_NOTICES` matches every Go module linked into the `sator` binary | `TestNoticesCoverWhatTheBinaryLinks` (`internal/versions`) |
 
-The [pull request summary](../guides/day-two.md#use-the-json-report-in-a-pull-request) runs outside the inspection engine. `.github/scripts/review-imports.sh` verifies both merge parents and checks out the target and merge in temporary directories with private Git indexes. This keeps tracked sources even when `export-ignore` excludes them from archives. The helper uses `jq` to select counts and bounded package names from the local binary's JSON. The pull request supplies that binary, so reviewers still need independent checks. The job reports missing evidence explicitly. `make test-pr-review` tests this integration on disposable merges and runs as part of `make ci-full`.
+The [pull request summary](../guides/day-two.md#use-the-json-report-in-a-pull-request) runs outside the inspection engine. `.github/scripts/review-imports.sh` verifies both merge parents and checks out the target and merge in temporary directories with private Git indexes. This keeps tracked sources even when `export-ignore` excludes them from archives.
+
+The helper runs `review` and `affected` against those copies. It uses `jq` to check the candidate groups against the module, package counts and import changes. Only bounded selectors, fixed labels and counts reach the summary. A failed second query leaves the primary result visible with a warning. A failed primary comparison produces only an unavailable notice. The pull request supplies the binary, so reviewers still need independent checks. `make test-pr-review` tests this integration on disposable merges and runs as part of `make ci-full`.
 
 In addition to Go tests, `make ci-full` exercises the installer checksum and tamper checks in `scripts/test-install.sh`. The generated projects run under `env -i` in `scripts/test-generated.sh`, including Go, embedded web and TypeScript verification, `faber adr check 0001`, `faber docs init`, `faber docs check` and negative controls.
 

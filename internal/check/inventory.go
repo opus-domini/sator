@@ -49,7 +49,7 @@ func scanModule(ctx context.Context, root *os.Root, module string) (inventory, e
 		if gap != nil {
 			return nil, fmt.Errorf("%q: %s", gap.Path, gap.Message)
 		}
-		if src.files > 0 {
+		if len(src.files) > 0 {
 			if err := packages.add(dir, src, &total); err != nil {
 				return nil, err
 			}
@@ -133,6 +133,38 @@ func (inv inventory) imports() []Import {
 		}
 	}
 	return result
+}
+
+func (inv inventory) unresolved(edges []Import) []string {
+	missing := make(map[string]bool)
+	for _, edge := range edges {
+		if inv[edge.To] == nil {
+			missing[edge.To] = true
+		}
+	}
+	if len(missing) == 0 {
+		return []string{}
+	}
+	return slices.Sorted(maps.Keys(missing))
+}
+
+// scanPair reads only production declarations. A review that also needs
+// diagrams keeps the roots open and evaluates each page against its inventory.
+func scanPair(ctx context.Context, base, dir string) (inventory, inventory, string, error) {
+	left, right, name, err := openPair(ctx, base, dir)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	defer func() { _ = left.Close(); _ = right.Close() }()
+	before, err := scanModule(ctx, left, name)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("base: %w", err)
+	}
+	after, err := scanModule(ctx, right, name)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("head: %w", err)
+	}
+	return before, after, name, nil
 }
 
 // Open both roots before scanning either tree. No VCS or build tools run.

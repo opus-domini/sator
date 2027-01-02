@@ -49,6 +49,7 @@ func newCheckCmd() *cobra.Command {
 			"from each named package. This runs only the Go import check.\n" +
 			"A combined review can pass with just the pin or just the map. Read both rows.\n\n" +
 			"PREVIEW YOUR OWN SOURCE\n" +
+			"Run sator inspect to list packages and see which imports the overview shows.\n" +
 			"Run sator map --from internal/cli to preview imports before copying a map.\n\n" +
 			"START WITH ONE ARROW\n" +
 			"If cmd/orders imports internal/cli, copy this block and its legend into\n" +
@@ -155,12 +156,8 @@ func printCheck(out io.Writer, report check.Report) error {
 	}
 	b.WriteByte('\n')
 	for _, result := range report.Checks {
-		noun := "findings"
-		if len(result.Findings) == 1 {
-			noun = "finding"
-		}
 		status := strings.ReplaceAll(result.Status, "_", " ")
-		fmt.Fprintf(&b, "  %s · %s · %d checked · %d %s\n", result.ID, status, result.Checked, len(result.Findings), noun)
+		fmt.Fprintf(&b, "  %s · %s · %d checked · %s\n", result.ID, status, result.Checked, counted(len(result.Findings), "finding"))
 		if result.Page != "" {
 			fmt.Fprintf(&b, "    Import page: %s\n", result.Page)
 		}
@@ -186,9 +183,10 @@ func printCheck(out io.Writer, report check.Report) error {
 }
 
 func writeMapHint(b *strings.Builder, result check.Result) {
-	b.WriteString("    Try 'sator map")
 	if len(result.Exact) == 0 {
-		b.WriteString(" --from <package>")
+		b.WriteString("    To find packages, run 'sator inspect")
+	} else {
+		b.WriteString("    Try 'sator map")
 	}
 	for _, dir := range result.Exact {
 		fmt.Fprintf(b, " --from %s", dir)
@@ -196,11 +194,17 @@ func writeMapHint(b *strings.Builder, result check.Result) {
 	if result.Page != "" {
 		fmt.Fprintf(b, " --page %s", result.Page)
 	}
-	if len(result.Exact) != 0 {
-		b.WriteString("' from the module root.\n")
-	} else {
-		b.WriteString("' or see 'sator check --help' for a one-arrow import map.\n")
+	b.WriteString("' from the module root.\n")
+	if len(result.Exact) == 0 {
+		b.WriteString("    See 'sator check --help' for a one-arrow import map.\n")
 	}
+}
+
+func counted(n int, noun string) string {
+	if n != 1 {
+		noun += "s"
+	}
+	return strconv.Itoa(n) + " " + noun
 }
 
 func displayPath(name string) string {

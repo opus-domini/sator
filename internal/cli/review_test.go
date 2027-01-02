@@ -50,12 +50,41 @@ func TestReviewCommand(t *testing.T) {
 			}
 		}
 	}
-	requireText(t, exitOK, args, "base before → head after", "+  api → store  api/api.go:2", "Imports only")
+	requireText(t, exitOK, args, "base before → head after", "+  api → store  api/api.go:2  · base no path", "Imports only")
 	var r check.Review
 	stackCLI(t, exitOK, &r, args...)
 	if r.Status != check.NoRegressions || len(r.Added) != 1 || r.Added[0].To != "store" || r.Base.Coverage != check.NoCoverage || r.Head.Coverage != check.NoCoverage || r.Inherited == nil || r.Removed == nil || r.Head.Unresolved == nil {
 		t.Fatal(r)
 	}
+	if r.Added[0].Other.Status != "no_path" {
+		t.Fatal(r.Added)
+	}
+	t.Run("other tree", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		for _, dir := range []string{"before", "after"} {
+			putModuleFile(t, dir+"/go.mod", "module example.org/orders\n")
+			putModuleFile(t, dir+"/api/api.go", "package api\nimport _ \"example.org/orders/broker\"\n")
+			putModuleFile(t, dir+"/broker/broker.go", "package broker\nimport _ \"example.org/orders/store\"\n")
+			putModuleFile(t, dir+"/store/store.go", "package store\n")
+		}
+		putModuleFile(t, "after/api/extra.go", dependency)
+		putModuleFile(t, "after/worker/new.go", "package worker\nimport _ \"example.org/orders/remote\"\n")
+		putModuleFile(t, "before/loop.go", "package root\nimport _ \"example.org/orders\"\n")
+		putModuleFile(t, "after/loop.go", "package root\n")
+		requireText(t, exitOK, args, "+  api → store  api/extra.go:2  · base indirect via broker (2 hops)",
+			"base absent (worker, remote)", "−  . → .  loop.go:2  · head same package", "Targets without scanned source: remote")
+		swapped := []string{"review", "--base", "after", "before"}
+		requireText(t, exitOK, swapped, "−  api → store  api/extra.go:2  · head indirect via broker (2 hops)",
+			"head absent (worker, remote)", "base same package")
+		var back check.Review
+		stackCLI(t, exitOK, &back, swapped...)
+		if len(back.Removed) != 2 || len(back.Added) != 1 || back.Added[0].Other.Status != "self" ||
+			back.Removed[0].Other.Status != "indirect" || back.Removed[0].Other.Via != "broker" ||
+			back.Removed[0].Other.Distance != 2 || back.Removed[1].Other.Status != "absent" ||
+			!slices.Equal(back.Removed[1].Other.Absent, []string{"worker", "remote"}) {
+			t.Fatal(back)
+		}
+	})
 	opts := []string{"review", "--base=before", "after", "--page", page, "--exact=store", "--exact", "api"}
 	requireText(t, exitGeneric, opts, "incomplete", "Cannot classify", "No import page")
 	md, _ := runCLIForDoc(t, exitOK, "map", "before", "--from", "api", "--from", "store", "--page", page)
