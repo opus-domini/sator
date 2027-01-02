@@ -26,6 +26,7 @@ Every command prints its own help with `--help`. This page documents all command
 | Command | Purpose |
 |---|---|
 | [`sator new [name]`](#sator-new) | Generate a Go project or standalone TypeScript service and initialize Faber. |
+| [`sator inspect [dir] [--page path]`](#sator-inspect) | List Go packages, direct dependencies and how many imports a page shows. |
 | [`sator check [dir] [--only id] [--exact path]`](#sator-check) | Review explicit claims in a Go module without writing files or running project code. |
 | [`sator map [dir] --from path`](#sator-map) | Preview Go imports as a reviewable Markdown diagram. |
 | [`sator review --base directory [dir]`](#sator-review) | Compare Go imports and diagram evidence in two stable directories. |
@@ -34,6 +35,30 @@ Every command prints its own help with `--help`. This page documents all command
 | [`sator version`](#sator-version) | Print the Sator version, commit and Go runtime (`sator -v` and `sator --version` print the short line). |
 | [`sator completion <shell>`](#sator-completion) | Print a shell completion script for `bash`, `zsh` or `fish`. |
 | `sator help [command]` | Show help for a command. Exits `64` on an unknown topic. |
+
+## sator inspect
+
+```bash
+sator inspect
+sator inspect ./orders --json
+sator inspect --page docs/architecture/api.md
+```
+
+Read a stable Go module, defaulting to `.`. Inspection uses the same [whole-module scan](#sator-review) as one side of a review, including build variants, exclusions and read limits. It reads one [import page](#select-an-import-page), by default `docs/architecture/overview.md`. No toolchain pin is needed.
+
+| JSON field | Meaning |
+|---|---|
+| `module`, `page` | Module path and selected module-relative page. |
+| `packages`, `imports` | Number of source packages and distinct direct module import pairs. |
+| `unresolved` | Targets with no scanned source. Their declarations count as imports. They have no package row. |
+| `coverage`, `checked` | Ordinary import check status and number of arrows assessed, including repeated or stale claims. |
+| `findings`, `gaps` | One stale finding per contradicted pair with its first page location, and any evidence gaps. |
+| `shown` | Distinct declared pairs also represented by solid arrows. Unknown (`null`) for `no_coverage` or `incomplete`. |
+| `sources` | Rows sorted by `path`, with outgoing `imports`, incoming `importers` and `shown` for that source. Only direct pairs count. |
+
+A package with zero outgoing imports can still have importers. A zero in **Shown** carries no promise that a leaf must stay independent. Use [an exact check](#require-all-imports-from-a-package) to make that promise.
+
+Exit `0` means the query completed. This includes `findings` and a default page with `no_coverage`. Use `sator check --only go.direct-import` to enforce the claims. Inspection returns the inventory with exit `1` for `incomplete` or `no_coverage` with an explicit `--page`. A failed source scan returns an operational error without totals. Invalid arguments exit `64`.
 
 ## sator review
 

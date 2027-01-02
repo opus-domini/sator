@@ -54,6 +54,8 @@ Strict allowlist `depguard` rules (`list-mode: strict`) in `.golangci.yml` enfor
 
 ## Review after handoff
 
+The [inspect command](../reference/cli.md#sator-inspect) uses one snapshot of the production declarations. It counts each import pair once and intersects those pairs with resolved solid arrows. The page check can assess the same claim several times. Only the intersection measures how many distinct imports appear. An incomplete page withholds that count.
+
 The [review command](../reference/cli.md#sator-review) inventories each selected module once, compares the declared pairs and evaluates a page against that inventory. An invalid source aborts the comparison. An incomplete diagram leaves the source changes available but prevents classification of findings. [ADR 0009](adr/0009-review-go-module-pairs.md) explains why callers provide directories.
 
 The [map command](../reference/cli.md#sator-map) reads selected packages directly. It assembles a full proposal before printing it, so a missing file or exhausted budget cannot produce a partial diagram. It shares the module reader, import evidence and literal legends with the checker.
@@ -84,6 +86,8 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | A test-only import cannot support a production claim and gaps preserve independent findings | `TestStaleImports` and `TestIndependentEvidence` (`internal/check`) |
 | An exact Go pin below the module minimum is a finding. A newer release passes and floating selectors stay unassessed | `TestGoToolchain`, `TestToolchainInputs` and `TestToolchainMinimum` (`internal/check`) |
 | Reviewers can distinguish skipped, contradicted and incomplete checks in the same report | `TestCheckToolchainCoverage` and `TestCheckMixedResults` (`internal/cli`) |
+| Discovery counts distinct declared pairs shown on one page and preserves the inventory on page errors | `TestInspect` and `TestInspectBoundaries` (`internal/check`) |
+| Inspection suggests real package names and distinguishes observations from failed queries | `TestInspectCommand` (`internal/cli`) |
 | A selected review requires evidence from that check, rejects ambiguous selectors and completes both IDs | `TestCheckOnly`, `TestCheckOnlyUsage` and `TestCheckOnlyCompletion` (`internal/cli`) |
 | Unsafe, oversized and ambiguous inputs cannot earn a clean diagram review | `TestMissingAndUnsafeInput`, `TestSourceBudget` and `TestDiagramSelection` (`internal/check`) |
 | Generated Go profiles across all 4 SQL engines and full capabilities compile, test and pass `golangci-lint` | `TestGoldenGeneratedProjectsCompileTestAndLint` (`internal/scaffold`) |

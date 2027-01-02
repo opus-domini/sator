@@ -222,6 +222,7 @@ func newRoot(deps runtimeDeps) *cobra.Command {
 		Use:   "sator",
 		Short: "Scaffold Go and TypeScript projects and check Go architecture claims",
 		Long: "Sator creates Go projects and TypeScript services with native checks.\n" +
+			"Use sator inspect to list Go packages and see which imports a page shows.\n" +
 			"Use sator map to preview an import diagram for selected Go packages.\n" +
 			"Use sator check to review documented imports and the Go toolchain pin offline.\n" +
 			"Use sator review --base ../before to compare two Go module directories.\n" +
@@ -254,7 +255,7 @@ func newRoot(deps runtimeDeps) *cobra.Command {
 	applyHelpStyle(root)
 
 	addGrouped(root, groupCore, newNewCmd(deps.stdinIsTTY, deps.stdoutIsTTY),
-		newCheckCmd(), newMapCmd(), newReviewCmd(), newWhyCmd(), newImpactCmd())
+		newCheckCmd(), newInspectCmd(), newMapCmd(), newReviewCmd(), newWhyCmd(), newImpactCmd())
 	addGrouped(root, groupAdditional, newVersionCmd(), newCompletionCmd())
 
 	root.SuggestionsMinimumDistance = 2

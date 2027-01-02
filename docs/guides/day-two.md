@@ -2,6 +2,33 @@
 
 **Your team owns every application file.** You can edit, replace, or delete any generated package, Makefile target, or workflow without running Sator again.
 
+## Choose a package
+
+Run `sator inspect` from any Go module root. It works offline with one copy, including projects created by hand. For example, here is the module from `sator new orders --api --storage`.
+
+```text
+$ sator inspect ./orders
+example.com/orders · declared Go imports
+  5 packages · 5 direct imports · 5 shown on this page
+  docs/architecture/overview.md · clean · 5 checked
+
+  Imports  Importers  Shown  Package
+        2          0      2  cmd/orders
+        2          1      2  internal/api
+        0          2      0  internal/health
+        1          1      1  internal/storage/sqlite
+        0          1      0  pkg/orders
+
+  From the module root
+    Preview a map     sator map --from internal/storage/sqlite
+    Trace importers   sator impact internal/health
+    Check claims      sator check --only go.direct-import
+```
+
+Choose a row based on your change. The API imports two packages. Run `sator map --from internal/api --json` inside `orders` to see the files and lines. Health has two direct importers. Run `sator impact internal/health` to find them before changing its interface.
+
+**Shown** counts direct imports drawn on this page. A summary can show one of the API's two imports and still be accurate. [Require all imports from a package](../reference/cli.md#require-all-imports-from-a-package) when you want a missing arrow to fail a check. A dash means the diagram offers insufficient evidence. You can still [preview a first map](#preview-your-first-map) from any listed source that fits the map limits.
+
 ## Compare two revisions
 
 From the module root, point `--base` at a different directory containing the earlier version. Both copies must declare the same module. Keep them still during review. Sator reads the files on disk, including uncommitted changes, and never invokes Git.
@@ -128,7 +155,8 @@ $ sator check
 example.com/orders · clean · go.toolchain only
   go.direct-import · no coverage · 0 checked · 0 findings
     docs/architecture/overview.md  No architecture overview to check.
-    Try 'sator map --from <package>' or see 'sator check --help' for a one-arrow import map.
+    To find packages, run 'sator inspect' from the module root.
+    See 'sator check --help' for a one-arrow import map.
   go.toolchain · clean · 1 checked · 0 findings
 ```
 
