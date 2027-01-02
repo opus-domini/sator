@@ -74,7 +74,7 @@ mkdir -p a b c docs/architecture
 echo 'module example.org/orders' >go.mod
 echo 'package a' >a/file.go
 echo 'package b' >b/file.go
-echo 'package c' >c/file.go
+printf 'package c\nimport _ "example.org/orders/a"\n' >c/file.go
 base=$(snapshot)
 # A tracked source can be excluded from release tarballs and still ship in a checkout.
 echo 'file.go export-ignore' >a/.gitattributes
@@ -83,6 +83,8 @@ review
 expect 'Imports only'
 expect '1 added · 0 removed'
 expect 'Added `a` → `b`'
+expect 'Changed packages · 1 · `a`'
+expect 'Unchanged importers · 1 · `c`'
 reject 'No new'
 # CI has a shallow checkout. Its two parents are sufficient.
 git clone -q --no-local --depth 2 . "$work/shallow"
@@ -102,9 +104,19 @@ git clone -q --no-local --depth 1 . "$work/truncated"
 
 base=$merge
 diagram 'A --> B'
+echo 'excluded' >c/file_test.go
 review
 expect 'No new diagram contradictions'
 expect '0 → 1 claims checked'
+expect 'No non-test Go files changed.'
+reject 'Changed packages'
+base=$merge
+echo 'const Price = 2' >>b/file.go
+review
+expect '0 added · 0 removed'
+expect 'Changed packages · 1 · `b`'
+expect 'Unchanged importers · 2 · `a`, `c`'
+reject 'unavailable'
 base=$merge
 echo 'package a' >a/file.go
 diagram 'A --> B' 'A --> C'
@@ -113,6 +125,22 @@ expect 'New diagram contradictions'
 expect '2 new · 0 inherited · 0 resolved'
 expect 'New contradiction `a` → `c`'
 expect 'Removed `a` → `b`'
+expect 'Unchanged importers · 1 · `c`'
+# A failed advisory query must not suppress a real contradiction.
+cat >"$work/no-candidates" <<'NO_CANDIDATES'
+#!/usr/bin/env bash
+if [[ "$1" == affected ]]; then
+  echo 'private diagnostics' >&2
+  exit 1
+fi
+exec "$SATOR_BINARY" "$@"
+NO_CANDIDATES
+chmod +x "$work/no-candidates"
+summary=$(SATOR_BINARY="$binary" bash "$reviewer" "$work/no-candidates" "$base" "$head" "$merge" 2>&1)
+expect 'New contradiction `a` → `c`'
+expect 'Review candidates unavailable'
+reject 'Changed packages'
+reject 'private diagnostics'
 base=$merge
 diagram 'A --> B'
 review
@@ -125,6 +153,7 @@ echo 'import _ "example.org/orders/b"' >>a/file.go
 review
 expect '0 new · 0 inherited · 1 resolved'
 valid=$("$binary" review --base "$work/prior" --json | jq -c .)
+affected=$("$binary" affected --base "$work/prior" --json | jq -c .)
 rm "$page"
 review
 expect 'Incomplete diagram evidence'
@@ -141,6 +170,7 @@ done
 review
 expect '6 added · 0 removed'
 expect '3 more in this group'
+expect 'Unscanned targets · 0 in base · 5 in head'
 reject 'unexpected'
 reject 'z3'
 base=$merge
@@ -148,6 +178,27 @@ printf 'package orders\nimport _ "example.org/orders/a"\n' >root.go
 git add -- root.go
 review
 expect 'Added `.` → `a`'
+expect 'Changed packages · 1 · `.`'
+base=$merge
+for child in first next third unseen; do
+  mkdir "c/$child"
+  printf 'package child\nimport _ "example.org/orders/b"\n' >"c/$child/file.go"
+done
+review
+expect 'Changed packages · 4 · `c/first`, `c/next`, `c/third` · 1 more'
+expect 'Unchanged importers · 0'
+reject 'unseen'
+base=$merge
+echo '// edit' >>b/file.go
+review
+expect '0 added · 0 removed'
+expect 'Unchanged importers · 7 · `a`, `c/first`, `c/next` · 4 more'
+reject 'unseen'
+base=$merge
+rm c/unseen/file.go
+review
+expect 'Changed packages · 1 · `c/unseen`'
+expect 'Unchanged importers · 0'
 # Break the package declaration itself. Import inspection stops before function bodies.
 echo 'invalid source' >a/file.go
 propose
@@ -155,14 +206,70 @@ unavailable "$binary" "$base" "$head" "$merge"
 
 cat >"$work/fake" <<'FAKE'
 #!/usr/bin/env bash
+if [[ "$1" == affected ]]; then
+  cat "$AFFECTED_FILE"
+  exit "${AFFECTED_RC:-0}"
+fi
 cat "$REPORT_FILE"
 FAKE
 chmod +x "$work/fake"
 export REPORT_FILE="$work/report"
+export AFFECTED_FILE="$work/affected"
+printf '%s' "$affected" >"$AFFECTED_FILE"
 printf '%s' "$valid" >"$REPORT_FILE"
 summary="$(bash "$reviewer" "$work/fake" "$base" "$head" "$merge")"
 expect '0 new · 0 inherited · 1 resolved'
 expect 'Added `a` → `b`'
+expect 'Changed packages · 1 · `a`'
+expect 'Unchanged importers · 1 · `c`'
+reject 'unavailable'
+missing_candidates() {
+  summary=$(bash "$reviewer" "$work/fake" "$base" "$head" "$merge" 2>&1)
+  expect 'Added `a` → `b`'
+  expect '0 new · 0 inherited · 1 resolved'
+  expect 'Review candidates unavailable'
+  reject 'Changed packages'
+  reject 'Unchanged importers'
+  reject 'No non-test'
+  reject 'unexpected'
+}
+AFFECTED_RC=1 missing_candidates
+for report in "" "{" "null" "$affected$affected"; do
+  printf '%s' "$report" >"$AFFECTED_FILE"
+  missing_candidates
+done
+for mutation in \
+  '.error="unexpected"' \
+  '.module="another"' \
+  'del(.changed)' \
+  '.changed=[] | .importers=[]' \
+  '.changed+=.changed' \
+  '.changed[0].path="`\n# unexpected"' \
+  '.changed[0].files=[]' \
+  '.changed[0].files=[null]' \
+  '.changed[0].files[0].path="other/pkg.go"' \
+  '.changed[0].files[0].status="unknown"' \
+  '.changed[0].status="added"' \
+  '.changed[0].status="removed"' \
+  '.changed[0].status="unknown"' \
+  'del(.importers)' \
+  '.importers+=.importers' \
+  '.importers[0].from="a"' \
+  '.importers[0].from="../unexpected"' \
+  '.importers[0].from="x\n"' \
+  '.importers[0].target="b"' \
+  '.importers[0].tree="other"' \
+  'del(.importers[0].line)' \
+  '.importers[0].path="a/wrong.go"' \
+  '.importers[0].distance=2 | .importers[0].to="c"' \
+  '.importers[0].distance=0' \
+  '.base_unresolved=["unexpected"]' \
+  'del(.head_unresolved)'; do
+  jq -c "$mutation" <<<"$affected" >"$AFFECTED_FILE"
+  [[ "$(cat "$AFFECTED_FILE")" != "$affected" ]]
+  missing_candidates
+done
+printf '%s' "$affected" >"$AFFECTED_FILE"
 # jq can preserve the original spelling of a number with redundant decimals.
 count='"checked":1'
 printf -v zeros '%01200000d' 0

@@ -125,20 +125,31 @@ rc=0
 report=$(sator review --base ../before --json) || rc=$?
 printf '%s\n' "$report"
 printf 'Exit code %s\n' "$rc"
+sator affected --base ../before --json
 ```
 
-Read `status` alongside the exit code. A `regressions` or `incomplete` report exits with 1 and still describes the import changes. An error envelope has no comparison. An empty `new` list alone cannot tell you whether any claims were checked.
+Read the first report's `status` alongside its exit code. A `regressions` or `incomplete` report exits with 1 and still describes the import changes. An error envelope has no comparison. An empty `new` list alone cannot tell you whether any claims were checked. Read the separate `affected` document for packages worth investigating.
 
 | Evidence | Question for the reviewer |
 |---|---|
 | Added or removed import | Does that direction belong here? Read the opposite tree on the same line. Use `why` for the full path and `impact` on the imported package to select tests. |
+| Changed packages and unchanged importers | Does a consumer rely on what changed? Run `sator affected --base ../before` to find each first hop, including when the direct import counts stayed flat. |
 | New or inherited contradiction | Which change introduced it? Open the reported location. Record an existing problem separately. |
 | Resolved finding or withdrawn claim | Was the claim verified again, or did the diagram stop making it? |
 | Imports only, incomplete or unavailable | Check coverage and the two input revisions before drawing a conclusion about the overview. |
 
 Sator's own CI compares the target branch with the [proposed merge](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request). This answers what would change on the target today. The local merge-base example answers what changed on your branch since it diverged. To reproduce CI, use the first parent of the proposed merge as the base and the proposed merge itself as the current copy.
 
-The [job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary) shows counts and up to three examples per displayed group. It covers the default overview. Run the full command locally for locations or to select a detailed page. The summary is advisory and the generated projects keep their own CI.
+The [job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary) shows counts and up to three examples per group. It covers the default overview. The [ledger change](#find-consumers-of-changed-code) would add these lines even with zero import changes.
+
+```text
+**Review candidates · non-test Go**
+
+- Changed packages · 1 · `internal/ledger`
+- Unchanged importers · 2 · `internal/cli`, `cmd/orders`
+```
+
+If a line ends with `3 more`, the local report names those three packages too. Unscanned targets can hide further paths. If the candidates are unavailable, the import review can still show a contradiction. If the main comparison fails, check the two revisions before trying again. The lists are advisory. Keep the full test suite because a declared import cannot establish runtime behavior. Generated projects keep their own CI.
 
 Before deciding whether to block merges, try ten live pull request reviews across two Go projects. Record the revisions, coverage, decision and a short reason for each. Count how often a reviewer changed code, clarified a diagram, accepted the change as intended, found noise or lacked evidence. Check for missed dependencies too. Replaying history tests the comparison. Only reviewers can say whether seeing it in time changed a decision.
 

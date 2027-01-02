@@ -30,10 +30,15 @@ snapshot merge "$merge"
 
 rc=0
 "$binary" review --base "$work/base" "$work/merge" --json >"$work/report.json" || rc=$?
+# The optional query can fail independently. Discard even a complete-looking
+# document on failure, and leave the primary findings available to the reviewer.
+if ! "$binary" affected --base "$work/base" "$work/merge" --json >"$work/affected.json" 2>"$work/affected.err"; then
+	: >"$work/affected.json"
+fi
 
 # Only fixed labels, counts and portable package selectors can enter Markdown.
 # Stage the whole summary so a malformed report cannot publish a partial verdict.
-jq -ers --argjson rc "$rc" '
+jq -ers --argjson rc "$rc" --rawfile affected "$work/affected.json" '
 	def selector:
 		type == "string" and length <= 128 and
 		(. == "." or (test("\\A[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\\z")
@@ -72,6 +77,63 @@ jq -ers --argjson rc "$rc" '
 	def sample($label):
 		(.[:3][] | "- \($label) `\(.from)` → `\(.to)`"),
 		(if length > 3 then "  - \(length - 3) more in this group" else empty end);
+	def package_list($label):
+		"- \($label) · \(length)"
+		+ (if length > 0 then " · " + (.[:3] | map("`\(.)`") | join(", ")) else "" end)
+		+ (if length > 3 then " · \(length - 3) more" else "" end);
+	def source_in($dir):
+		type == "string" and endswith(".go") and (endswith("_test.go") | not)
+		and (split("/") | .[:-1] == (if $dir == "." then [] else ($dir | split("/")) end));
+	def change:
+		.path as $dir | .status as $status |
+		($status == "added" or $status == "modified" or $status == "removed")
+		and (.files | type == "array" and length > 0 and map(.path) == (map(.path) | unique))
+		and all(.files[]; (.path | source_in($dir))
+			and (.status == "added" or .status == "modified" or .status == "removed")
+			and ($status == "modified" or .status == $status));
+	# After the first hop, an unchanged importer must be one step closer
+	# to the same chosen target. Its own imports are identical in both trees.
+	def importer($index; $before; $after):
+		(.from as $dir | .path | source_in($dir))
+		and (.line | type == "number" and . > 0 and . == floor)
+		and (.distance | count and . > 0) and (.to | selector)
+		and (if .tree == "base" then ([.target] - $before) == []
+			elif .tree == "head" then ([.target] - $after) == []
+			else false end)
+		and (if .distance == 1 then .to == .target
+			else $index[.to] as $next | $next.distance == .distance - 1
+				and $next.target == .target and $next.tree == .tree end);
+
+	# Removed packages count only in base, added ones only in head. Every
+	# remaining package is unchanged and can appear at most once as an importer.
+	def candidates($review):
+		if has("error") or .module != $review.module or (.module | type != "string" or length == 0)
+			or any(.changed, .importers, .base_unresolved, .head_unresolved; type != "array")
+			or .base_unresolved != $review.base.unresolved or .head_unresolved != $review.head.unresolved
+			or any($review.base.packages, $review.head.packages; (count | not) or . < 1 or . > 2048)
+			or any(.changed[]; change | not)
+		then error("invalid candidate report") end |
+		(.changed | map(.path)) as $changed |
+		(.importers | map(.from)) as $importers |
+		(.changed | map(select(.status != "added") | .path)) as $before |
+		(.changed | map(select(.status != "removed") | .path)) as $after |
+		($review.base.packages - ($before | length)) as $unchanged |
+		INDEX(.importers[]; .from) as $index |
+		if ($changed + $importers | any(.[]; selector | not) or length != (unique | length))
+			or $changed != ($changed | sort) or .importers != (.importers | sort_by(.distance, .from))
+			or $unchanged != $review.head.packages - ($after | length)
+			or ($importers | length) > $unchanged
+			or ([$review.added[].from] - $after) != [] or ([$review.removed[].from] - $before) != []
+			or any(.importers[]; importer($index; $before; $after) | not)
+		then error("inconsistent candidate groups") end |
+		[
+			if $changed == [] then "- No non-test Go files changed."
+			else ($changed | package_list("Changed packages")), ($importers | package_list("Unchanged importers"))
+			end,
+			if .base_unresolved != [] or .head_unresolved != [] then
+				"- Unscanned targets · \(.base_unresolved | length) in base · \(.head_unresolved | length) in head"
+			else empty end
+		];
 
 	if length != 1 then error("expected one review document") end | .[0] |
 	if has("error") or .page != "docs/architecture/overview.md" or has("exact")
@@ -102,6 +164,9 @@ jq -ers --argjson rc "$rc" '
 		(.withdrawn | sample("Withdrawn"))
 	else empty end,
 	(.added | sample("Added")),
-	(.removed | sample("Removed"))
+	(.removed | sample("Removed")),
+	"", "**Review candidates · non-test Go**", "",
+	(. as $review | try ($affected | fromjson | candidates($review))
+		catch ["- Review candidates unavailable. Run `sator affected` locally."])[]
 ' "$work/report.json" >"$work/summary.md"
 cat "$work/summary.md"
