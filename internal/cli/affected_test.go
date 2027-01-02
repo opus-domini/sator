@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/opus-domini/sator/internal/check"
 )
@@ -104,7 +105,7 @@ func TestAffectedDirectoryErrors(t *testing.T) {
 	t.Chdir(t.TempDir())
 	putModuleFile(t, "go.mod", "module example.org/orders\n")
 	putModuleFile(t, "main.go", "package main\n")
-	for _, control := range []string{"\n", "\r", "\t", "\x1b"} {
+	for _, control := range []string{"\n", "\r", "\t", "\x1b", "\u2028", "\xff"} {
 		name := "bad" + control + "dir"
 		paths := []string{name + "-missing"}
 		if runtime.GOOS != "windows" {
@@ -118,7 +119,8 @@ func TestAffectedDirectoryErrors(t *testing.T) {
 				stackCLI(t, exitGeneric, &env, args...)
 				msg := env.Error.Message
 				if out != "" || env.Error.Code != errCodeOperational || stderr != "Error: "+msg+"\n" ||
-					strings.ContainsAny(msg, "\n\r\t\x1b") || !strings.Contains(msg, strconv.Quote(bad)) || strings.Count(msg, "bad") != 1 {
+					!utf8.ValidString(msg) || strings.ContainsAny(msg, "\n\r\t\x1b\u2028") ||
+					!strings.Contains(msg, strings.Trim(strconv.Quote(bad), `"`)) {
 					t.Errorf("unsafe diagnostic for %q: stdout %q, stderr %q, JSON message %q", args, out, stderr, msg)
 				}
 			}

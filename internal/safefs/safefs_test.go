@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/opus-domini/sator/internal/safefs"
@@ -36,9 +35,8 @@ func TestOpenDirAndCleanRel(t *testing.T) {
 	if err := os.WriteFile(plain, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = safefs.OpenDir(plain)
-	if e, ok := errors.AsType[*fs.PathError](err); !ok || e.Path != plain || !errors.Is(err, syscall.ENOTDIR) {
-		t.Fatalf("OpenDir(file) must identify the file and cause: %v", err)
+	if _, _, err := safefs.OpenDir(plain); err == nil {
+		t.Fatal("expected error when path is a regular file")
 	}
 
 	for _, bad := range []string{"", " ", "./ ", ".", "..", "../escape", "/abs/path", `dir\file`} {

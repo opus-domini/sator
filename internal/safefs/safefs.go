@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 )
 
 // OpenDir resolves dir to an absolute directory path and opens a confined os.Root on it.
@@ -30,7 +29,7 @@ func OpenDir(dir string) (string, *os.Root, error) {
 		return "", nil, err
 	}
 	if !info.IsDir() {
-		return "", nil, &fs.PathError{Op: "open", Path: absRoot, Err: syscall.ENOTDIR}
+		return "", nil, fmt.Errorf("%s is not a directory", absRoot)
 	}
 	rootFS, err := os.OpenRoot(absRoot)
 	if err != nil {
