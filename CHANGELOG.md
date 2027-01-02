@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/opus-domini/sator/compare/v0.1.1...v0.1.2) (2027-01-02)
+
+
+### Features
+
+* find Go packages and trace consumers of production edits ([#33](https://github.com/opus-domini/sator/issues/33)) ([8e89431](https://github.com/opus-domini/sator/commit/8e89431b97157fd153608c9887ffbffe66fe6c4e))
+
 ## [0.1.1](https://github.com/opus-domini/sator/compare/v0.1.0...v0.1.1) (2027-01-01)
 
 Did this pull request add a dependency? From the current Go module, run `sator review --base ../before` with an earlier copy of the same module in `../before`. You get added and removed imports with file and line, even when neither copy has a diagram. See the [day-two guide](https://opus-domini.github.io/sator/#/guides/day-two?id=compare-two-revisions) and [#31](https://github.com/opus-domini/sator/pull/31).
