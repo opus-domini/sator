@@ -156,12 +156,8 @@ func printCheck(out io.Writer, report check.Report) error {
 	}
 	b.WriteByte('\n')
 	for _, result := range report.Checks {
-		noun := "findings"
-		if len(result.Findings) == 1 {
-			noun = "finding"
-		}
 		status := strings.ReplaceAll(result.Status, "_", " ")
-		fmt.Fprintf(&b, "  %s · %s · %d checked · %d %s\n", result.ID, status, result.Checked, len(result.Findings), noun)
+		fmt.Fprintf(&b, "  %s · %s · %d checked · %s\n", result.ID, status, result.Checked, counted(len(result.Findings), "finding"))
 		if result.Page != "" {
 			fmt.Fprintf(&b, "    Import page: %s\n", result.Page)
 		}
@@ -202,6 +198,13 @@ func writeMapHint(b *strings.Builder, result check.Result) {
 	if len(result.Exact) == 0 {
 		b.WriteString("    See 'sator check --help' for a one-arrow import map.\n")
 	}
+}
+
+func counted(n int, noun string) string {
+	if n != 1 {
+		noun += "s"
+	}
+	return strconv.Itoa(n) + " " + noun
 }
 
 func displayPath(name string) string {

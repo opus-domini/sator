@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -10,6 +11,29 @@ import (
 )
 
 func TestInspectCommand(t *testing.T) {
+	t.Run("no preview fits and no local target", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		t.Setenv("PATH", "")
+		putModuleFile(t, "go.mod", "module example.org/orders\n")
+		var src strings.Builder
+		src.WriteString("package root\n")
+		for i := range 256 {
+			fmt.Fprintf(&src, "import _ \"example.org/orders/p%d\"\n", i)
+		}
+		putModuleFile(t, "root.go", src.String())
+		out, stderr := runCLIForDoc(t, exitOK, "inspect")
+		if stderr != "" || !strings.Contains(out, "1 package · 256 direct imports") ||
+			strings.Contains(out, "sator map") || strings.Contains(out, "sator impact") ||
+			!strings.Contains(out, "sator check --help") {
+			t.Fatalf("expected the small diagram example, got %q %q", out, stderr)
+		}
+		putModuleFile(t, "root.go", "package root\nimport _ \"example.org/orders/p0\"\n")
+		out, _ = runCLIForDoc(t, exitOK, "inspect")
+		if !strings.Contains(out, "1 package · 1 direct import ·") || !strings.Contains(out, "sator map --from .") {
+			t.Fatal(out)
+		}
+	})
+
 	t.Chdir(t.TempDir())
 	t.Setenv("PATH", "")
 	const dir = "example $(ignored)"
@@ -33,7 +57,11 @@ func TestInspectCommand(t *testing.T) {
 	if stderr != "" || strings.Contains(text, dir) {
 		t.Fatal(text, stderr)
 	}
-	for _, s := range []string{"3 packages · 3 direct imports · diagram coverage unknown (–)", "Targets without scanned source: absent", "      2          0      –  .\n", "      1          1      –  a\n", "      0          1      –  b\n", "sator map --from a\n", "sator impact a\n"} {
+	for _, s := range []string{
+		"3 packages · 3 direct imports · diagram coverage unknown (–)", "Targets without scanned source: absent",
+		"      2          0      –  .\n", "      1          1      –  a\n", "      0          1      –  b\n",
+		"sator map --from a\n", "sator impact a\n",
+	} {
 		if !strings.Contains(text, s) {
 			t.Fatalf("missing %q in %s", s, text)
 		}

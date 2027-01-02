@@ -68,7 +68,7 @@ func newInspectCmd() *cobra.Command {
 func printInspection(out io.Writer, r check.Inspection, named bool) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s · declared Go imports\n", r.Module)
-	fmt.Fprintf(&b, "  %d packages · %d direct imports", r.Packages, r.Imports)
+	fmt.Fprintf(&b, "  %s · %s", counted(r.Packages, "package"), counted(r.Imports, "direct import"))
 	if r.Shown == nil {
 		b.WriteString(" · diagram coverage unknown (–)\n")
 	} else {
@@ -95,6 +95,8 @@ func printInspection(out io.Writer, r check.Inspection, named bool) error {
 	b.WriteString("\n  From the module root\n")
 	if src := r.PreviewSource(); src != "" {
 		fmt.Fprintf(&b, "    Preview a map     sator map --from %s%s\n", src, pageFlag)
+	} else {
+		b.WriteString("    See a small map   sator check --help\n")
 	}
 	if target.Importers > 0 {
 		fmt.Fprintf(&b, "    Trace importers   sator impact %s\n", target.Path)
