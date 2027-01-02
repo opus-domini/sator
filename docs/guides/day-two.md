@@ -97,6 +97,25 @@ Review the direct importer first. Follow the two-hop row back to the CLI to see 
 
 See [why](../reference/cli.md#sator-why) for missing packages and [impact](../reference/cli.md#sator-impact) for the JSON fields.
 
+## Find consumers of changed code
+
+Suppose a later change edits only a price in `internal/ledger/pkg.go`. Both copies already have the imports above. `sator review` finds no added or removed imports. Which packages might rely on that price?
+
+```text
+$ sator affected --base ../before
+example.org/orders · production Go changes
+  base ../before → head .
+  1 changed package · 2 unchanged importers
+    modified  internal/ledger  "internal/ledger/pkg.go"
+    head  1 hop  internal/cli → internal/ledger  internal/cli/pkg.go:2
+    head  2 hops  cmd/orders → internal/cli  cmd/orders/main.go:2  · reaches internal/ledger
+  Declared imports across build variants. Tests, configuration and assets are outside this scan.
+```
+
+Start in the ledger. Then check how the CLI formats the price and whether the command's tests exercise that output. Each unchanged importer appears once, even if it can reach several edited packages. Read a `base` location in the earlier copy. A removed package can still lead you to code that used it.
+
+Use `sator affected --base ../before --json` for [all changed file names and statuses](../reference/cli.md#sator-affected). A comment edit counts too. An import alone cannot tell you whether a caller uses the edited declaration. Keep the full test suite in CI.
+
 ## Use the JSON report in a pull request
 
 With the two [module copies](#compare-two-revisions) still in place, keep the full report when a command returns a nonzero exit code.

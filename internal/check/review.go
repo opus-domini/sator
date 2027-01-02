@@ -120,21 +120,12 @@ func readEvidence(ctx context.Context, root *os.Root, module string, opts Option
 	}
 	result, graph := evaluateImports(root, opts, inv.lookup)
 	imports := inv.imports()
-	unresolved := make(map[string]bool)
-	for _, edge := range imports {
-		if inv[edge.To] == nil {
-			unresolved[edge.To] = true
-		}
-	}
 	e := evidence{
 		packages: inv, imports: imports, claims: make(map[pair]int), issues: make(map[pair]Issue),
 		summary: Snapshot{
-			Packages: len(inv), Imports: len(imports), Unresolved: slices.Sorted(maps.Keys(unresolved)),
+			Packages: len(inv), Imports: len(imports), Unresolved: inv.unresolved(imports),
 			Coverage: result.Status, Checked: result.Checked, Gaps: result.Gaps,
 		},
-	}
-	if e.summary.Unresolved == nil {
-		e.summary.Unresolved = []string{}
 	}
 	for _, c := range graph.edges {
 		p := pair{c.from, c.to}

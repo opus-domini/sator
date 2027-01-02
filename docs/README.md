@@ -4,7 +4,9 @@ Sator generates runnable Go projects and standalone TypeScript services with enf
 
 **New to a Go project?** Run `sator inspect` to [choose a package](guides/day-two.md#choose-a-package) and see how much the overview shows. You can start with one checkout and no diagram.
 
-**Reviewing a change?** [Compare two revisions](guides/day-two.md#compare-two-revisions) with `sator review --base ../before`. [Trace a dependency](guides/day-two.md#trace-a-dependency) with `sator why` or list its importers with `sator impact`. These commands work offline on Go modules, even without a diagram.
+**Reviewing a change?** [Compare imports](guides/day-two.md#compare-two-revisions) with `sator review --base ../before`. Even when imports stay the same, `sator affected --base ../before` can [find consumers of changed code](guides/day-two.md#find-consumers-of-changed-code).
+
+**Investigating one package?** [Trace a dependency](guides/day-two.md#trace-a-dependency) with `sator why` or list its importers with `sator impact`. These commands work offline on Go modules, even without a diagram.
 
 To document the relationships you care about, [preview a map](guides/day-two.md#preview-your-first-map) with `sator map` and [check the current module](guides/day-two.md#review-a-go-module) with `sator check`.
 

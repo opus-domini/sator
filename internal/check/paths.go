@@ -75,18 +75,9 @@ func Why(ctx context.Context, dir string, q PathQuery) (Explanation, error) {
 			return Explanation{}, fmt.Errorf("no production source for %s", strings.Join(report.Head.Absent, ", "))
 		}
 	} else {
-		left, right, name, err := openPair(ctx, q.Base, dir)
+		before, after, name, err := scanPair(ctx, q.Base, dir)
 		if err != nil {
 			return Explanation{}, err
-		}
-		defer func() { _ = left.Close(); _ = right.Close() }()
-		before, err := scanModule(ctx, left, name)
-		if err != nil {
-			return Explanation{}, fmt.Errorf("base: %w", err)
-		}
-		after, err := scanModule(ctx, right, name)
-		if err != nil {
-			return Explanation{}, fmt.Errorf("head: %w", err)
 		}
 		report.Module = name
 		base := before.route(q.From, q.To)
@@ -201,10 +192,14 @@ func (inv inventory) traversal(edges []Import, reverse bool) *traversal {
 	return g
 }
 
-// The next walk replaces the result. Keep every witness in import direction.
-func (g *traversal) walk(start string) map[string]Importer {
+// Start all selected packages at distance zero so a cycle cannot turn one
+// into another's importer. The next walk replaces the result.
+func (g *traversal) walk(starts ...string) map[string]Importer {
 	clear(g.reached)
-	g.queue = append(g.queue[:0], start)
+	g.queue = append(g.queue[:0], starts...)
+	for _, start := range starts {
+		g.reached[start] = Importer{}
+	}
 	for i := 0; i < len(g.queue); i++ {
 		cur := g.queue[i]
 		distance := g.reached[cur].Distance + 1
@@ -213,12 +208,15 @@ func (g *traversal) walk(start string) map[string]Importer {
 			if g.reverse {
 				next = edge.From
 			}
-			if next == start || g.reached[next].Distance != 0 {
+			if _, seen := g.reached[next]; seen {
 				continue
 			}
 			g.reached[next] = Importer{Import: edge, Distance: distance}
 			g.queue = append(g.queue, next)
 		}
+	}
+	for _, start := range starts {
+		delete(g.reached, start)
 	}
 	return g.reached
 }

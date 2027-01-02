@@ -66,6 +66,8 @@ The [check command](../reference/cli.md#sator-check) goes from the CLI to `inter
 
 `why` follows the same inventory forward from an importer. `impact` works backward from a target. A breadth-first search visits each reachable package once in lexical neighbor order. One import per reached package is enough to reconstruct a shortest path even when several paths converge.
 
+The [affected command](../reference/cli.md#sator-affected) compares module-relative paths and SHA-256 digests of the bytes passed to the Go parser. The digests stay in memory. Each tree starts a reverse walk from every changed package present in that tree. The first visit records a nearest changed target and the first import toward it. Keeping the walks separate prevents paths that combine imports from different revisions.
+
 ## Claims and their proofs
 
 Every claim this documentation makes about Sator's mechanics is backed by a Go test or fuzzer that fails if the invariant breaks.
@@ -76,6 +78,8 @@ Every claim this documentation makes about Sator's mechanics is backed by a Go t
 | Review reports inherited issues without failing the change and returns one JSON report on regressions | `TestReviewCommand` (`internal/cli`) |
 | Import paths and reverse distances retain physical evidence across cycles, ties and missing endpoints | `TestWhy`, `TestImpact` and `TestPathBoundaries` (`internal/check`) |
 | Both path queries distinguish an empty answer from invalid usage and unavailable source | `TestPathCommands` (`internal/cli`) |
+| A comparison identifies production edits, keeps the nearest unchanged importers across trees and refuses unreliable inputs | `TestAffectedFiles`, `TestAffectedPaths` and `TestAffectedBoundaries` (`internal/check`) |
+| Changed files and importers have separate lists, safe file display and advisory exit codes | `TestAffectedCommand` (`internal/cli`) |
 | All 64 Go capability combinations generate Mermaid diagrams matching real `go/parser` imports | `TestRenderProjectArchitectureOverviewAllCombinations` (`internal/templates`) |
 | A starter's printed exact command covers every non-test source, and a dashed wiring line cannot hide a missing adapter arrow | `TestCheckGeneratedProjects` and `TestStarterAdapterArrow` (`internal/cli`) |
 | The reviewer checks all solid arrows across the bilingual starter matrix and works without tools after handoff | `TestCheckGeneratedProjects` and `TestCheckAfterHandoff` (`internal/cli`) |

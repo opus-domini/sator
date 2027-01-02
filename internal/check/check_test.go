@@ -187,7 +187,7 @@ func TestSourceBudget(t *testing.T) {
 		exact := limits.bytes == 2*int64(len(body)) && limits.entries == 2
 		got, gap := limits.readPackage(t.Context(), root, "internal/demo", "example.org/orders")
 		if exact {
-			if gap != nil || got == nil || got.files != 2 {
+			if gap != nil || got == nil || len(got.files) != 2 {
 				t.Fatalf("exact budget: %v, %+v", got, gap)
 			}
 		} else if got != nil || gap == nil || gap.Code != "limit" {
